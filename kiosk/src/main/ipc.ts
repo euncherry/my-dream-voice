@@ -16,10 +16,11 @@ import {
   shutdownCamera,
 } from './camera'
 import { openCameraFolder, runCameraSelfTest } from './cameraSelfTest'
+import { shutdownSidecar } from './stt'
 import { getMainWindow } from './index'
-import { runAnalysis } from './mock/analysis'
+import { runAnalysis } from './analysis'
 import { mockServerGet, mockServerSet } from './mock/server'
-import { transcribe } from './mock/stt'
+import { transcribe } from './stt'
 import { renderPhotoPdf } from './pdf'
 import { listPrinters, printSilent, readPrinterPaper } from './print'
 import { closeSession, openSession, sendReport } from './server'
@@ -148,5 +149,6 @@ export function unregisterIpcHandlers(): void {
 
 app.on('will-quit', () => {
   shutdownCamera()
+  shutdownSidecar()
   unregisterIpcHandlers()
 })
