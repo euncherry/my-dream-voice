@@ -494,6 +494,11 @@ function SpeakFlow({
       return turn === 1 && SCRIPTS[job].layered?.[`${scene}-2`] ? `${scene}-2` : scene
     }
 
+    /** 그 직업에 이 장면의 그림(레이어 장면 · 완성 그림 파일 — 이름은 P-06-a처럼 직업 글자가 붙는다)이 있으면 그 장면, 없으면 대신 쓸 장면 */
+    function sceneOr(scene: string, fallback: string): string {
+      return SCRIPTS[job].layered?.[scene] || sceneUrl(job, sceneId(job, scene)) ? scene : fallback
+    }
+
     /** 마이크를 연다 — 못 열면 M-02 + [다시 시도]. 개발용 [녹음 없이 넘기기]면 false */
     async function ensureMic(): Promise<boolean> {
       while (!recorder.isOpen) {
@@ -739,9 +744,11 @@ function SpeakFlow({
 
     // ── D · E — "준비 완료!" 연습 ──
     set({ progress: 'practice', big: { words: [COMMON.practiceWord], current: null }, bar: { part: 'tutorial', done: 6 } })
-    await say('06', COMMON.practice, 'practice', LEAD)
+    // 그림을 대사마다 나눌 수 있다 (2026-11-29 사용자 지정 — 귀 기울이는 그림이 "이번엔 네 차례야!"부터 나오면 아이가 그때부터 말할 것 같아서):
+    //   06-a "이번엔 네 차례야!" · 06-b 이끔이 들려주는 "준비 완료!" · 06 아이 차례(띵 · 녹음 — 문장 차례에는 "잘 듣고 있어요"까지). 06-a · 06-b 그림이 없으면 06 그대로
+    await say(sceneOr('06-a', '06'), COMMON.practice, 'practice', LEAD)
     // 따라 할 말은 띵 바로 앞에 혼자 들려준다 — 실제 문장(소개 → 문장 → 띵)과 같은 모양 (2026-11-28)
-    await say('06', COMMON.practiceWord, 'practice-word', LEAD)
+    await say(sceneOr('06-b', '06'), COMMON.practiceWord, 'practice-word', LEAD)
     // 연습은 한 번만 — 작거나 무음이어도 다시 시키지 않는다 (2026-11-24 사용자 결정).
     // 반응만 하고 넘어간다: 작게 · 무음이면 캐릭터가 다시 보여 준다 — "내가 다시 해 볼게!" → 띵 → "준비 완료!" + 게이지 꽉 (redo — 2026-11-28)
     const voice = await practice()
