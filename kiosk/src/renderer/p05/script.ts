@@ -391,13 +391,13 @@ export const SCRIPTS: Record<JobId, JobScript> = {
         gaugeBox: POLICE_GAUGE,
       },
       // "저기 목소리 게이지 보이지? 네 목소리로 가득 채워 줘!" (짝꿍 = 여자아이) — 게이지가 반짝반짝 · 마이크는 꺼진다 (2026-11-29).
-      // ⚠️ 이 대사용 그림은 아직 없다 — P-04의 두 아이를 그대로 쓴다 (남자아이가 가리키는 쪽이 게이지 쪽이기도 하다). 받으면 바꿔 넣는다
+      // 여자아이(오른쪽)가 한 손을 뻗어 게이지 쪽을 "저기!" 하고 보여 주고, 남자아이(왼쪽)는 허리에 손을 얹고 그쪽을 올려다본다
+      // (2026-11-29 그림 — 받은 그대로 · 둘 다 오른쪽 게이지를 본다). 완성 그림은 없어 P-04에 맞췄다: 두 아이의 모자가 P-04에서 있던 자리 · 같은 키
       '04-2': {
         bg: 'bg-yard',
-        boy: 'boy-point',
-        girl: 'girl-clasp',
-        cast: { boy: 0.28, girl: 0.665 },
-        scale: { girl: 0.91 },
+        boy: 'boy-look',
+        girl: 'girl-show',
+        cast: { boy: 0.256, girl: 0.691 },
         props: [...YARD_GAUGE_PROPS, POLICE_MIC],
         gauge: 0,
         gaugeBox: POLICE_GAUGE,
