@@ -1209,6 +1209,7 @@ function LayeredArt({
         scale={def.scale?.girl ?? 1}
         panelH={panelH}
         who="girl"
+        soft={!!def.pair}
       />
       <Sprite
         url={def.boy && layerUrl(job, def.boy)}
@@ -1216,6 +1217,16 @@ function LayeredArt({
         scale={def.scale?.boy ?? 1}
         panelH={panelH}
         who="boy"
+        soft={!!def.pair}
+      />
+      {/* 두 아이가 한 그림에 같이 있는 포즈 (경찰관 P-07 하이파이브) — 따로 선 두 아이와 스르르 겹쳐 바뀐다 */}
+      <Sprite
+        url={def.pair && layerUrl(job, def.pair)}
+        cx={def.cast?.pair ?? 0.5}
+        scale={def.scale?.pair ?? 1}
+        panelH={panelH}
+        who="pair"
+        soft
       />
       {def.burst && <Burst job={job} burst={def.burst} panel={panel} k={k} />}
       {def.launch && <Launch job={job} launch={def.launch} panel={panel} k={k} />}
@@ -1608,13 +1619,19 @@ function Sprite({
   scale,
   panelH,
   who,
+  soft = false,
 }: {
   url: string | undefined
   cx: number
   /** 이 장면에서의 키 배율 (LayeredScene.scale — 기본 1) */
   scale: number
   panelH: number
-  who: 'girl' | 'boy'
+  who: 'girl' | 'boy' | 'pair'
+  /**
+   * 이 아이가 빠지는 장면으로 갈 때도 스르르 사라진다 (기본은 바로 사라짐 — 창 그림 장면용).
+   * 두 아이가 한 그림(pair)으로 바뀌는 장면에서 쓴다 — 따로 선 두 아이와 같이 있는 그림이 겹쳐 바뀌게 (2026-11-29)
+   */
+  soft?: boolean
 }): ReactNode {
   // 포즈마다 자기 자리(cx) · 키(scale)를 들고 있다 — 사라지는 앞 포즈는 서 있던 그 자리에서 사라진다
   // (2026-11-29 — 자리가 바뀌는 장면으로 넘어갈 때 앞 포즈가 새 자리로 툭 옮겨 간 뒤 사라지던 것을 고침 · 경찰관 P-02 → P-03)
@@ -1635,9 +1652,16 @@ function Sprite({
       // 같은 그림이면 자리 · 키만 그 자리에서 바꾼다
       if (last?.url === url)
         return last.scale === scale && last.cx === cx ? ps : [...ps.slice(0, -1), { ...last, scale, cx }]
-      return last ? [last, { url, scale, cx, n: last.n + 1 }] : [{ url, scale, cx, n: 0 }]
+      if (last) return [last, { url, scale, cx, n: last.n + 1 }]
+      // 여태 없던 그림이 같은 배경에서 새로 나타난다 (pair) — 빈 포즈를 앞에 두어 스르르 나타나게 (그냥 두면 툭 나타난다)
+      return soft
+        ? [
+            { url: '', scale, cx, n: 0 },
+            { url, scale, cx, n: 1 },
+          ]
+        : [{ url, scale, cx, n: 0 }]
     })
-  }, [url, scale, cx])
+  }, [url, scale, cx, soft])
 
   useEffect(() => {
     if (poses.length < 2) return
@@ -1660,12 +1684,12 @@ function Sprite({
               poses.length < 2
                 ? undefined
                 : i === 0
-                  ? // 다음 장면에 이 아이가 없다(창 그림 장면) — 창이 나오기 전에 빨리 사라진다
-                    poses[1]!.url
+                  ? // 다음 장면에 이 아이가 없다(창 그림 장면) — 창이 나오기 전에 빨리 사라진다 (soft면 스르르)
+                    poses[1]!.url || soft
                     ? 'out'
                     : 'gone'
                   : // 창 그림 장면에서 돌아온다 — 창이 빠진 뒤에 나타난다
-                    poses[0]!.url
+                    poses[0]!.url || soft
                     ? 'in'
                     : 'back'
             }
@@ -1688,7 +1712,7 @@ function SpritePose({
   cx: number
   scale: number
   panelH: number
-  who: 'girl' | 'boy'
+  who: 'girl' | 'boy' | 'pair'
   fade?: 'in' | 'out' | 'gone' | 'back'
 }): ReactNode {
   const [box, setBox] = useState<SpriteBox | undefined>(() => spriteOf(url))
