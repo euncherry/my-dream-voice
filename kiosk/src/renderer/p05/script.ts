@@ -302,6 +302,21 @@ const YARD_PROPS: readonly SceneProp[] = [
  * 마이크 그림은 우주비행사 것과 같다 (layers/police에 복사 · prop-mic · prop-mic-glow). 시안대로 우주비행사(폭 175)보다 조금 크다.
  * "띵!"(prop-ding)은 그림 칸 위 흰 띠까지 올라간다 — 직업 이름표와 진행 점 사이 빈자리
  */
+/**
+ * 경찰관의 목소리 게이지 (2026-11-29 사용자 지정 — 우주비행사처럼) — 경찰서 바로 오른쪽에 경찰서와 같은 높이로 붙인다
+ * (우주비행사는 로켓 옆 — 여기서는 "경찰서까지 들리는" 목소리). 모양 · 폭은 우주비행사와 같다.
+ * 자리를 내려고 게이지가 나오는 장면(P-04부터)에서는 경찰서를 조금 줄여 왼쪽으로 붙인다 — 바닥 높이는 그대로 (우주비행사 A-03에서 로켓이 커지듯 스르르 바뀐다).
+ * 오른쪽 작은 별은 게이지에 겹치지 않게 경찰서 위 빈 하늘로
+ */
+const POLICE_GAUGE = { cx: 1834, w: 104, top: 180, bottom: 575 } as const
+const YARD_GAUGE_PROPS: readonly SceneProp[] = YARD_PROPS.map((p) =>
+  p.name === 'prop-station'
+    ? { ...p, cx: 1520, cy: 384, w: 500 }
+    : p.name === 'prop-star-yellow-3'
+      ? { ...p, cx: 1700, cy: 150 }
+      : p,
+)
+
 const POLICE_MIC: SceneProp = { name: 'prop-mic', cx: 911, cy: 350, w: 203, fx: 'mic' }
 const POLICE_DING: SceneProp = { name: 'prop-ding', cx: 911, cy: 56, w: 295, fx: 'ding' }
 
@@ -314,6 +329,8 @@ export const SCRIPTS: Record<JobId, JobScript> = {
       hello: '안녕! 나는 경찰관이야!',
       role: '나도 경찰관! 오늘 너는 우리 꼬마 경찰관이야!',
       mission: '도와 달라는 신고가 왔어! 꼬마 경찰관, 네 목소리로 출동 신호를 보내 줘!',
+      // 2026-11-29 게이지를 넣으며 우주비행사와 같은 소개 대사를 넣었다 (둘 다 P-04-2 · 목소리 파일 gauge-1 · gauge-2 — 아직 없다)
+      gauge: ['저기 목소리 게이지 보이지?', '네 목소리로 가득 채워 줘!'],
       loud: '좋아! 경찰서까지 쩌렁쩌렁 들렸어!',
       quiet: '좋아, 신호가 왔어! 그런데 경찰서가 너~무 멀리 있나 봐.',
       silent: '어? 경찰서 무전기가 아직 못 들었나 봐!',
@@ -369,7 +386,22 @@ export const SCRIPTS: Record<JobId, JobScript> = {
         girl: 'girl-clasp',
         cast: { boy: 0.28, girl: 0.665 },
         scale: { girl: 0.91 },
-        props: [...YARD_PROPS, POLICE_MIC, POLICE_DING],
+        props: [...YARD_GAUGE_PROPS, POLICE_MIC, POLICE_DING],
+        gauge: 0,
+        gaugeBox: POLICE_GAUGE,
+      },
+      // "저기 목소리 게이지 보이지? 네 목소리로 가득 채워 줘!" (짝꿍 = 여자아이) — 게이지가 반짝반짝 · 마이크는 꺼진다 (2026-11-29).
+      // ⚠️ 이 대사용 그림은 아직 없다 — P-04의 두 아이를 그대로 쓴다 (남자아이가 가리키는 쪽이 게이지 쪽이기도 하다). 받으면 바꿔 넣는다
+      '04-2': {
+        bg: 'bg-yard',
+        boy: 'boy-point',
+        girl: 'girl-clasp',
+        cast: { boy: 0.28, girl: 0.665 },
+        scale: { girl: 0.91 },
+        props: [...YARD_GAUGE_PROPS, POLICE_MIC],
+        gauge: 0,
+        gaugeBox: POLICE_GAUGE,
+        gaugeShine: true,
       },
       // 시범의 외침 "준비 완료!" (띵 다음) — 여자아이(짝꿍 · 오른쪽)가 가운데 마이크 쪽으로 몸을 기울여 손나팔로 외치고,
       // 남자아이(왼쪽)는 두 주먹을 쥐고 응원한다 (2026-11-29 그림 — 우주비행사 A-05와 같은 구성 · 마이크는 빛나는 채로 · "띵!" 글자는 빠진다).
@@ -380,7 +412,9 @@ export const SCRIPTS: Record<JobId, JobScript> = {
         boy: 'boy-cheer',
         girl: 'girl-shout',
         cast: { boy: 0.256, girl: 0.665 },
-        props: [...YARD_PROPS, POLICE_MIC],
+        props: [...YARD_GAUGE_PROPS, POLICE_MIC],
+        gauge: 0,
+        gaugeBox: POLICE_GAUGE,
       },
       // 아이 차례 ("이번엔 네 차례야!" · 녹음 · "잘 듣고 있어요") — 두 아이가 가운데 마이크 쪽으로 몸을 기울이고 한 손을 귀에 대고 듣는다
       // (2026-11-29 그림 — 우주비행사 A-06과 같은 구성 · 녹음 중에는 마이크가 빛나며 두근).
@@ -392,7 +426,9 @@ export const SCRIPTS: Record<JobId, JobScript> = {
         boy: 'boy-listen',
         girl: 'girl-listen',
         cast: { boy: 0.272, girl: 0.678 },
-        props: [...YARD_PROPS, POLICE_MIC],
+        props: [...YARD_GAUGE_PROPS, POLICE_MIC],
+        gauge: 0,
+        gaugeBox: POLICE_GAUGE,
       },
       // "좋아! 경찰서까지 쩌렁쩌렁 들렸어!" (크게 말했을 때) · 문장마다의 통과 반응 "좋아! · 멋져!" — 두 아이가 가운데서 하이파이브 (2026-11-29 그림).
       // 손이 맞닿은 한 장짜리 그림이라 pair로 넣는다 (맞닿은 손끝의 노란 표시 · 둘레의 반짝이도 그림 안에 있다 — 우주비행사 A-07의 burst 효과는 쓰지 않는다).
@@ -402,7 +438,11 @@ export const SCRIPTS: Record<JobId, JobScript> = {
         bg: 'bg-yard',
         pair: 'pair-highfive',
         cast: { pair: 0.478, boy: 0.354, girl: 0.598 },
-        props: YARD_PROPS,
+        props: YARD_GAUGE_PROPS,
+        // 게이지는 꽉 찬 채 반짝 (우주비행사 A-07과 같다)
+        gauge: 1,
+        gaugeBox: POLICE_GAUGE,
+        gaugeShine: true,
       },
     },
   },
