@@ -806,7 +806,11 @@ function SpeakFlow({
 
         // 첫 녹음이 통과하지 못했으면 다시 말하기 — 구간마다 1번만. 무음도 통과 못 함이다
         if (first && !passes(first)) {
-          await say(turnScene('11', turn), L.retry, 'retry', PARTNER)
+          // 문장마다 자막을 나눌 수 있다 — 목소리 파일 retry-1 · retry-2 … (2026-11-30 경찰관 — 한 문장이면 retry)
+          const retry = typeof L.retry === 'string' ? [L.retry] : L.retry
+          for (const [i, words] of retry.entries()) {
+            await say(turnScene('11', turn), words, retry.length > 1 ? `retry-${i + 1}` : 'retry', PARTNER)
+          }
           await say(turnScene('11', turn), COMMON.retryLead, 'retry-lead', LEAD)
           await say(demoScene, text, key, LEAD)
           const second = await attempt(at, RECORD_MAX_LINE_MS)
