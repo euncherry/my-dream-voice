@@ -464,7 +464,7 @@ export const SCRIPTS: Record<JobId, JobScript> = {
         bg: 'bg-yard',
         boy: 'boy-telescope',
         girl: 'girl-kneel',
-        cast: { boy: 0.289, girl: 0.74 },
+        cast: { boy: 0.289, girl: 0.645 },
         scale: { girl: 0.9 },
         props: YARD_GAUGE_PROPS,
         gauge: 0,
