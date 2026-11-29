@@ -824,6 +824,27 @@ img.p05-scene__art--pop {
   animation: p05-sprite-out 0.32s ease-in both;
 }
 
+/* 다른 자리에서 출발해 제자리로 옮겨 오는 소품 (SceneProp.from — 2026-11-30 경찰관 P-12: 두 아이가 탄 순찰차가 오른쪽으로 커지면서 다가온다).
+   상자는 제자리 · 끝 크기 그대로 두고 안의 그림만 움직인다 (상자의 나타나는 움직임 is-in과 겹치지 않게).
+   나타나는 동안(0.35초)은 출발 자리에 머물다가 출발한다 — 천천히 떠나 다가오며 멈춘다.
+   다른 소품 · 인물 · 목소리 게이지(z-index 2)보다 앞 — 다가온 순찰차가 게이지를 가린다 (말풍선 · 진행 바는 그림 칸 밖이라 그 위에 그대로) */
+.p05-prop[data-from] {
+  z-index: 3;
+}
+
+.p05-prop[data-from] img {
+  animation: p05-prop-from var(--from-ms, 2s) cubic-bezier(0.45, 0, 0.25, 1) 0.35s both;
+}
+
+@keyframes p05-prop-from {
+  from {
+    transform: translate(var(--from-x, 0), var(--from-y, 0)) scale(var(--from-s, 1));
+  }
+  to {
+    transform: none;
+  }
+}
+
 /* 큰 창 그림 (2026-11-27 A-10 조종석) — 인물보다 앞. 판 위 인물은 바로 사라지고 창이 곧바로 톡 튀어나온다 · 나갈 때는 빨리 빠진다 */
 .p05-prop[data-fx="window"] {
   z-index: 1;
@@ -1698,7 +1719,8 @@ img.p05-scene__art--pop {
   .p05-vgauge[data-shine]::after,
   .p05-vgauge[data-shine] .p05-vgauge__tube::after,
   .p05-prop[data-fx="mic"] img,
-  .p05[data-mic] .p05-prop[data-fx="mic"] {
+  .p05[data-mic] .p05-prop[data-fx="mic"],
+  .p05-prop[data-from] img {
     animation: none;
   }
 }

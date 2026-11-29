@@ -436,7 +436,7 @@ function SpeakFlow({
       set({ scene, subtitle: text, who, mic, step: key, ...(keepGauge ? {} : { gauge: undefined }) })
       await playClip(voiceUrl(job, key), subtitleMs(text)).done
       check()
-      // 대사보다 긴 움직임이 있는 장면 — 그 움직임이 끝날 때까지 머문다 (LayeredScene.hold — A-12 발사 · A-07-2 새 별)
+      // 대사보다 긴 움직임이 있는 장면 — 그 움직임이 끝날 때까지 머문다 (LayeredScene.hold — A-12 발사 · A-07-2 새 별 · P-12 순찰차)
       const hold = SCRIPTS[job].layered?.[scene]?.hold
       if (hold) {
         const left = hold - (performance.now() - startedAt)
@@ -779,7 +779,7 @@ function SpeakFlow({
     for (const turn of [0, 1] as const) {
       if (turn === 1) {
         set({ bar: { part: 'story', done: 3 } })
-        // 로켓 발사 장면이면 로켓이 다 날아갈 때까지 머문다 (LayeredScene.hold)
+        // 움직임이 긴 장면이면 그 움직임이 끝날 때까지 머문다 — 로켓 발사 · 다가오는 순찰차 (LayeredScene.hold)
         await say('12', L.bridge, 'bridge', PARTNER)
       }
 
@@ -1579,7 +1579,21 @@ function Props({
             data-fx={p.fx}
             data-still={p.still ? 'true' : undefined}
             data-shine={p.shine ? 'true' : undefined}
-            style={{ left: (p.cx - panel.left) * k, top: (p.cy - panel.top) * k, width: p.w * k }}
+            data-from={p.from ? 'true' : undefined}
+            style={
+              {
+                left: (p.cx - panel.left) * k,
+                top: (p.cy - panel.top) * k,
+                width: p.w * k,
+                // 출발 자리 — 제자리에서 얼마나 떨어져 있고 얼마나 작은지 (움직임은 p05.css p05-prop-from · 2026-11-30 경찰관 P-12)
+                ...(p.from && {
+                  '--from-x': `${(p.from.cx - p.cx) * k}px`,
+                  '--from-y': `${(p.from.cy - p.cy) * k}px`,
+                  '--from-s': p.from.w / p.w,
+                  '--from-ms': `${p.from.ms}ms`,
+                }),
+              } as CSSProperties
+            }
           >
             <img src={url} alt="" draggable={false} />
             {p.fx === 'mic' && <MicGlow job={job} name={p.img ?? p.name} />}
