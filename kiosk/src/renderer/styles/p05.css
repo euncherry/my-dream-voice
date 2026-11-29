@@ -1263,6 +1263,17 @@ img.p05-scene__art--pop {
   animation-delay: 1.2s;
 }
 
+/* 경찰서(경찰관 P-08-b)의 별빛 자리 — 왼쪽은 무릎 꿇은 여자아이 머리가 가려, 깃발 오른쪽 지붕 위 · 왼쪽 지붕 위로 */
+.p05-prop[data-prop="prop-station"][data-shine]::before {
+  left: 76%;
+  top: 2%;
+}
+
+.p05-prop[data-prop="prop-station"][data-shine]::after {
+  left: 36%;
+  top: 12%;
+}
+
 @keyframes p05-prop-shine {
   0%,
   100% {

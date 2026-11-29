@@ -757,8 +757,9 @@ function SpeakFlow({
     else if (voice === 'quiet') {
       // 문장마다 자막을 나눌 수 있다 — 목소리 파일 quiet-1 · quiet-2 … (2026-11-27 우주비행사)
       const quiet = typeof L.quiet === 'string' ? [L.quiet] : L.quiet
+      // 둘째 자막부터는 그 직업에 08-b 장면이 있으면 그 장면으로 (2026-11-29 경찰관 — "너~무 멀리 있나 봐" 때 경찰서가 반짝)
       for (const [i, text] of quiet.entries()) {
-        await say('08', text, quiet.length > 1 ? `quiet-${i + 1}` : 'quiet', PARTNER, true)
+        await say(i > 0 ? sceneOr('08-b', '08') : '08', text, quiet.length > 1 ? `quiet-${i + 1}` : 'quiet', PARTNER, true)
       }
       await redo('quiet', PARTNER, '05')
     }

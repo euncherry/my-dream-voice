@@ -470,6 +470,18 @@ export const SCRIPTS: Record<JobId, JobScript> = {
         gauge: 0,
         gaugeBox: POLICE_GAUGE,
       },
+      // 둘째 자막 "그런데 경찰서가 너~무 멀리 있나 봐." — P-08 그대로에 경찰서만 반짝반짝 (2026-11-29 사용자 지정 · 우주비행사 로켓과 같은 금빛 반짝임).
+      // 첫 자막 "좋아, 신호가 왔어!" 동안은 반짝이지 않는다 — 앱이 작게 말했을 때의 둘째 자막부터 이 장면(08-b)을 쓴다
+      '08-b': {
+        bg: 'bg-yard',
+        boy: 'boy-telescope',
+        girl: 'girl-kneel',
+        cast: { boy: 0.289, girl: 0.645 },
+        scale: { girl: 0.9 },
+        props: YARD_GAUGE_PROPS.map((p) => (p.name === 'prop-station' ? { ...p, shine: true } : p)),
+        gauge: 0,
+        gaugeBox: POLICE_GAUGE,
+      },
     },
   },
 
