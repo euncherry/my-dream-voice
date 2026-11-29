@@ -1580,6 +1580,7 @@ function Props({
             data-still={p.still ? 'true' : undefined}
             data-shine={p.shine ? 'true' : undefined}
             data-from={p.from ? 'true' : undefined}
+            data-front={p.front ? 'true' : undefined}
             style={
               {
                 left: (p.cx - panel.left) * k,
