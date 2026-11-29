@@ -15,7 +15,7 @@
 export type JobId =
   | 'police' // 경찰
   | 'astronaut' // 우주비행사
-  | 'singer' // 가수
+  | 'singer' // 아이돌 (2026-11-30 "가수"에서 이름만 바뀜 — id · 파일 이름은 singer 그대로)
   | 'creator' // 크리에이터
   | 'doctor' // 의사
   | 'roboticist' // 로봇개발자
