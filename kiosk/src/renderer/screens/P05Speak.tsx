@@ -769,7 +769,8 @@ function SpeakFlow({
       for (const [i, text] of silent.entries()) {
         await say('09', text, silent.length > 1 ? `silent-${i + 1}` : 'silent', LEAD, true)
       }
-      await redo('silent', LEAD, '09')
+      // 외침 "준비 완료!"의 그림을 따로 둘 수 있다 — 09-b (2026-11-29 우주비행사: 대사는 귀 기울이는 그림 그대로 · 외칠 때만 입 벌린 그림). 없으면 09 그대로
+      await redo('silent', LEAD, sceneOr('09-b', '09'))
     }
     set({ big: null })
 
