@@ -786,10 +786,12 @@ function SpeakFlow({
       const line = scenario.turns[turn].line
       // 문장 바 — 연습이 끝나면 비워지고 새로 시작한다 (문장 ① = 1칸 · 문장 ② = 4칸)
       set({ progress: turn, big: { words: [line.text], current: null }, bar: { part: 'story', done: turn === 0 ? 1 : 4 } })
-      // 소개 대사("첫 번째 신호! …")의 그림을 문장 그림과 따로 둘 수 있다 — 10-a · 13-a (2026-11-29 경찰관 · 06-a와 같은 방식). 없으면 문장 그림 그대로
-      await say(turn === 0 ? sceneOr('10-a', '10') : sceneOr('13-a', '13'), COMMON.intro[turn], `intro${turn + 1}`, LEAD)
-
+      // 소개 대사("첫 번째 신호! …")는 곧 들려줄 문장의 그림에서 말한다 — 만 6세 이상의 b 장면(10b · 13b)이면 그 그림
+      // (2026-11-29 경찰관 · 사용자 지정: 소개 대사부터 문장 그림 — 전에는 만 6세 이상도 소개 대사는 10 · 13이었다).
+      // 소개 대사의 그림을 따로 둘 수도 있다 — 10-a · 13-a (06-a와 같은 방식 · 지금은 쓰는 직업이 없다)
       const demoScene = lineScene(job, turn, older)
+      await say(sceneOr(turn === 0 ? '10-a' : '13-a', demoScene), COMMON.intro[turn], `intro${turn + 1}`, LEAD)
+
       // 구간은 늘 하나(문장 전체)다 — 구간 모양은 녹음 · 리포트 데이터와 맞추려고 그대로 둔다
       for (let p = 0; p < line.parts.length; p++) {
         const at: At = { turn, part: p }
