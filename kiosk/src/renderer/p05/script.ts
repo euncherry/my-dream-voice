@@ -111,6 +111,11 @@ export interface JobScript {
   prefix: string
   /** 이끄는 캐릭터 — 짝꿍은 나머지 */
   lead: Kid
+  /**
+   * 무음 반응의 다시 보여 주기("내가 다시 해 볼게!" → 띵 → "준비 완료!")를 짝꿍이 말한다 — 보통은 이끔 (2026-11-29 경찰관 · 사용자 지정:
+   * 외침 그림(P-09-b = P-05)에서 외치는 아이가 짝꿍인 여자아이라서). 앞의 무음 대사("어? … 못 들었나 봐!")는 그대로 이끔
+   */
+  silentRedoByPartner?: boolean
   /** 위 제목 — em 부분 밑에 분홍 붓질 (시안: "우주로 [출발]해 볼까요?") */
   title: { before: string; em: string; after: string }
   /** 직업마다 다른 대사 */
@@ -324,6 +329,7 @@ export const SCRIPTS: Record<JobId, JobScript> = {
   police: {
     prefix: 'P',
     lead: 'boy',
+    silentRedoByPartner: true,
     title: { before: '', em: '출동', after: '해 볼까요?' },
     lines: {
       hello: '안녕! 나는 경찰관이야!',
@@ -496,7 +502,8 @@ export const SCRIPTS: Record<JobId, JobScript> = {
         gaugeBox: POLICE_GAUGE,
       },
       // 무음 반응의 다시 보여 주기 — 외침 "준비 완료!" — 시범 · 작게 반응의 외침과 같은 그림(P-05 그대로 · 2026-11-29 사용자 지정):
-      // 여자아이가 가운데 빛나는 마이크 쪽으로 손나팔로 외치고 남자아이는 두 주먹 응원. 게이지가 꽉 차오른다
+      // 여자아이가 가운데 빛나는 마이크 쪽으로 손나팔로 외치고 남자아이는 두 주먹 응원. 게이지가 꽉 차오른다.
+      // 그래서 다시 보여 주기("내가 다시 해 볼게!"부터)는 여자아이가 말한다 (silentRedoByPartner)
       '09-b': {
         bg: 'bg-yard',
         boy: 'boy-cheer',
