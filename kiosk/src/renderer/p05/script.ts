@@ -962,6 +962,19 @@ export const SCRIPTS: Record<JobId, JobScript> = {
         gauge: 0,
         gaugeBox: STAGE_GAUGE,
       },
+      // "좋아! 무대 조명이 반짝 켜졌어!" (크게 말했을 때) · 문장 ①의 통과 반응 "좋아!" — 아이의 "준비 완료!"로 무대 조명이 켜진 환한 무대 bg-stage.
+      // 두 아이가 가운데서 하이파이브 (2026-11-30 그림 · 받은 그대로 — 손이 맞닿은 한 장짜리라 경찰관 P-07처럼 pair · 둘레 반짝이도 그림 안에 있다).
+      // 맞닿은 손이 마이크가 있던 자리에 온다 · 마이크는 하이파이브 자리라 빠진다 · 게이지는 꽉 찬 채 반짝 (경찰관 · 우주비행사와 같다).
+      // 그림 속 두 아이의 머리 크기가 서로 조금 달라(S-01보다 남자아이 머리칼은 조금 크고, 여자아이 베레모는 조금 작다) 키 배율 없이.
+      // cast.boy · cast.girl은 말풍선 꼬리가 가리킬 그림 속 두 아이의 머리 자리
+      '07': {
+        bg: 'bg-stage',
+        pair: 'pair-highfive',
+        cast: { pair: 0.477, boy: 0.356, girl: 0.622 },
+        gauge: 1,
+        gaugeBox: STAGE_GAUGE,
+        gaugeShine: true,
+      },
     },
   },
 
