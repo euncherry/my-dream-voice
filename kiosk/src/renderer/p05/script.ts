@@ -365,6 +365,12 @@ const SINGER_CAST = { boy: 0.36, girl: 0.595 } as const
  */
 const STAGE_GAUGE = { cx: 1703, w: 97, top: 138, bottom: 505 } as const
 
+/**
+ * 아이돌의 가운데 마이크 (2026-11-30 S-05부터) — 경찰관 P-04 · P-05의 마이크(POLICE_MIC)와 화면에서 같은 자리 · 같은 크기 (STAGE_GAUGE와 같은 방법으로 옮겨 적음).
+ * 그림은 우주비행사 · 경찰관과 같은 마이크 (layers/singer에 복사 · prop-mic · prop-mic-glow)
+ */
+const STAGE_MIC: SceneProp = { name: 'prop-mic', cx: 846, cy: 296, w: 189, fx: 'mic' }
+
 export const SCRIPTS: Record<JobId, JobScript> = {
   police: {
     prefix: 'P',
@@ -941,6 +947,20 @@ export const SCRIPTS: Record<JobId, JobScript> = {
         gauge: 0,
         gaugeBox: STAGE_GAUGE,
         gaugeShine: true,
+      },
+      // 시범의 외침 "준비 완료!" (띵 다음 · 작게 반응의 다시 보여 주기 외침도 이 그림) — 남자아이(짝꿍 · 왼쪽)가 가운데 빛나는 마이크 쪽으로 몸을 기울여
+      // 손나팔로 외치고, 여자아이(오른쪽)는 두 주먹을 쥐고 응원한다 (2026-11-30 그림 · 받은 그대로). 어둑한 무대 · 목소리 게이지가 차오른다.
+      // 두 아이는 경찰관 P-05처럼 벌려 가운데 마이크 자리를 연다 — 남자아이는 경찰관(0.256)보다 조금 오른쪽: 뒤로 날린 머리칼이 왼쪽 위 직업 이름표("아이돌")를 덮지 않게.
+      // 남자아이는 몸을 숙인 그림이라 같은 키로 세우면 머리칼이 S-01보다 커 보여 0.96배 (S-02와 같다) · 여자아이는 베레모가 S-01과 같아 그대로
+      '05': {
+        bg: 'bg-stage-dark',
+        boy: 'boy-shout',
+        girl: 'girl-cheer',
+        cast: { boy: 0.28, girl: 0.665 },
+        scale: { boy: 0.96 },
+        props: [STAGE_MIC],
+        gauge: 0,
+        gaugeBox: STAGE_GAUGE,
       },
     },
   },
