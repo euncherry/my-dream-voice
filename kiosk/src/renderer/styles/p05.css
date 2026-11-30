@@ -1727,6 +1727,105 @@ img.p05-scene__art--pop {
   }
 }
 
+/* ── 손 하트에서 떠오르는 하트 (2026-12-01 아이돌 S-13) — 손 하트 자리에서 작게 나와 커지며 둥실 떠오르다 사라진다.
+   자리 · 크기 · 흔들림(--drift · --rise · --spin)은 P05Speak.tsx(Hearts)가 준다 ── */
+.p05-hearts {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.p05-hearts__heart {
+  position: absolute;
+  translate: -50% -50%;
+  max-width: none;
+  height: auto;
+  opacity: 0;
+  filter: drop-shadow(0 0 10px rgb(255 120 170 / 0.75));
+  animation: p05-heart-float 2.7s ease-out infinite both;
+}
+
+@keyframes p05-heart-float {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.2) rotate(0deg);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(calc(var(--drift) * 0.25), calc(var(--rise) * 0.18)) scale(1) rotate(calc(var(--spin) * 0.3));
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--drift), var(--rise)) scale(0.85) rotate(var(--spin));
+  }
+}
+
+/* ── 쏟아지는 꽃가루 (2026-12-01 아이돌 S-14) — 꽃가루 그림을 세로로 이어 붙여(판 폭에 맞춘 한 장 높이 = 폭 × 0.413)
+   위에서 아래로 끝없이 흘린다. 판 모양 가림막은 P05Speak.tsx(Confetti)가 배경 그림으로 준다 ── */
+.p05-confetti {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  overflow: hidden;
+  pointer-events: none;
+  mask-repeat: no-repeat;
+  -webkit-mask-repeat: no-repeat;
+  animation: p05-confetti-in 0.6s ease-out both;
+}
+
+.p05-confetti__fall {
+  position: absolute;
+  left: 0;
+  right: 0;
+  /* 한 장 높이만큼 위에서 시작해 한 장만큼 내려오면 처음 모습과 같다 */
+  top: calc(var(--sheet) * -1);
+  bottom: 0;
+  background-repeat: repeat-y;
+  /* 한 장 높이를 흘리는 거리(--sheet)와 똑같이 — 되풀이할 때 꽃가루가 툭 튀지 않게 */
+  background-size: 100% var(--sheet);
+  animation: p05-confetti-fall 9s linear infinite;
+}
+
+.p05-confetti--soft .p05-confetti__fall {
+  animation-duration: 5.5s;
+  opacity: 0.9;
+}
+
+@keyframes p05-confetti-fall {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(var(--sheet));
+  }
+}
+
+@keyframes p05-confetti-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* 움직임 줄이기 — 하트는 떠오르던 중간 자리에 멈춰 두고, 꽃가루는 흐르지 않게 (2026-12-01 S-13 · S-14 — 다른 P-05 효과와 같게) */
+@media (prefers-reduced-motion: reduce) {
+  .p05-hearts__heart {
+    animation: none;
+    opacity: 1;
+    transform: translate(calc(var(--drift) * 0.5), calc(var(--rise) * 0.5)) rotate(calc(var(--spin) * 0.5));
+  }
+
+  .p05-confetti__fall {
+    animation: none;
+  }
+}
+
 /* 움직임 줄이기 — 발사 움직임을 바로 끝 모습으로 (2026-11-27 A-12) */
 @media (prefers-reduced-motion: reduce) {
   .p05-launch,

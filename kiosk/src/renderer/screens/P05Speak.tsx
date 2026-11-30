@@ -1223,6 +1223,8 @@ function LayeredArt({
       />
       {def.flight && <Flight job={job} flight={def.flight} bgUrl={bgUrl} panel={panel} k={k} />}
       <Props job={job} props={def.props ?? NO_PROPS} panel={panel} k={k} />
+      {def.confetti && <Confetti job={job} layer="soft" bgUrl={bgUrl} panel={panel} k={k} />}
+      {def.confetti && <Confetti job={job} layer="sharp" bgUrl={bgUrl} panel={panel} k={k} />}
       <Sprite
         url={def.girl && layerUrl(job, def.girl)}
         cx={def.cast?.girl ?? CAST_CX.girl}
@@ -1251,6 +1253,15 @@ function LayeredArt({
         who="pair"
         soft
       />
+      {def.hearts && (
+        <Hearts
+          job={job}
+          y={def.hearts.y * panelH}
+          girl={(def.cast?.girl ?? CAST_CX.girl) * FRAME_W}
+          boy={(def.cast?.boy ?? CAST_CX.boy) * FRAME_W}
+          panelH={panelH}
+        />
+      )}
       {def.burst && <Burst job={job} burst={def.burst} panel={panel} k={k} />}
       {def.launch && <Launch job={job} launch={def.launch} panel={panel} k={k} />}
       {def.gauge !== undefined && (
@@ -1453,6 +1464,108 @@ function Flight({
         </span>
       )}
     </>
+  )
+}
+
+/**
+ * 손 하트에서 떠오르는 하트 (2026-12-01 아이돌 S-13) — 두 아이의 손 하트 자리에서 하트가 하나씩 차례로 나와
+ * 커지며 둥실둥실 위로 떠오르다 사라진다 (되풀이). 자리 · 크기 · 흔들림은 아래 표 (가로 dx는 판 폭 대비 · 크기 size는 판 높이 대비 · 몇 초 뒤 delay)
+ */
+// 얼굴을 가리지 않게 모두 바깥쪽(여자아이는 오른쪽 · 남자아이는 왼쪽)으로 비스듬히 떠오른다 (drift · rise도 판 높이 대비)
+const HEARTS: readonly { who: 'girl' | 'boy'; dx: number; size: number; delay: number; drift: number; rise: number; spin: number }[] = [
+  { who: 'girl', dx: 0.02, size: 0.1, delay: 0, drift: 0.26, rise: 0.3, spin: 16 },
+  { who: 'boy', dx: -0.02, size: 0.1, delay: 0.45, drift: -0.26, rise: 0.3, spin: -16 },
+  { who: 'girl', dx: 0.015, size: 0.07, delay: 0.9, drift: 0.16, rise: 0.38, spin: 10 },
+  { who: 'boy', dx: -0.015, size: 0.08, delay: 1.35, drift: -0.17, rise: 0.36, spin: -10 },
+  { who: 'girl', dx: 0.025, size: 0.085, delay: 1.8, drift: 0.32, rise: 0.22, spin: 22 },
+  { who: 'boy', dx: -0.025, size: 0.085, delay: 2.25, drift: -0.32, rise: 0.22, spin: -22 },
+]
+
+function Hearts({
+  job,
+  y,
+  girl,
+  boy,
+  panelH,
+}: {
+  job: JobId
+  /** 하트가 나오는 높이 · 두 아이의 가로 자리 (판 기준 px) */
+  y: number
+  girl: number
+  boy: number
+  panelH: number
+}): ReactNode {
+  const url = layerUrl(job, 'prop-heart')
+  if (!url) return null
+  return (
+    <span className="p05-hearts" aria-hidden="true">
+      {HEARTS.map((h, i) => (
+        <img
+          key={i}
+          className="p05-hearts__heart"
+          src={url}
+          alt=""
+          draggable={false}
+          style={
+            {
+              left: (h.who === 'girl' ? girl : boy) + h.dx * FRAME_W,
+              top: y,
+              width: h.size * panelH,
+              animationDelay: `${h.delay}s`,
+              '--drift': `${h.drift * panelH}px`,
+              '--rise': `${-h.rise * panelH}px`,
+              '--spin': `${h.spin}deg`,
+            } as CSSProperties
+          }
+        />
+      ))}
+    </span>
+  )
+}
+
+/**
+ * 쏟아지는 꽃가루 (2026-12-01 아이돌 S-14) — 꽃가루 그림을 세로로 이어 붙여 위에서 아래로 끝없이 흘린다.
+ * soft = 흐린 큰 꽃가루(prop-confetti-soft · 더 빨리 — 가까이서 떨어지는 느낌) · sharp = 또렷한 꽃가루(prop-confetti) — 둘 다 인물 뒤
+ * (인물 앞에 두면 흐린 큰 조각이 얼굴을 가린다 · 2026-12-01 화면 확인).
+ * 배경 그림 자체를 가림막(mask)으로 써서 판 모양(둥근 모서리) 안에서만 보인다
+ */
+/** 꽃가루 그림의 세로 : 가로 (prop-confetti 1500×620 · prop-confetti-soft 1951×806) */
+const CONFETTI_SHEET = 0.413
+
+function Confetti({
+  job,
+  layer,
+  bgUrl,
+  panel,
+  k,
+}: {
+  job: JobId
+  layer: 'soft' | 'sharp'
+  bgUrl: string
+  panel: ScenePanel
+  k: number
+}): ReactNode {
+  const url = layerUrl(job, layer === 'sharp' ? 'prop-confetti' : 'prop-confetti-soft')
+  if (!url) return null
+  const mask = `url("${bgUrl}")`
+  return (
+    <span
+      className={`p05-confetti p05-confetti--${layer}`}
+      aria-hidden="true"
+      style={{
+        height: (panel.bottom - panel.top) * k,
+        // 판 폭에 맞춘 꽃가루 그림 한 장의 높이 (두 그림 모두 가로 : 세로 = 1 : 0.413)
+        ['--sheet' as string]: `${FRAME_W * CONFETTI_SHEET}px`,
+        maskImage: mask,
+        WebkitMaskImage: mask,
+        maskSize: `${panel.width * k}px auto`,
+        WebkitMaskSize: `${panel.width * k}px auto`,
+        maskPosition: `${-panel.left * k}px ${-panel.top * k}px`,
+        WebkitMaskPosition: `${-panel.left * k}px ${-panel.top * k}px`,
+      }}
+    >
+      <span className="p05-confetti__fall" style={{ backgroundImage: `url("${url}")` }} />
+    </span>
   )
 }
 
