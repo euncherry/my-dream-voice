@@ -236,7 +236,8 @@ const MIC: SceneProp = { name: 'prop-mic', cx: 915, cy: 365, w: 175, fx: 'mic' }
 
 /**
  * 마이크 위의 "띵!" 글자 (2026-11-29 사용자 지정 — 경찰관 P-04와 같은 그림 · 같은 동작: 띵이 울려 마이크가 빛날 때만 톡).
- * 크기는 두 헬멧 사이에 들어가게(경찰관보다 조금 작다), 자리는 마이크 바로 위. A-04에만 둔다
+ * 크기는 두 헬멧 사이에 들어가게(경찰관보다 조금 작다), 자리는 마이크 바로 위. A-04 · 2026-11-30부터 아이 차례 A-06 · A-06-2에도 둔다
+ * (사용자 지정 — 아이가 직접 말하는 차례의 띵에도 같은 글자. 마이크가 없는 A-06-2(나는 로켓)는 같은 자리 — 그림 위쪽 가운데)
  */
 const DING: SceneProp = { name: 'prop-ding', cx: 915, cy: 112, w: 240, fx: 'ding' }
 
@@ -488,7 +489,8 @@ export const SCRIPTS: Record<JobId, JobScript> = {
         boy: 'boy-listen',
         girl: 'girl-listen',
         cast: { boy: 0.272, girl: 0.678 },
-        props: [...YARD_GAUGE_PROPS, POLICE_MIC],
+        // 띵이 울려 마이크가 빛나면 그 위에 "띵!" 글자 (2026-11-30 사용자 지정 — 아이 차례의 띵에도 P-04와 같은 그림 · 같은 자리)
+        props: [...YARD_GAUGE_PROPS, POLICE_MIC, POLICE_DING],
         gauge: 0,
         gaugeBox: POLICE_GAUGE,
       },
@@ -622,7 +624,8 @@ export const SCRIPTS: Record<JobId, JobScript> = {
       // 다가온 순찰차 안에서 외친다 (POLICE_PATROL — 초안의 "사이렌 버튼에 손을 올리고"에서 바뀜 · 2026-11-30 받은 그림대로)
       '13': POLICE_PATROL,
       // 문장 ②의 아이 차례(띵 · 녹음 · "잘 듣고 있어요") · 다시 말하기 · 통과 반응 "멋져!" — 순찰차 그림 그대로
-      '06-2': POLICE_PATROL,
+      // 띵이 울리면 그림 위쪽 가운데(P-04의 "띵!" 자리)에 "띵!" 글자 — 마이크가 없는 장면이라 글자만 (2026-11-30 사용자 지정)
+      '06-2': { ...POLICE_PATROL, props: [...(POLICE_PATROL.props ?? []), POLICE_DING] },
       '11-2': POLICE_PATROL,
       // 통과 반응은 문장 ①(P-07)처럼 게이지가 꽉 찬 채 반짝 — 소품은 같은 배열이라 순찰차는 그대로 있다
       '07-2': { ...POLICE_PATROL, gauge: 1, gaugeShine: true },
@@ -847,21 +850,22 @@ export const SCRIPTS: Record<JobId, JobScript> = {
       // "두 번째 신호! 잘 듣고 똑같이 말해 줘." → 문장 ② — 우주를 나는 로켓 (2026-11-27 사용자 지정).
       // 별 배경이 왼쪽으로 끝없이 흘러가고, 눕힌 로켓이 불꽃을 뿜으며 날아간다 (창 안의 두 아이는 똑바로 · 들썩)
       '13': { bg: 'bg-space', cast: FLIGHT_CAST, flight: { ship: FLIGHT_SHIP } },
-      // 문장 ②의 아이 차례 (녹음) — 달로 돌아가지 않고 그대로 우주를 난다 (가운데 마이크 · 게이지는 달에 두고 왔다)
-      '06-2': { bg: 'bg-space', cast: FLIGHT_CAST, flight: { ship: FLIGHT_SHIP } },
+      // 문장 ②의 아이 차례 (녹음) — 달로 돌아가지 않고 그대로 우주를 난다 (가운데 마이크 · 게이지는 달에 두고 왔다).
+      // 띵이 울리면 마이크 대신 그림 위쪽 가운데에 "띵!" 글자 (2026-11-30 사용자 지정 — A-04와 같은 그림 · 같은 자리)
+      '06-2': { bg: 'bg-space', cast: FLIGHT_CAST, flight: { ship: FLIGHT_SHIP }, props: [DING] },
       // 문장 ②의 다시 말하기 — 별이 흘러가는 우주 위에 조종석 창 (A-11 그림).
       // 로켓은 그대로 날고 있고 창이 그 위를 덮는다 (로켓을 빼면 창이 사라질 때 로켓이 왼쪽에서 또 날아 들어온다)
       '11-2': { bg: 'bg-space', cast: { girl: 0.45, boy: 0.24 }, flight: { ship: FLIGHT_SHIP }, props: [COCKPIT_RETRY] },
       // 문장 ②의 통과 반응("멋져!" 등) — 오른쪽 끝에서 무지갯빛 새 별이 다가온다 → 다음이 A-14 도착
       '07-2': { bg: 'bg-space', cast: FLIGHT_CAST, flight: { ship: FLIGHT_SHIP, star: true }, hold: 2400 },
       // 아이 차례 (녹음 · "잘 듣고 있어요") — 두 아이가 가운데 마이크 쪽으로 몸을 기울이고 바깥쪽 손을 헬멧 옆에 대고 귀 기울인다 (2026-11-27 그림).
-      // 목소리 게이지가 마이크 소리를 따라 차오른다 (2026-11-26)
+      // 목소리 게이지가 마이크 소리를 따라 차오른다 (2026-11-26). 띵이 울려 마이크가 빛나면 그 위에 "띵!" 글자 (2026-11-30 사용자 지정 — A-04와 같다)
       '06': {
         bg: 'bg-moon',
         girl: 'girl-listen',
         boy: 'boy-listen',
         cast: A04_CAST,
-        props: [...still(ROCKET_PROPS), MIC],
+        props: [...still(ROCKET_PROPS), MIC, DING],
         gauge: 0,
         gaugeBox: ROCKET_GAUGE,
       },
