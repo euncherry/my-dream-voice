@@ -792,7 +792,7 @@ function SpeakFlow({
       set({ progress: turn, big: { words: [line.text], current: null }, bar: { part: 'story', done: turn === 0 ? 1 : 4 } })
       // 소개 대사("첫 번째 신호! …")는 곧 들려줄 문장의 그림에서 말한다 — 만 6세 이상의 b 장면(10b · 13b)이면 그 그림
       // (2026-11-29 경찰관 · 사용자 지정: 소개 대사부터 문장 그림 — 전에는 만 6세 이상도 소개 대사는 10 · 13이었다).
-      // 소개 대사의 그림을 따로 둘 수도 있다 — 10-a · 13-a (06-a와 같은 방식 · 지금은 쓰는 직업이 없다)
+      // 소개 대사의 그림을 따로 둘 수도 있다 — 10-a · 13-a (06-a와 같은 방식 · 지금은 아이돌 10-a만 쓴다 — 경찰관이 2026-11-29 잠깐 썼다가 뺐다)
       const demoScene = lineScene(job, turn, older)
       await say(sceneOr(turn === 0 ? '10-a' : '13-a', demoScene), COMMON.intro[turn], `intro${turn + 1}`, LEAD)
 
