@@ -352,6 +352,12 @@ const POLICE_PATROL: LayeredScene = {
 }
 const POLICE_DING: SceneProp = { name: 'prop-ding', cx: 911, cy: 56, w: 295, fx: 'ding' }
 
+/**
+ * 아이돌 — 두 아이가 서는 자리 (판 폭 대비 · 머리 가운데). 2026-11-30 사용자 지정 "남녀 위치를 바꿔줘" — 남자아이가 왼쪽 · 여자아이가 오른쪽.
+ * 이끔은 그대로 여자아이다 (우주비행사 자리 여 0.36 · 남 0.595를 서로 바꾼 값)
+ */
+const SINGER_CAST = { boy: 0.36, girl: 0.595 } as const
+
 export const SCRIPTS: Record<JobId, JobScript> = {
   police: {
     prefix: 'P',
@@ -882,15 +888,15 @@ export const SCRIPTS: Record<JobId, JobScript> = {
     },
     // 레이어 장면 (2026-11-30 S-01부터 — 우주비행사 · 경찰관과 같은 방식: 배경 판 + 두 아이). 없는 장면은 임시 판.
     // 배경 bg-stage는 조명 · 스피커 · 트러스가 그려진 무대 판 한 장이라 따로 올리는 소품이 없다.
-    // 이끔이 여자아이라 우주비행사처럼 여자아이가 왼쪽 · 남자아이가 오른쪽 (cast를 안 적으면 우주비행사 자리 — P05Speak.tsx CAST_CX)
+    // 남자아이가 왼쪽 · 여자아이가 오른쪽 (SINGER_CAST — 2026-11-30 사용자 지정 · 처음엔 우주비행사처럼 이끔(여자아이)이 왼쪽이었다)
     layered: {
       // "안녕! 나는 아이돌이야!" — 조명이 켜진 무대 위. 여자아이가 마이크를 들고 손을 흔들고, 남자아이는 허리에 손을 얹고 브이
-      '01': { bg: 'bg-stage', girl: 'girl-wave', boy: 'boy-peace' },
+      '01': { bg: 'bg-stage', girl: 'girl-wave', boy: 'boy-peace', cast: SINGER_CAST },
       // "나도 아이돌! 오늘 너는 우리랑 같이 무대에 서는 아이돌이야!" — 같은 무대 · 같은 자리 (2026-11-30 그림 · 받은 그대로).
       // 남자아이가 화면 밖 아이에게 반짝이는 마이크를 내밀고(마이크 옆 반짝 표시는 그림 안에 있다), 여자아이는 두 손을 모아 박수.
       // 서 있는 자세가 달라 같은 키로 세우면 머리 크기가 S-01과 달라진다 — 남자아이는 머리칼 · 눈 사이를 재서 S-01과 같게 줄인다.
       // 여자아이는 S-01보다 머리가 4%쯤 작지만 키우지 않는다 — 발끝은 그대로라 키우면 베레모 방울이 흰 카드 위 끝 밖으로 나간다 (1.05배에서 확인)
-      '02': { bg: 'bg-stage', girl: 'girl-clap', boy: 'boy-mic', scale: { boy: 0.96 } },
+      '02': { bg: 'bg-stage', girl: 'girl-clap', boy: 'boy-mic', cast: SINGER_CAST, scale: { boy: 0.96 } },
     },
   },
 
