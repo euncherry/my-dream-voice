@@ -1227,6 +1227,7 @@ function LayeredArt({
         url={def.girl && layerUrl(job, def.girl)}
         cx={def.cast?.girl ?? CAST_CX.girl}
         scale={def.scale?.girl ?? 1}
+        feet={def.feet ?? FEET}
         panelH={panelH}
         who="girl"
         soft={!!def.pair}
@@ -1235,6 +1236,7 @@ function LayeredArt({
         url={def.boy && layerUrl(job, def.boy)}
         cx={def.cast?.boy ?? CAST_CX.boy}
         scale={def.scale?.boy ?? 1}
+        feet={def.feet ?? FEET}
         panelH={panelH}
         who="boy"
         soft={!!def.pair}
@@ -1244,6 +1246,7 @@ function LayeredArt({
         url={def.pair && layerUrl(job, def.pair)}
         cx={def.cast?.pair ?? 0.5}
         scale={def.scale?.pair ?? 1}
+        feet={def.feet ?? FEET}
         panelH={panelH}
         who="pair"
         soft
@@ -1652,6 +1655,7 @@ function Sprite({
   url,
   cx,
   scale,
+  feet,
   panelH,
   who,
   soft = false,
@@ -1660,6 +1664,8 @@ function Sprite({
   cx: number
   /** 이 장면에서의 키 배율 (LayeredScene.scale — 기본 1) */
   scale: number
+  /** 이 장면에서의 발끝 세로 자리 (LayeredScene.feet — 기본 FEET) */
+  feet: number
   panelH: number
   who: 'girl' | 'boy' | 'pair'
   /**
@@ -1668,9 +1674,9 @@ function Sprite({
    */
   soft?: boolean
 }): ReactNode {
-  // 포즈마다 자기 자리(cx) · 키(scale)를 들고 있다 — 사라지는 앞 포즈는 서 있던 그 자리에서 사라진다
+  // 포즈마다 자기 자리(cx · 발끝 feet) · 키(scale)를 들고 있다 — 사라지는 앞 포즈는 서 있던 그 자리에서 사라진다
   // (2026-11-29 — 자리가 바뀌는 장면으로 넘어갈 때 앞 포즈가 새 자리로 툭 옮겨 간 뒤 사라지던 것을 고침 · 경찰관 P-02 → P-03)
-  const [poses, setPoses] = useState(() => (url ? [{ url, scale, cx, n: 0 }] : []))
+  const [poses, setPoses] = useState(() => (url ? [{ url, scale, cx, feet, n: 0 }] : []))
 
   // 그리기 전에 바꾼다 — 한 프레임이라도 앞 장면의 인물 · 소품이 새 자막과 같이 보이지 않게 (2026-11-27)
   useLayoutEffect(() => {
@@ -1678,7 +1684,7 @@ function Sprite({
       // 이 장면에는 이 아이가 없다 — 보이던 포즈가 스르르 사라진다 (빈 포즈로 바꾼다 · 2026-11-27 A-10)
       setPoses((ps) => {
         const last = ps[ps.length - 1]
-        return !last || !last.url ? ps : [last, { url: '', scale, cx, n: last.n + 1 }]
+        return !last || !last.url ? ps : [last, { url: '', scale, cx, feet, n: last.n + 1 }]
       })
       return
     }
@@ -1686,17 +1692,19 @@ function Sprite({
       const last = ps[ps.length - 1]
       // 같은 그림이면 자리 · 키만 그 자리에서 바꾼다
       if (last?.url === url)
-        return last.scale === scale && last.cx === cx ? ps : [...ps.slice(0, -1), { ...last, scale, cx }]
-      if (last) return [last, { url, scale, cx, n: last.n + 1 }]
+        return last.scale === scale && last.cx === cx && last.feet === feet
+          ? ps
+          : [...ps.slice(0, -1), { ...last, scale, cx, feet }]
+      if (last) return [last, { url, scale, cx, feet, n: last.n + 1 }]
       // 여태 없던 그림이 같은 배경에서 새로 나타난다 (pair) — 빈 포즈를 앞에 두어 스르르 나타나게 (그냥 두면 툭 나타난다)
       return soft
         ? [
-            { url: '', scale, cx, n: 0 },
-            { url, scale, cx, n: 1 },
+            { url: '', scale, cx, feet, n: 0 },
+            { url, scale, cx, feet, n: 1 },
           ]
-        : [{ url, scale, cx, n: 0 }]
+        : [{ url, scale, cx, feet, n: 0 }]
     })
-  }, [url, scale, cx, soft])
+  }, [url, scale, cx, feet, soft])
 
   useEffect(() => {
     if (poses.length < 2) return
@@ -1713,6 +1721,7 @@ function Sprite({
             url={pose.url}
             cx={pose.cx}
             scale={pose.scale}
+            feet={pose.feet}
             panelH={panelH}
             who={who}
             fade={
@@ -1739,6 +1748,7 @@ function SpritePose({
   url,
   cx,
   scale,
+  feet,
   panelH,
   who,
   fade,
@@ -1746,6 +1756,7 @@ function SpritePose({
   url: string
   cx: number
   scale: number
+  feet: number
   panelH: number
   who: 'girl' | 'boy' | 'pair'
   fade?: 'in' | 'out' | 'gone' | 'back'
@@ -1777,7 +1788,7 @@ function SpritePose({
       draggable={false}
       style={{
         left: cx * FRAME_W - box.headCx * s,
-        top: FEET * panelH - box.bottom * s,
+        top: feet * panelH - box.bottom * s,
         width: box.width * s,
       }}
     />
