@@ -358,6 +358,13 @@ const POLICE_DING: SceneProp = { name: 'prop-ding', cx: 911, cy: 56, w: 295, fx:
  */
 const SINGER_CAST = { boy: 0.36, girl: 0.595 } as const
 
+/**
+ * 아이돌의 목소리 게이지 (2026-11-30 사용자 지정 "경찰이랑 같은 위치") — 화면에서 경찰관 게이지(POLICE_GAUGE)와 같은 자리 · 같은 크기.
+ * 배경 그림의 픽셀 크기 · 판 자리가 달라 숫자를 옮겨 적었다: 경찰 bg-yard 판(폭 1910 · 위 끝 91.5) → 아이돌 bg-stage 판(폭 1774 · 위 끝 55.4), 1774 / 1910 배.
+ * 오른쪽 트러스 · 노란 별 위에 겹쳐 뜬다
+ */
+const STAGE_GAUGE = { cx: 1703, w: 97, top: 138, bottom: 505 } as const
+
 export const SCRIPTS: Record<JobId, JobScript> = {
   police: {
     prefix: 'P',
@@ -918,6 +925,19 @@ export const SCRIPTS: Record<JobId, JobScript> = {
       // 서 있는 자세가 달라 같은 키로 세우면 머리 크기가 S-01과 달라진다 — 남자아이는 머리칼 · 눈 사이를 재서 S-01과 같게 줄인다.
       // 여자아이는 S-01보다 머리가 4%쯤 작지만 키우지 않는다 — 발끝은 그대로라 키우면 베레모 방울이 흰 카드 위 끝 밖으로 나간다 (1.05배에서 확인)
       '02': { bg: 'bg-stage', girl: 'girl-clap', boy: 'boy-mic', cast: SINGER_CAST, scale: { boy: 0.96 } },
+      // "저기 목소리 게이지 보이지? 네 목소리로 가득 채워 줘!" (남자아이) — 같은 무대 · 같은 자리 (2026-11-30 그림 · 받은 그대로).
+      // 여자아이가 한 팔을 뻗어 오른쪽의 목소리 게이지를 보여 주고, 남자아이는 두 손을 모으고 올려다본다 (초안은 남녀가 반대 — 받은 그림대로).
+      // 목소리 게이지는 경찰관과 같은 자리에 반짝반짝 (STAGE_GAUGE). 머리 크기는 베레모 · 머리칼로 재니 S-01과 3% 안이라 키 배율 없이.
+      // 무대는 어둑한 무대 bg-stage-dark (2026-11-30 받은 그림 — 별 전광판이 꺼져 어두워졌다 · 트러스 조명 · 계단 조명은 그림에 켜진 채 · 환한 무대와 같은 배치 · 같은 판 크기라 인물 · 게이지 자리가 그대로 맞는다)
+      '04-2': {
+        bg: 'bg-stage-dark',
+        girl: 'girl-show',
+        boy: 'boy-clasp',
+        cast: SINGER_CAST,
+        gauge: 0,
+        gaugeBox: STAGE_GAUGE,
+        gaugeShine: true,
+      },
     },
   },
 
