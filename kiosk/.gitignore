@@ -15,3 +15,4 @@ camera-host/edsdk/
 # 스파이크 산출물 (세션 폴더 — 실환경 녹음 샘플은 별도 보관)
 sessions/
 kiosk.config.json
+__pycache__/

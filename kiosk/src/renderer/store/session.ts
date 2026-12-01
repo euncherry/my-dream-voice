@@ -216,7 +216,7 @@ export const useSession = create<SessionStore>((set, get) => ({
   doneOpen: false,
 
   mockScenario: 'random',
-  mockStt: 'pass',
+  mockStt: 'manual',
   printMode: 'fake', // App.tsx가 시작할 때 메인의 기본값으로 바꾼다
 
   goto: (screen) => set({ screen }),
