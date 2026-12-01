@@ -390,6 +390,8 @@ const CREATOR_GAUGE = { cx: 1110, w: 100, top: 153, bottom: 493 } as const // �
 const CREATOR_CAST_WIDE = { boy: 0.28, girl: 0.71 } as const
 // 하이파이브(C-07)만 — 가운데 게이지 자리에 여자아이 얼굴이 와서, 게이지를 여자아이 오른쪽으로 옮긴다 (마이크도 빠지는 장면 · 높이는 같다)
 const CREATOR_GAUGE_HIGHFIVE = { cx: 1490, w: 100, top: 153, bottom: 493 } as const
+// 문장 ① 인사(C-10) — 방송하듯 맨 앞에 삼각대 카메라 (사용자 지정 · 가운데 아래 · 카메라 머리부터 다리 조금만 보이고 나머지는 판 아래로)
+const CREATOR_CAMERA: SceneProp = { name: 'prop-camera', cx: 975, cy: 640, w: 400, front: true }
 
 /**
  * 아이돌의 목소리 게이지 (2026-11-30 사용자 지정 "경찰이랑 같은 위치") — 화면에서 경찰관 게이지(POLICE_GAUGE)와 같은 자리 · 같은 크기.
@@ -1170,7 +1172,7 @@ export const SCRIPTS: Record<JobId, JobScript> = {
       '07': '같은 스튜디오. 두 아이가 가운데서 하이파이브 (한 장 그림). 목소리 게이지가 꽉 차서 반짝',
       '08': '같은 스튜디오. 여자아이가 헤드폰 한쪽을 귀에 대고 "음?" 고개를 갸웃(소리가 작게 들림), 남자아이는 엄지와 검지로 "쪼끔" 손짓',
       '09': '같은 스튜디오. 남자아이가 헤드폰 한쪽을 귀에 대고 웃으며 갸우뚱, 여자아이는 두 손바닥을 펴고 어깨를 으쓱',
-      '10': '같은 스튜디오. 두 아이가 화면(카메라)을 보며 손을 흔들고 인사한다 — C-01 그림 그대로 (2026-12-01 확정 문장 ① 인사에 맞춰 · 예전 "시작!" 손 번쩍은 13으로)',
+      '10': '같은 스튜디오. 두 아이가 화면(카메라)을 보며 손을 흔들고 인사한다 — 남자아이는 두 손 · 맨 앞에 삼각대 카메라 (2026-12-01 확정 문장 ① 인사에 맞춰 · 예전 "시작!" 손 번쩍은 13으로)',
       '10-a': '같은 스튜디오. 두 아이가 두 손을 모으고 신나서 화면 밖 아이를 본다 (소개 대사 "첫 번째 신호! …" · 03-2 그림을 같이 써도 된다)',
       '11': '같은 스튜디오. 여자아이가 손가락 하나를 세우고 "한 번 더!" 웃고, 남자아이는 손을 귀에 대고 기다린다',
       '12': '같은 스튜디오. 두 아이가 얼굴 옆에 브이를 대고 화면(카메라)을 보며 귀여운 포즈',
@@ -1186,7 +1188,7 @@ export const SCRIPTS: Record<JobId, JobScript> = {
       // (2026-12-01 그림 · 받은 그대로 — 초안의 "링 조명 · 삼각대 카메라"는 배경에 링 조명만 있다). 두 아이는 가운데 러그 위에 다른 직업처럼 크게 서고 머리가 판 위로 튀어나온다
       // 여자아이는 똥머리까지 있어 남자아이보다 커 보여 줄인다 — C-03 0.9배에 C-01 · C-10 0.96배 · C-02 0.92배로 화면에서 같은 크기로 보이게 (사용자 지정)
       '01': { bg: 'bg-studio', boy: 'boy-wave', girl: 'girl-wave', cast: CREATOR_CAST, scale: { girl: 0.96 } },
-      // 남자아이는 그림을 받을 때까지 C-01 손 흔들기(boy-wave) 그대로 (사용자 지정 — 여자아이 그림부터 받는다 · 받은 것: C-03 · C-03-2 · C-04 · C-04-2 두 손 모으고 게이지 쪽 boy-hope · C-05 · 09-b 두 주먹 응원 boy-cheer · C-06 손을 귀에 대고 마이크 쪽 boy-listen)
+      // 남자아이는 그림을 받을 때까지 C-01 손 흔들기(boy-wave) 그대로 (사용자 지정 — 여자아이 그림부터 받는다 · 받은 것: C-03 · C-03-2 · C-04 · C-04-2 두 손 모으고 게이지 쪽 boy-hope · C-05 · 09-b 두 주먹 응원 boy-cheer · C-06 손을 귀에 대고 마이크 쪽 boy-listen · C-08 · C-09 머리 긁적 boy-awkward · C-10 두 손 인사 boy-hello · C-13 한 손 번쩍 boy-raise)
       // 여자아이가 한 손을 화면 밖 아이 쪽으로 내밀며 '너!' 하고 웃는다 (girl-offer)
       '02': { bg: 'bg-studio', boy: 'boy-wave', girl: 'girl-offer', cast: CREATOR_CAST, scale: { girl: 0.92 } },
       // 남자아이가 두 팔을 활짝 벌리고 신나서 (boy-open) · 여자아이가 검지 하나를 세우고 다른 손은 허리에 — '꼭!' 하고 설명하는 얼굴 (girl-point · 손가락 옆 노란 표시는 지움)
@@ -1215,14 +1217,18 @@ export const SCRIPTS: Record<JobId, JobScript> = {
       // 아이 차례 (연습 '이번엔 네 차례야!' · 띵 · 녹음 · 문장 차례도) — 여자아이가 마이크 쪽으로 몸을 기울이고 손을 귀에 대고 듣는다 (girl-listen) · 가운데 마이크 · 띵 · 게이지가 아이 목소리를 따라 차오른다
       '06': { bg: 'bg-studio', boy: 'boy-listen', girl: 'girl-listen', cast: CREATOR_CAST_WIDE, scale: { boy: 0.93, girl: 0.88 }, props: [CREATOR_MIC, CREATOR_DING], gauge: 0, gaugeBox: CREATOR_GAUGE },
       // 작게 말했을 때 '좋아, 목소리가 왔어!' → '그런데 마이크 연결이 약해서 소리가 작게 들렸어.' — 여자아이가 손가락을 턱에 대고 '음?' (girl-hmm · 물음표는 그림 그대로) · 마이크는 빠지고 게이지는 아이가 낸 만큼 찬 채
-      '08': { bg: 'bg-studio', boy: 'boy-wave', girl: 'girl-hmm', cast: CREATOR_CAST_WIDE, scale: { girl: 0.95 }, gauge: 0, gaugeBox: CREATOR_GAUGE },
+      '08': { bg: 'bg-studio', boy: 'boy-awkward', girl: 'girl-hmm', cast: CREATOR_CAST_WIDE, scale: { girl: 0.95 }, gauge: 0, gaugeBox: CREATOR_GAUGE },
       // 아무 소리도 없을 때 '어? 마이크가 아직 못 들었나 봐!' — 여자아이가 두 손바닥을 펴고 어깨를 으쓱 (girl-shrug · 물음표는 그림 그대로) · 마이크는 빠지고 게이지는 빈 채
-      '09': { bg: 'bg-studio', boy: 'boy-wave', girl: 'girl-shrug', cast: CREATOR_CAST_WIDE, scale: { girl: 0.95 }, gauge: 0, gaugeBox: CREATOR_GAUGE },
+      '09': { bg: 'bg-studio', boy: 'boy-awkward', girl: 'girl-shrug', cast: CREATOR_CAST_WIDE, scale: { girl: 0.95 }, gauge: 0, gaugeBox: CREATOR_GAUGE },
       // 문장 ① 들려주기 (2026-12-01 확정 — 인사: 만 4세 "여러분 반가워요!" · 만 5세 "안녕하세요 여러분!" · 만 6세 이상 "여러분, 새로운 영상이 나왔어요!") —
       // C-01 손 흔들기 그림 그대로 (예전 "시작!" 손 번쩍은 문장 ② C-13으로)
       // 소개 대사 '첫 번째 신호! 잘 듣고 똑같이 말해 줘.' — 여자아이가 신나서 박수 (girl-clap · 사용자 지정 — 초안의 '두 손 모으기' 대신). 문장 ① 들려주기는 C-10 그대로
       '10-a': { bg: 'bg-studio', boy: 'boy-wave', girl: 'girl-clap', cast: CREATOR_CAST, scale: { girl: 0.93 } },
-      '10': { bg: 'bg-studio', boy: 'boy-wave', girl: 'girl-wave', cast: CREATOR_CAST, scale: { girl: 0.96 } },
+      // 남자아이는 두 손을 흔들며 인사 (boy-hello · C-01 한 손 흔들기와 다른 그림) · 맨 앞에 삼각대 카메라 (CREATOR_CAMERA)
+      '10': { bg: 'bg-studio', boy: 'boy-hello', girl: 'girl-wave', cast: CREATOR_CAST, scale: { girl: 0.96 }, props: [CREATOR_CAMERA] },
+      // 문장 ② (만 4 · 5세) — 남자아이가 한 손을 번쩍 들고 자신 있게 "저요!" 하듯 외친다 (boy-raise) · 둘레에 하트(좋아요)가 둥실둥실 (hearts — 아이돌 S-10과 같은 효과).
+      // 여자아이 그림(오른쪽 모니터 가리키기)은 아직 없어 C-10-a 박수(girl-clap)를 임시로 쓴다 (girl-show는 손이 남자아이 쪽이라 안 맞는다)
+      '13': { bg: 'bg-studio', boy: 'boy-raise', girl: 'girl-clap', cast: CREATOR_CAST, scale: { girl: 0.93 }, hearts: { y: 0.4 } },
       // 다시 말하기 '멋진 목소리!' → '마이크가 한 번 더 듣고 싶대.' — 여자아이가 검지 하나를 세우고 웃으며 "한 번 더!" (girl-again · 분홍 표시는 그림 그대로) · 게이지는 아이가 낸 만큼 찬 채
       '11': { bg: 'bg-studio', boy: 'boy-wave', girl: 'girl-again', cast: CREATOR_CAST_WIDE, scale: { girl: 0.93 }, gauge: 0, gaugeBox: CREATOR_GAUGE },
       // 하이파이브 (C-07) — 크게 말했을 때 '좋아! 목소리가 마이크에 쏙 들어갔어!' · 통과 반응 '좋아!' · '멋져!'도 이 그림. 두 아이가 손을 맞댄 한 장 (pair-highfive · 받은 그림 그대로).
