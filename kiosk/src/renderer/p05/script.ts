@@ -388,6 +388,8 @@ const CREATOR_DING: SceneProp = { name: 'prop-ding', cx: 930, cy: 3, w: 301, fx:
 const CREATOR_GAUGE = { cx: 1110, w: 100, top: 153, bottom: 493 } as const // 아래 끝을 가운데 마이크 아래 끝(판 그림 y 493)과 같게 — 사용자 지정
 /** 가운데 마이크 자리를 내려고 두 아이를 벌려 세운다 (아이돌 S-04와 같은 자리) */
 const CREATOR_CAST_WIDE = { boy: 0.28, girl: 0.71 } as const
+// 하이파이브(C-07)만 — 가운데 게이지 자리에 여자아이 얼굴이 와서, 게이지를 여자아이 오른쪽으로 옮긴다 (마이크도 빠지는 장면 · 높이는 같다)
+const CREATOR_GAUGE_HIGHFIVE = { cx: 1490, w: 100, top: 153, bottom: 493 } as const
 
 /**
  * 아이돌의 목소리 게이지 (2026-11-30 사용자 지정 "경찰이랑 같은 위치") — 화면에서 경찰관 게이지(POLICE_GAUGE)와 같은 자리 · 같은 크기.
@@ -1223,6 +1225,9 @@ export const SCRIPTS: Record<JobId, JobScript> = {
       '10': { bg: 'bg-studio', boy: 'boy-wave', girl: 'girl-wave', cast: CREATOR_CAST, scale: { girl: 0.96 } },
       // 다시 말하기 '멋진 목소리!' → '마이크가 한 번 더 듣고 싶대.' — 여자아이가 검지 하나를 세우고 웃으며 "한 번 더!" (girl-again · 분홍 표시는 그림 그대로) · 게이지는 아이가 낸 만큼 찬 채
       '11': { bg: 'bg-studio', boy: 'boy-wave', girl: 'girl-again', cast: CREATOR_CAST_WIDE, scale: { girl: 0.93 }, gauge: 0, gaugeBox: CREATOR_GAUGE },
+      // 하이파이브 (C-07) — 크게 말했을 때 '좋아! 목소리가 마이크에 쏙 들어갔어!' · 통과 반응 '좋아!' · '멋져!'도 이 그림. 두 아이가 손을 맞댄 한 장 (pair-highfive · 받은 그림 그대로).
+      // 마이크는 하이파이브 자리라 빠지고 게이지는 꽉 찬 채 반짝 (아이돌 · 경찰관과 같다) — 게이지는 여자아이 오른쪽 (CREATOR_GAUGE_HIGHFIVE). cast.boy · cast.girl은 말풍선 꼬리가 가리킬 두 머리 자리
+      '07': { bg: 'bg-studio', pair: 'pair-highfive', cast: { pair: 0.5, boy: 0.37, girl: 0.61 }, gauge: 1, gaugeBox: CREATOR_GAUGE_HIGHFIVE, gaugeShine: true },
     },
   },
 
