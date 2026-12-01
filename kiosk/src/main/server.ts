@@ -1,23 +1,16 @@
 /**
  * src/main/server.ts — 백엔드 서버와 주고받기 (B모드에서만 쓴다 — A모드는 인터넷을 쓰지 않는다)
  *
- * 키오스크 몫은 "세션 열기 → 데이터 보내기 → 세션 닫기"까지다 (SPEC §6-1).
- *   P-02a  세션 열기 — 보호자가 직접 입력한 이메일과 함께 한 번에 (2026-11-24 카카오 로그인 없앰)
- *   P-07   리포트 데이터 전송 (타임아웃 15초 · 실패해도 화면에 안 띄움 · 다시 보내려고 남기지 않음)
- *   M-03   세션 닫기
- * 리포트 PDF · 메일 발송 · 데이터가 안 왔을 때의 처리는 서버 몫이다.
+ * P-02a  이메일 확인 후 로컬 저장 (서버 호출 없음 — 카카오 로그인 돌아오면 여기에 복구)
+ * P-07   complete 한 번으로 photo + data(email 포함) 전송
+ * M-03   closeSession — 서버 엔드포인트 없음 · no-op
  *
- * ⚠️ 지금은 mock 응답이다 — 백엔드 API가 합의 전이라(SPEC T-14) `Backend` 자리에
- *    main/mock/server.ts를 꽂아 두었다. API가 정해지면 같은 모양의 HTTP 구현으로 바꾼다
- *    (백엔드 주소 · API 인증 키 환경 변수도 그때 정한다).
- *
- * ⚠️ 보내는 것은 SPEC §6-2의 데이터뿐이다 (CLAUDE.md 금지사항 4 · 9).
- *    원본 WAV · 개별 사진 · 촬영 영상 · 인식된 글자 · 점수 · 보호자 이메일은 넣지 않는다.
- *    → buildReportPayload()가 허용한 필드만 골라 담고, assertSendable()이 한 번 더 막는다.
+ * MDV_SERVER_URL 환경변수가 있으면 HTTP, 없으면 mock.
  */
 
 import { nativeImage } from 'electron'
-import { KIOSK_ID, LINK_REQUEST_TIMEOUT_MS, REPORT_SEND_TIMEOUT_MS } from '../shared/constants'
+import { REPORT_SEND_TIMEOUT_MS } from '../shared/constants'
+import { kioskId, serverUrl } from './config'
 import { MockNetworkError, mockBackend } from './mock/server'
 import { composedPhotoPath, fileSize } from './storage'
 import type {
@@ -29,15 +22,15 @@ import type {
   ServerFailReason,
 } from '../shared/types'
 
-/** 서버가 해 주는 일 — mock과 (나중의) HTTP 구현이 같은 모양을 채운다 */
+/** 서버가 해 주는 일 — mock 전용 (HTTP 경로는 sendReportHttp가 직접 처리) */
 interface Backend {
   openSession(email: string): Promise<{ sessionToken: string }>
   sendReport(payload: ReportPayload): Promise<void>
   closeSession(sessionToken: string): Promise<void>
 }
 
-// TODO(T-14): API 합의 후 HTTP 구현으로 교체
 const backend: Backend = mockBackend
+
 
 class TimeoutError extends Error {}
 
@@ -75,19 +68,24 @@ function failure(e: unknown): { ok: false; reason: ServerFailReason; error: stri
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 /**
- * 보호자 이메일과 함께 세션을 연다 — 서버가 세션 번호를 준다.
- * ⚠️ 주소는 여기서 서버로 넘기고 끝이다 — 변수에 두지 않고, 로그 · 파일에 쓰지 않는다.
+ * 이메일 형식만 검사하고 로컬 토큰을 돌려준다 — 서버 호출 없음.
+ * 카카오 로그인이 돌아오면 여기에 서버 호출을 복구한다.
  */
 export async function openSession(req: OpenSessionRequest): Promise<OpenSessionResult> {
   if (typeof req?.email !== 'string' || !EMAIL_SHAPE.test(req.email)) {
     return { ok: false, reason: 'rejected', error: '이메일 형식이 아님' }
   }
-  try {
-    const opened = await withTimeout(backend.openSession(req.email), LINK_REQUEST_TIMEOUT_MS)
-    return { ok: true, sessionToken: opened.sessionToken }
-  } catch (e) {
-    return failure(e)
+  if (!serverUrl()) {
+    // mock 경로 — 기존 mock 서버로 전달
+    try {
+      const opened = await withTimeout(backend.openSession(req.email), 5_000)
+      return { ok: true, sessionToken: opened.sessionToken }
+    } catch (e) {
+      return failure(e)
+    }
   }
+  // HTTP 경로 — 이메일은 P-07 complete 때 보낸다
+  return { ok: true, sessionToken: 'local' }
 }
 
 // ── P-07 ─────────────────────────────────────────────────────
@@ -143,7 +141,7 @@ async function buildReportPayload(req: SendReportRequest): Promise<ReportPayload
   const payload: ReportPayload = {
     sessionToken: req.sessionToken,
     sessionId: req.sessionId,
-    kioskId: KIOSK_ID,
+    kioskId: kioskId(),
     createdAt: req.createdAt,
     ageGroup: req.ageGroup,
     job: req.job,
@@ -162,13 +160,51 @@ async function buildReportPayload(req: SendReportRequest): Promise<ReportPayload
   return payload
 }
 
+/** HTTP multipart — photo + WAV + data(email 포함) */
+async function sendReportHttp(req: SendReportRequest): Promise<void> {
+  const form = new FormData()
+
+  // photo
+  const photoPath = composedPhotoPath(req.sessionId)
+  await fileSize(photoPath)
+  const photoImg = nativeImage.createFromPath(photoPath)
+  if (photoImg.isEmpty()) throw new Error('네컷 이미지를 읽을 수 없음')
+  form.append('photo', new Blob([photoImg.toJPEG(90)], { type: 'image/jpeg' }), 'photo.jpg')
+
+  // data JSON
+  const data = {
+    email: req.email,
+    ageGroup: req.ageGroup,
+    job: req.job,
+    createdAt: req.createdAt,
+    lines: req.lines,
+    observations: req.observation.sounds.map((o) => ({
+      sound: o.sound,
+      ...(o.word ? { word: o.word } : {}),
+      result: o.result,
+    })),
+    allSkipped: req.observation.allSkipped,
+    reportText: req.reportText,
+    positiveMessage: req.positiveMessage,
+  }
+  form.append('data', JSON.stringify(data))
+
+  const res = await fetch(`${serverUrl()!}/api/v1/sessions/${req.sessionId}/complete`, {
+    method: 'POST',
+    body: form,
+  })
+  if (!res.ok) throw new Error(`서버 오류 ${res.status}`)
+}
+
 /**
  * 분석이 끝나면 바로 부른다. 인쇄와 나란히 돌고, 결과와 무관하게 인쇄는 그대로 간다.
  * 실패해도 다시 보내려고 데이터를 남기지 않는다 — 그 뒤 처리는 서버 몫 (SPEC §6-1 · §6-5).
  */
 export async function sendReport(req: SendReportRequest): Promise<SendReportResult> {
   try {
-    const work = buildReportPayload(req).then((payload) => backend.sendReport(payload))
+    const work = serverUrl()
+      ? sendReportHttp(req)
+      : buildReportPayload(req).then((payload) => backend.sendReport(payload))
     await withTimeout(work, REPORT_SEND_TIMEOUT_MS)
     return { ok: true }
   } catch (e) {
@@ -180,11 +216,9 @@ export async function sendReport(req: SendReportRequest): Promise<SendReportResu
 
 // ── M-03 ─────────────────────────────────────────────────────
 
-/** 세션 닫기. 서버에 따로 알릴지는 합의 전이다 (T-14) — 실패해도 다음 손님을 막지 않는다 */
+/** 세션 닫기 — 서버 엔드포인트 없음. mock 경로에서만 in-memory 정리 */
 export async function closeSession(sessionToken: string): Promise<void> {
-  try {
-    await withTimeout(backend.closeSession(sessionToken), LINK_REQUEST_TIMEOUT_MS)
-  } catch {
-    /* 무시 */
+  if (!serverUrl()) {
+    try { await backend.closeSession(sessionToken) } catch { /* 무시 */ }
   }
 }

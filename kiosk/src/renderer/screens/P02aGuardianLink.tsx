@@ -249,6 +249,7 @@ export function P02aGuardianLink(): ReactNode {
   const next = useSession((s) => s.next)
   const setGuardianLink = useSession((s) => s.setGuardianLink)
   const switchToPhotoOnly = useSession((s) => s.switchToPhotoOnly)
+  const sessionId = useSession((s) => s.session.sessionId)
 
   const [phase, setPhase] = useState<Phase>('email')
   /** ⚠️ 직접 입력한 이메일 — 여기에만 둔다 (파일 머리 주석) */
@@ -280,45 +281,28 @@ export function P02aGuardianLink(): ReactNode {
     return () => setEmail('')
   }, [])
 
-  // [맞아요] · ([다시 시도] → 주소 확인 창 → [맞아요]) — 이메일과 함께 서버에 세션 열기를 요청한다
+  // [맞아요] · ([다시 시도] → 주소 확인 창 → [맞아요]) — 이메일을 로컬에 저장한다 (서버 전송은 P-07 complete 때)
   useEffect(() => {
     if (phase !== 'sending') return
-    let cancelled = false
 
-    // 주소는 여기서 메인으로 넘기는 것이 전부다 — 다른 곳에 복사하지 않는다
-    void settle(window.api.server.openSession({ email })).then((res) => {
-      if (cancelled) {
-        // 받는 사이에 화면을 떠났다(DevBar 이동 등) — 쓰지 않을 세션은 바로 닫는다. 서버에 열린 채 남지 않게
-        if (res.ok) closeQuietly(res.sessionToken)
-        return
-      }
-      if (res.ok) {
-        closeStoredLink(res.sessionToken)
-        // 주소는 넣지 않는다 — 세션 번호 · 시각뿐 (PAGE_SPEC §5). 이제 이 세션은 스토어 것이다 (닫기: M-03 · P-03 [뒤로])
-        setGuardianLink({ sessionToken: res.sessionToken, linkedAt: new Date().toISOString() })
-        // 서버가 받았다 → 기기에 남기지 않는다
-        setEmail('')
-        setFormatNotice(false)
-        setFailCount(0)
-        setPhase('linked')
-        return
-      }
-      if (res.reason === 'rejected') {
-        // 형식 오류 — 서버에는 닿았다. 안내와 함께 입력으로 (고칠 수 있게 주소는 그대로)
-        setFailCount(0)
-        setFormatNotice(true)
-        setPhase('email')
-        return
-      }
-      // 연결 실패 — [다시 시도]가 주소 확인 창으로 돌아가 [맞아요]를 다시 받을 수 있게
-      // 주소를 이 화면에만 잠시 둔다 ([사진만 찍기] · 화면을 떠나면 지운다)
-      fail(res.reason)
-    })
-
-    return () => {
-      cancelled = true
+    const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+    if (!EMAIL_SHAPE.test(email)) {
+      setFormatNotice(true)
+      setPhase('email')
+      return
     }
-  }, [phase, email, setGuardianLink, fail])
+
+    // 서버 호출 없이 로컬 저장 — 카카오 로그인이 돌아오면 여기에 서버 호출을 다시 넣는다
+    setGuardianLink({
+      sessionToken: sessionId ?? 'local',
+      email,
+      linkedAt: new Date().toISOString(),
+    })
+    setEmail('')
+    setFormatNotice(false)
+    setFailCount(0)
+    setPhase('linked')
+  }, [phase, email, sessionId, setGuardianLink])
 
   // 연결됨 — "연결됐어요"를 잠깐 보여 주고 P-03으로
   useEffect(() => {

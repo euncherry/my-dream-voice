@@ -17,6 +17,7 @@ import {
 } from './camera'
 import { openCameraFolder, runCameraSelfTest } from './cameraSelfTest'
 import { shutdownSidecar } from './stt'
+import { kioskId } from './config'
 import { getMainWindow } from './index'
 import { runAnalysis } from './analysis'
 import { mockServerGet, mockServerSet } from './mock/server'
@@ -92,7 +93,8 @@ export function registerIpcHandlers(): void {
   })
 
   // ── 세션 폴더 ──
-  ipcMain.handle(IPC.SESSION_BEGIN, (_e, prefix?: string) => beginSession(prefix))
+  // prefix 없으면 kioskId를 기본값으로 — DevBar 'dev' 등 명시적 prefix는 그대로 쓴다
+  ipcMain.handle(IPC.SESSION_BEGIN, (_e, prefix?: string) => beginSession(prefix ?? kioskId()))
   ipcMain.handle(IPC.SESSION_PURGE, (_e, sessionId: string) => purgeSession(sessionId))
 
   // ── 녹음 (리샘플·WAV 작성은 메인에서 — CLAUDE.md 금지사항 2) ──

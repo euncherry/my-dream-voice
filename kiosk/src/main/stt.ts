@@ -160,12 +160,16 @@ export async function transcribe(req: SttRequest): Promise<SttResult> {
 
   const transcript = String(res['transcript'] ?? '')
   const cer = calculateCer(req.targetText, transcript)
-  console.log(`[stt] target="${req.targetText}" transcript="${transcript}" CER=${cer.toFixed(3)} elapsedMs=${res['elapsedMs']}`)
+  const avgConfidence = typeof res['avgConfidence'] === 'number' ? res['avgConfidence'] : 1.0
+  const lowConfidence = Boolean(res['lowConfidence'])
+  console.log(`[stt] target="${req.targetText}" transcript="${transcript}" CER=${cer.toFixed(3)} conf=${avgConfidence.toFixed(3)}${lowConfidence ? ' LOW' : ''} elapsedMs=${res['elapsedMs']}`)
   return done({ silent: false, transcript, cer })
 }
 
 export interface AnalyzeResult {
   retry: boolean
+  /** CER — 목표 문장 대비 인식 텍스트의 오류율 (0~1) */
+  cer: number
   phonemes: Record<string, boolean>
   text: string
 }
@@ -179,6 +183,7 @@ export async function sendAnalyze(
   const res = await send(sc, `analyze|${job}|${age}|${transcript}`)
   return {
     retry: Boolean(res['retry']),
+    cer: typeof res['cer'] === 'number' ? res['cer'] : 1.0,
     phonemes: (res['phonemes'] as Record<string, boolean>) ?? {},
     text: String(res['text'] ?? transcript),
   }

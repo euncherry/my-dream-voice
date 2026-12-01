@@ -64,12 +64,22 @@ export async function runAnalysis(input: AnalysisInput): Promise<AnalysisOutput>
       .filter(Boolean)
       .join(' ')
 
-    const { retry, phonemes } = await sendAnalyze(transcript, input.job, input.ageGroup)
-    console.log(`[analysis] transcript="${transcript}" retry=${retry} phonemes=${JSON.stringify(phonemes)}`)
+    const { retry, cer, phonemes } = await sendAnalyze(transcript, input.job, input.ageGroup)
+    console.log(`[analysis] transcript="${transcript}" retry=${retry} CER=${cer} phonemes=${JSON.stringify(phonemes)}`)
 
     observations = sounds.map((sound) => {
       const word = wordFor(input, sound)
-      const result: SoundResult = retry ? 'skipped' : phonemeResult(phonemes, sound)
+      let result: SoundResult
+      if (!retry) {
+        // 문장 게이트 통과 — 자모 분해 결과 그대로 사용
+        result = phonemeResult(phonemes, sound)
+      } else {
+        // 문장 게이트 실패 (CER 초과) — 개선 8:
+        // 자모에서 음소 신호가 있으면 different (skipped보다 정보 있음),
+        // 없으면 skipped (판단 불가)
+        const jamo = phonemeResult(phonemes, sound)
+        result = jamo === 'well' || jamo === 'different' ? 'different' : 'skipped'
+      }
       return { sound, ...(word ? { word } : {}), result }
     })
   }

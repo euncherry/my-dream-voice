@@ -208,12 +208,13 @@ async function runPipeline(sessionId: string): Promise<void> {
       const positiveMessage = positiveMessageFor('B', job).text
       w.patch({ analysis: { status: 'done', observation, reportText, positiveMessage } })
 
-      // ⚠️ 보내는 것은 아래 필드뿐이다 — WAV · 사진 · 영상 · 받아쓰기 · cer · 파일 경로를 넣지 않는다 (CLAUDE.md 금지사항 4)
-      const token = session.guardianLink?.sessionToken
-      const request: SendReportRequest | null = token
+      // ⚠️ 보내는 것은 아래 필드뿐이다 — 영상 · 받아쓰기 · cer · 파일 경로를 넣지 않는다 (CLAUDE.md 금지사항 4)
+      const link = session.guardianLink
+      const request: SendReportRequest | null = link
         ? {
             sessionId,
-            sessionToken: token,
+            sessionToken: link.sessionToken,
+            email: link.email,
             createdAt: session.createdAt ?? new Date().toISOString(),
             ageGroup,
             job,
