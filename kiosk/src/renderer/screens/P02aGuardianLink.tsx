@@ -1,7 +1,8 @@
 /**
  * P-02a [보호자 연결] — B모드 전용 (2026-11-20) · 🎨 디자인 입힘 (2026-11-22) · 이메일만 (2026-11-24)
  *
- * 리포트 받을 보호자의 이메일을 체험 전에 받는다. 서버가 이메일을 받으면 세션이 열리고, 인쇄가 끝나면(M-03) 닫힌다.
+ * 리포트 받을 보호자의 이메일을 체험 전에 받는다. 이 화면은 서버를 부르지 않는다 (2026-12-02 PR #2) —
+ * 이메일은 이 회차(키오스크가 P-00에서 만든 sessionId)에 붙여 두었다가, P-07 complete 때 리포트 데이터와 같이 서버로 한 번 간다.
  * 2026-11-24 **카카오 로그인을 없앴다** (사용자 결정) — 연결 선택 화면 · QR · 로그인 확인이 빠지고, 화면은 이메일 입력으로 바로 시작한다.
  * 근거: PAGE_SPEC "P-02a [보호자 연결]" · SPEC §2(보호자 연결은 동의 바로 다음 · 서버에 연결이 안 되면)
  *       · §6-1(역할 나누기) · §6-4(세션 번호) · 디자인 시안(이메일 입력 화면)
@@ -11,12 +12,13 @@
  *   email     이메일 입력 — 화면 키보드 · 자주 쓰는 주소 · [확인](형식 검사)
  *             입력칸은 **아이디 칸 · @ · 주소 칸** 둘로 나뉜다 (2026-11-28 — 아래 "입력칸 두 개")
  *   confirm   주소 확인 창 — 입력한 주소를 크게 다시 보여 준다 · [고치기] / [맞아요]
- *   sending   [맞아요] — 이메일과 함께 서버에 세션 열기를 요청하는 중 (확인 창 그대로)
+ *   sending   [맞아요] — 형식을 한 번 더 보고 이메일을 이 회차에 붙인다 (서버 호출 없음 · 바로 linked)
  *   linked    "연결됐어요" → LINKED_SHOW_MS 뒤 P-03
- *   error     연결 실패 — M-02 창이 아니라 이 화면 안에서: [다시 시도](주소 확인 창으로) → 또 안 되면 [사진만 찍기] (A로 P-04)
+ *   error     연결 실패 — [다시 시도](주소 확인 창으로) → 또 안 되면 [사진만 찍기] (A로 P-04)
+ *             ⚠️ 2026-12-02부터 서버를 부르지 않아 이 상태로 갈 일이 없다 — 화면은 남겨 둠 (지울지는 따로 정한다)
  *
  * 상태마다 할 일(요청 · 타이머)은 그 상태의 effect가 맡는다 — 상태가 바뀌거나 화면을 떠나면 effect 정리가
- * 타이머를 지우고 늦게 온 응답을 버린다 (늦게 열린 세션은 바로 닫는다).
+ * 타이머를 지운다.
  *
  * 🎨 그림은 assets/ 에 있다 — 배경(bg/sky) · 로고(brand/logo-en) · 연결 실패 때의 시무룩한 우주인(characters/astronaut-sad) ·
  *    연결됐을 때의 엄지 척 우주인(characters/astronaut-thumbsup) · 발밑 구름(deco/cloud-front) · 별(deco/star-yellow).
@@ -42,12 +44,11 @@
  *   버튼 · 화면 키를 받지 않는다. [확인] · [고치기] 자리에도 다른 버튼이 온다 —
  *   두 번 두드리면 둘째 터치가 글자를 치거나 다음 버튼을 누르기 때문이다.
  *
- * ⚠️ 개인정보 — 직접 입력한 이메일은 이 컴포넌트의 지역 상태(local · domain — 합친 것이 email)에만 있다.
- *    세션 스토어 · localStorage · console · 오류 메시지에 넣지 않는다.
- *    서버가 받은 직후와 화면을 떠날 때 지운다. guardianLink에는 주소를 넣지 않는다 (CLAUDE.md 금지사항 4).
+ * ⚠️ 개인정보 — 치는 동안의 이메일은 이 컴포넌트의 지역 상태(local · domain — 합친 것이 email)에 있고,
+ *    [맞아요] 뒤에는 세션 스토어의 guardianLink.email에 P-07 전송 때까지만 둔다 (메모리뿐 — 파일 · localStorage에 쓰지 않는다).
+ *    console · 오류 메시지에 넣지 않는다. 화면을 떠날 때 · 붙인 직후 입력칸을 지운다. 회차가 끝나면(M-03) 스토어째 비운다.
  *
- * ⚠️ MOCK — 서버는 아직 가짜다 (src/main/mock/server.ts · API 합의 전 — SPEC T-14).
- *    렌더러는 window.api.server.* 만 부르므로 실제 서버가 붙어도 이 화면은 그대로다.
+ * 서버 주소는 kiosk.config.json의 serverUrl — 없으면 P-07 전송이 가짜 서버(src/main/mock/server.ts)로 간다.
  *    무조작 타임아웃(M-01)은 아직 없다 (T-18).
  *
  * ⚠️ 문구 — 시안에 없는 모습의 글자(이메일 입력 · 주소 확인 · 연결 실패)는 임시이고,
@@ -70,7 +71,7 @@ import { DevStrip, PlaceholderTag, Screen } from '../components/Screen'
 import { Stage } from '../components/Stage'
 import { justChangedScreen, useSession } from '../store/session'
 import { LINKED_SHOW_MS, TAP_GUARD_MS } from '@shared/constants'
-import type { MockServerState, ServerFailReason } from '@shared/types'
+import type { MockServerState } from '@shared/types'
 import skyUrl from '../assets/bg/sky.webp'
 import logoEnUrl from '../assets/brand/logo-en.png'
 import astronautSadUrl from '../assets/characters/astronaut-sad.webp'
@@ -96,7 +97,7 @@ type Phase = 'email' | 'confirm' | 'sending' | 'linked' | 'error'
 const PHASE_NOTE: Record<Phase, string> = {
   email: '이메일 입력',
   confirm: '주소 확인',
-  sending: '세션 열기 · 이메일 전달 중',
+  sending: '이메일 붙이는 중 (서버 호출 없음)',
   linked: '연결됨',
   error: '연결 실패',
 }
@@ -136,17 +137,6 @@ const CONFIRM_FONT = { max: 68, min: 44 } as const
  * 사진만 찍기(동의 기록을 지우고 A모드로)가 눌리지 않게, 카드를 읽을 틈을 둔다.
  */
 const PHOTO_ONLY_SETTLE_MS = 1_000
-
-const IPC_FAILED: { ok: false; reason: ServerFailReason } = { ok: false, reason: 'server' }
-
-/** IPC 자체가 실패해도(메인 쪽 오류) 서버 실패와 똑같이 다룬다 — 화면은 ok / 실패 두 갈래만 본다 */
-async function settle<R>(work: Promise<R>): Promise<R | typeof IPC_FAILED> {
-  try {
-    return await work
-  } catch {
-    return IPC_FAILED
-  }
-}
 
 /** 쓰지 않을 세션을 닫는다 — 실패해도 흐름을 막지 않는다 */
 function closeQuietly(sessionToken: string): void {
@@ -275,6 +265,7 @@ export function P02aGuardianLink(): ReactNode {
   const next = useSession((s) => s.next)
   const setGuardianLink = useSession((s) => s.setGuardianLink)
   const switchToPhotoOnly = useSession((s) => s.switchToPhotoOnly)
+  const sessionId = useSession((s) => s.session.sessionId)
 
   const [phase, setPhase] = useState<Phase>('email')
   /** ⚠️ 직접 입력한 이메일 — 여기에만 둔다 (파일 머리 주석). 아이디(@ 앞) · 주소(@ 뒤) 두 칸 */
@@ -303,58 +294,33 @@ export function P02aGuardianLink(): ReactNode {
   const tappedTooSoon = (): boolean =>
     justChangedScreen() || performance.now() - phaseChangedAt.current < TAP_GUARD_MS
 
-  /** 연결 실패 — 안내로 간다 */
-  const fail = useCallback((reason: ServerFailReason): void => {
-    // 개발자용 — 왜 안 됐는지만 남긴다 (주소 · 서버가 준 오류 글은 쓰지 않는다)
-    console.warn(`[P-02a] 연결 실패 — 세션 열기 · ${reason}`)
-    setFailCount((n) => n + 1)
-    setPhase('error')
-  }, [])
-
   // 화면을 떠날 때 — 치던 주소를 지운다
   useEffect(() => {
     return () => clearEmail()
   }, [clearEmail])
 
-  // [맞아요] · ([다시 시도] → 주소 확인 창 → [맞아요]) — 이메일과 함께 서버에 세션 열기를 요청한다
+  // [맞아요] · ([다시 시도] → 주소 확인 창 → [맞아요]) — 이메일을 로컬에 저장한다 (서버 전송은 P-07 complete 때)
   useEffect(() => {
     if (phase !== 'sending') return
-    let cancelled = false
 
-    // 주소는 여기서 메인으로 넘기는 것이 전부다 — 다른 곳에 복사하지 않는다
-    void settle(window.api.server.openSession({ email })).then((res) => {
-      if (cancelled) {
-        // 받는 사이에 화면을 떠났다(DevBar 이동 등) — 쓰지 않을 세션은 바로 닫는다. 서버에 열린 채 남지 않게
-        if (res.ok) closeQuietly(res.sessionToken)
-        return
-      }
-      if (res.ok) {
-        closeStoredLink(res.sessionToken)
-        // 주소는 넣지 않는다 — 세션 번호 · 시각뿐 (PAGE_SPEC §5). 이제 이 세션은 스토어 것이다 (닫기: M-03 · P-03 [뒤로])
-        setGuardianLink({ sessionToken: res.sessionToken, linkedAt: new Date().toISOString() })
-        // 서버가 받았다 → 기기에 남기지 않는다
-        clearEmail()
-        setFormatNotice(null)
-        setFailCount(0)
-        setPhase('linked')
-        return
-      }
-      if (res.reason === 'rejected') {
-        // 형식 오류 — 서버에는 닿았다. 안내와 함께 입력으로 (고칠 수 있게 주소는 그대로)
-        setFailCount(0)
-        setFormatNotice('all')
-        setPhase('email')
-        return
-      }
-      // 연결 실패 — [다시 시도]가 주소 확인 창으로 돌아가 [맞아요]를 다시 받을 수 있게
-      // 주소를 이 화면에만 잠시 둔다 ([사진만 찍기] · 화면을 떠나면 지운다)
-      fail(res.reason)
-    })
-
-    return () => {
-      cancelled = true
+    if (!EMAIL_SHAPE.test(email)) {
+      setFormatNotice('all')
+      setPhase('email')
+      return
     }
-  }, [phase, email, setGuardianLink, fail, clearEmail])
+
+    // 서버 호출 없이 이 회차에 붙여 둔다 — 서버로는 P-07 complete 때 리포트 데이터와 같이 한 번 간다 (2026-12-02 PR #2)
+    // 세션 번호는 키오스크가 만든 sessionId를 그대로 쓴다 (서버 세션 열기 없음)
+    setGuardianLink({
+      sessionToken: sessionId ?? 'local',
+      email,
+      linkedAt: new Date().toISOString(),
+    })
+    clearEmail()
+    setFormatNotice(null)
+    setFailCount(0)
+    setPhase('linked')
+  }, [phase, email, sessionId, setGuardianLink, clearEmail])
 
   // 연결됨 — "연결됐어요"를 잠깐 보여 주고 P-03으로
   useEffect(() => {

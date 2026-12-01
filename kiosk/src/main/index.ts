@@ -6,9 +6,24 @@
  */
 
 import { app, BrowserWindow, session, shell } from 'electron'
-import { join } from 'node:path'
+import { readFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
 import { registerIpcHandlers } from './ipc'
 import { ensureDataRoot, purgeLeftoverSessions } from './storage'
+
+/** exe 옆의 kiosk.config.json 읽기 — 없으면 조용히 기본값 사용 */
+async function loadKioskConfig(): Promise<void> {
+  const dir = app.isPackaged ? dirname(process.execPath) : app.getAppPath()
+  try {
+    const raw = await readFile(join(dir, 'kiosk.config.json'), 'utf-8')
+    const cfg = JSON.parse(raw) as { kioskId?: string; serverUrl?: string }
+    if (cfg.kioskId) process.env['MDV_KIOSK_ID'] = cfg.kioskId
+    if (cfg.serverUrl) process.env['MDV_SERVER_URL'] = cfg.serverUrl
+    console.log(`[config] kioskId=${cfg.kioskId ?? '(기본값)'} serverUrl=${cfg.serverUrl ?? '(mock)'}`)
+  } catch {
+    console.log('[config] kiosk.config.json 없음 — 기본값 사용 (kioskId=kiosk1, mock 모드)')
+  }
+}
 
 const isDev = !app.isPackaged
 
@@ -113,6 +128,7 @@ if (!app.requestSingleInstanceLock()) {
   void app.whenReady().then(async () => {
     app.setAppUserModelId('kr.mdv.kiosk')
 
+    await loadKioskConfig()   // 가장 먼저 — kioskId · serverUrl 세팅
     allowMediaPermissions()
     allowLiveViewCapture()
     await ensureDataRoot()

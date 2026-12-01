@@ -203,10 +203,12 @@ export interface Consents {
   photo: true
 }
 
-/** P-02a — 보호자 이메일을 서버가 받아 세션이 열리면. 이메일은 여기 남기지 않는다 (2026-11-24 카카오 로그인 없앰 — 이메일만) */
+/** P-02a — 보호자 이메일 확인 후 로컬에 저장. P-07 complete 때 같이 전송하고 버린다. */
 export interface GuardianLink {
-  /** 서버가 준 세션 번호 — P-07 전송에 쓴다 (SPEC §6-4) */
+  /** P-07 complete URL에 쓰는 세션 번호 (카카오 로그인 돌아오면 서버 발급 토큰으로 교체) */
   sessionToken: string
+  /** P-07 complete data에 포함 — 서버 전송 후 버린다. 파일·로그에 쓰지 않는다 */
+  email: string
   linkedAt: string
 }
 
@@ -564,6 +566,8 @@ export type OpenSessionResult = ServerResult<{
 export interface SendReportRequest {
   sessionId: string
   sessionToken: string
+  /** P-07 complete data에 포함 — 서버 전송 후 버린다 */
+  email: string
   createdAt: string
   ageGroup: AgeGroup
   job: JobId

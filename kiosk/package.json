@@ -40,6 +40,14 @@
           "EDSDK.dll",
           "EdsImage.dll"
         ]
+      },
+      {
+        "from": "sidecar",
+        "to": "sidecar",
+        "filter": [
+          "sidecar.py",
+          "requirements.txt"
+        ]
       }
     ],
     "win": {
