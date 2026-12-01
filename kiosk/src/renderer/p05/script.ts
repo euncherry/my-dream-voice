@@ -1186,18 +1186,18 @@ export const SCRIPTS: Record<JobId, JobScript> = {
       // (2026-12-01 그림 · 받은 그대로 — 초안의 "링 조명 · 삼각대 카메라"는 배경에 링 조명만 있다). 두 아이는 가운데 러그 위에 다른 직업처럼 크게 서고 머리가 판 위로 튀어나온다
       // 여자아이는 똥머리까지 있어 남자아이보다 커 보여 줄인다 — C-03 0.9배에 C-01 · C-10 0.96배 · C-02 0.92배로 화면에서 같은 크기로 보이게 (사용자 지정)
       '01': { bg: 'bg-studio', boy: 'boy-wave', girl: 'girl-wave', cast: CREATOR_CAST, scale: { girl: 0.96 } },
-      // 남자아이는 그림을 받을 때까지 모든 장면에 C-01 손 흔들기(boy-wave) 그대로 (사용자 지정 — 여자아이 그림부터 받는다)
+      // 남자아이는 그림을 받을 때까지 C-01 손 흔들기(boy-wave) 그대로 (사용자 지정 — 여자아이 그림부터 받는다 · 받은 것: C-03 · C-03-2 · C-04)
       // 여자아이가 한 손을 화면 밖 아이 쪽으로 내밀며 '너!' 하고 웃는다 (girl-offer)
       '02': { bg: 'bg-studio', boy: 'boy-wave', girl: 'girl-offer', cast: CREATOR_CAST, scale: { girl: 0.92 } },
-      // 여자아이가 검지 하나를 세우고 다른 손은 허리에 — '꼭!' 하고 설명하는 얼굴 (girl-point · 손가락 옆 노란 표시는 지움)
-      '03': { bg: 'bg-studio', boy: 'boy-wave', girl: 'girl-point', cast: CREATOR_CAST, scale: { girl: 0.9 } },
-      // '네 목소리를 마이크에 들려줘!' — 여자아이가 두 손을 모으고 신나서 부탁한다 (girl-beg · 얼굴 양옆 노란 표시는 그림 그대로)
-      '03-2': { bg: 'bg-studio', boy: 'boy-wave', girl: 'girl-beg', cast: CREATOR_CAST, scale: { girl: 0.93 } },
+      // 남자아이가 두 팔을 활짝 벌리고 신나서 (boy-open) · 여자아이가 검지 하나를 세우고 다른 손은 허리에 — '꼭!' 하고 설명하는 얼굴 (girl-point · 손가락 옆 노란 표시는 지움)
+      '03': { bg: 'bg-studio', boy: 'boy-open', girl: 'girl-point', cast: CREATOR_CAST, scale: { girl: 0.9 } },
+      // '네 목소리를 마이크에 들려줘!' — 두 아이가 두 손을 모으고 신나서 부탁한다 (boy-beg · girl-beg · 여자아이 얼굴 양옆 노란 표시는 그림 그대로)
+      '03-2': { bg: 'bg-studio', boy: 'boy-beg', girl: 'girl-beg', cast: CREATOR_CAST, scale: { girl: 0.93 } },
       // '먼저 내 말을 끝까지 듣고…' → 진짜 띵 → '이렇게 되면 말하면 돼!' · 시범 '내가 먼저 해 볼게!' · 다시 보여 주기 '내가 다시 해 볼게!'와 띵 —
-      // 두 아이가 벌어지고 가운데에 마이크가 뜬다. 여자아이는 윙크하며 두 주먹을 턱 밑에 (girl-fists) · 얼굴 양옆에 하트 하나씩(prop-heart — 아이돌 하트 그림 · 사용자 지정)
+      // 두 아이가 벌어지고 가운데에 마이크가 뜬다. 남자아이는 한 손을 펴서 마이크 쪽을 소개 (boy-present) · 여자아이는 윙크하며 두 주먹을 턱 밑에 (girl-fists) · 얼굴 양옆에 하트 하나씩(prop-heart — 아이돌 하트 그림 · 사용자 지정)
       '04': {
         bg: 'bg-studio',
-        boy: 'boy-wave',
+        boy: 'boy-present',
         girl: 'girl-fists',
         cast: CREATOR_CAST_WIDE,
         scale: { girl: 0.89 },
