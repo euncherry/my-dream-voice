@@ -381,6 +381,14 @@ const SINGER_CAST = { boy: 0.36, girl: 0.595 } as const
  */
 const CREATOR_CAST = { boy: 0.36, girl: 0.595 } as const
 
+/** 크리에이터 가운데 마이크 · "띵!" · 목소리 게이지 — 아이돌 무대와 같은 자리를 스튜디오 판 크기로 옮긴 값 (판 폭 · 높이 모두 1.1배) */
+const CREATOR_MIC: SceneProp = { name: 'prop-mic', cx: 930, cy: 304, w: 208, fx: 'mic' }
+const CREATOR_DING: SceneProp = { name: 'prop-ding', cx: 930, cy: 3, w: 301, fx: 'ding' }
+// 게이지는 오른쪽 끝이 아니라 가운데 마이크 바로 오른쪽(여자아이 쪽)에 — 크리에이터는 마이크에 목소리를 채우는 이야기라 (사용자 지정)
+const CREATOR_GAUGE = { cx: 1110, w: 100, top: 200, bottom: 540 } as const
+/** 가운데 마이크 자리를 내려고 두 아이를 벌려 세운다 (아이돌 S-04와 같은 자리) */
+const CREATOR_CAST_WIDE = { boy: 0.28, girl: 0.71 } as const
+
 /**
  * 아이돌의 목소리 게이지 (2026-11-30 사용자 지정 "경찰이랑 같은 위치") — 화면에서 경찰관 게이지(POLICE_GAUGE)와 같은 자리 · 같은 크기.
  * 배경 그림의 픽셀 크기 · 판 자리가 달라 숫자를 옮겨 적었다: 경찰 bg-yard 판(폭 1910 · 위 끝 91.5) → 아이돌 bg-stage 판(폭 1774 · 위 끝 55.4), 1774 / 1910 배.
@@ -1181,6 +1189,20 @@ export const SCRIPTS: Record<JobId, JobScript> = {
       '02': { bg: 'bg-studio', boy: 'boy-wave', girl: 'girl-offer', cast: CREATOR_CAST, scale: { girl: 0.92 } },
       // 여자아이가 검지 하나를 세우고 다른 손은 허리에 — '꼭!' 하고 설명하는 얼굴 (girl-point · 손가락 옆 노란 표시는 지움)
       '03': { bg: 'bg-studio', boy: 'boy-wave', girl: 'girl-point', cast: CREATOR_CAST, scale: { girl: 0.9 } },
+      // '네 목소리를 마이크에 들려줘!' — 여자아이가 두 손을 모으고 신나서 부탁한다 (girl-beg · 얼굴 양옆 노란 표시는 그림 그대로)
+      '03-2': { bg: 'bg-studio', boy: 'boy-wave', girl: 'girl-beg', cast: CREATOR_CAST, scale: { girl: 0.93 } },
+      // '먼저 내 말을 끝까지 듣고…' → 진짜 띵 → '이렇게 되면 말하면 돼!' · 시범 '내가 먼저 해 볼게!' · 다시 보여 주기 '내가 다시 해 볼게!'와 띵 —
+      // 두 아이가 벌어지고 가운데에 마이크가 뜬다. 여자아이는 윙크하며 두 주먹을 턱 밑에 (girl-fists) · 얼굴 양옆에 하트 하나씩(prop-heart — 아이돌 하트 그림 · 사용자 지정)
+      '04': {
+        bg: 'bg-studio',
+        boy: 'boy-wave',
+        girl: 'girl-fists',
+        cast: CREATOR_CAST_WIDE,
+        scale: { girl: 0.89 },
+        props: [CREATOR_MIC, CREATOR_DING, { name: 'prop-heart-left', img: 'prop-heart', cx: 1245, cy: 300, w: 110 }, { name: 'prop-heart-right', img: 'prop-heart', cx: 1540, cy: 300, w: 110 }],
+        gauge: 0,
+        gaugeBox: CREATOR_GAUGE,
+      },
       // 문장 ① 들려주기 (2026-12-01 확정 — 인사: 만 4세 "여러분 반가워요!" · 만 5세 "안녕하세요 여러분!" · 만 6세 이상 "여러분, 새로운 영상이 나왔어요!") —
       // C-01 손 흔들기 그림 그대로 (예전 "시작!" 손 번쩍은 문장 ② C-13으로)
       '10': { bg: 'bg-studio', boy: 'boy-wave', girl: 'girl-wave', cast: CREATOR_CAST, scale: { girl: 0.96 } },
