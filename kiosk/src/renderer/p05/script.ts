@@ -391,7 +391,7 @@ const CREATOR_CAST_WIDE = { boy: 0.28, girl: 0.71 } as const
 // 하이파이브(C-07)만 — 가운데 게이지 자리에 여자아이 얼굴이 와서, 게이지를 여자아이 오른쪽으로 옮긴다 (마이크도 빠지는 장면 · 높이는 같다)
 const CREATOR_GAUGE_HIGHFIVE = { cx: 1490, w: 100, top: 153, bottom: 493 } as const
 // 문장 ① 인사(C-10) — 방송하듯 맨 앞에 삼각대 카메라 (사용자 지정 · 가운데 아래 · 카메라 머리부터 다리 조금만 보이고 나머지는 판 아래로)
-const CREATOR_CAMERA: SceneProp = { name: 'prop-camera', cx: 975, cy: 640, w: 400, front: true }
+const CREATOR_CAMERA: SceneProp = { name: 'prop-camera', cx: 975, cy: 640, w: 340, front: true }
 
 /**
  * 아이돌의 목소리 게이지 (2026-11-30 사용자 지정 "경찰이랑 같은 위치") — 화면에서 경찰관 게이지(POLICE_GAUGE)와 같은 자리 · 같은 크기.
