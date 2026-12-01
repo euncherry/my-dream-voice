@@ -44,8 +44,7 @@ function pythonExe(): string {
 
 function scriptPath(): string {
   if (app.isPackaged) return join(process.resourcesPath, 'sidecar', 'sidecar.py')
-  // dev: kiosk/../../../sidecar/sidecar.py → whatwecare/sidecar/sidecar.py
-  return join(app.getAppPath(), '..', '..', 'sidecar', 'sidecar.py')
+  return join(app.getAppPath(), 'sidecar', 'sidecar.py')
 }
 
 function failPending(target: Sidecar, message: string): void {
