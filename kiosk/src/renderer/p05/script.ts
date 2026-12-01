@@ -361,7 +361,8 @@ const POLICE_PATROL: LayeredScene = {
   cast: { girl: 0.709, boy: 0.828 },
   props: [
     ...YARD_GAUGE_PROPS.filter((p) => p.name !== 'prop-car'),
-    { name: 'prop-car-go', img: 'prop-car-siren', cx: 1410, cy: 533, w: 984, front: true },
+    // 2026-12-01 그림 바꿈 (다시 받은 더 선명한 그림 · 받은 그대로) — 다가온 순찰차와 지붕 경광등 · 차 밑이 같은 자리에 오게 자리 · 폭을 다시 잼
+    { name: 'prop-car-go', img: 'prop-car-siren', cx: 1419, cy: 536, w: 963, front: true },
   ],
   gauge: 0,
   gaugeBox: POLICE_GAUGE,
