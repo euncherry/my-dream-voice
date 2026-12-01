@@ -1237,6 +1237,8 @@ export const SCRIPTS: Record<JobId, JobScript> = {
       // 하이파이브 (C-07) — 크게 말했을 때 '좋아! 목소리가 마이크에 쏙 들어갔어!' · 통과 반응 '좋아!' · '멋져!'도 이 그림. 두 아이가 손을 맞댄 한 장 (pair-highfive · 받은 그림 그대로).
       // 마이크는 하이파이브 자리라 빠지고 게이지는 꽉 찬 채 반짝 (아이돌 · 경찰관과 같다) — 게이지는 여자아이 오른쪽 (CREATOR_GAUGE_HIGHFIVE). cast.boy · cast.girl은 말풍선 꼬리가 가리킬 두 머리 자리
       '07': { bg: 'bg-studio', pair: 'pair-highfive', cast: { pair: 0.5, boy: 0.37, girl: 0.61 }, gauge: 1, gaugeBox: CREATOR_GAUGE_HIGHFIVE, gaugeShine: true },
+      // 마무리 '영상 완성! 이제 크리에이터 사진을 찍으러 가자!' — C-12 브이 그림 그대로 (boy-v · girl-v) · 꽃가루가 쏟아진다 (confetti — 아이돌 S-14와 같은 그림 · 인물 뒤)
+      '14': { bg: 'bg-studio', boy: 'boy-v', girl: 'girl-v', cast: CREATOR_CAST, scale: { girl: 0.96 }, confetti: true },
     },
   },
 
