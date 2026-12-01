@@ -11,7 +11,7 @@
  * 여기에 좌표를 다시 적지 않는다 — 디자이너 값이 오면 constants.ts 만 바꾼다.
  * QR 없음 · 추천 직업 없음 · A/B 같은 프레임 · 네 칸 모두 고른 직업 하나.
  *
- * 프레임 아트 — public/frames/<jobId>.png (public/frames/README.md · 2026-11-23 직업별 6장 · 직업 ↔ 파일은 FRAME_FILE)
+ * 프레임 아트 — public/frames/<jobId>.png (public/frames/README.md · 2026-11-23 직업별 프레임 · 직업 ↔ 파일은 FRAME_FILE)
  *   있으면 사진 위 **맨 위에** 얹고, 없으면 코드로 그린 PLACEHOLDER 프레임을 쓴다.
  *
  * ※ 캔버스 합성은 렌더러에서 한다 — 결과는 dataURL 하나뿐이다.
@@ -41,7 +41,7 @@ export function cellAspect(job: JobId): number {
 // ────────────────────────────────────────────────────────────
 
 /**
- * 직업마다 얹을 프레임 파일 (public/frames/ 안) — 2026-11-23 받은 직업별 프레임 6장.
+ * 직업마다 얹을 프레임 파일 (public/frames/ 안) — 2026-11-23 받은 직업별 프레임 (2026-12-02 의사 · 로봇개발자가 빠져 4장).
  * (그날 잠시 6개 직업이 한 장을 같이 썼다 — 그 한 장은 우주 그림이라 우주비행사 프레임이 됐다)
  * 프레임을 바꾸거나 여러 직업이 한 장을 같이 쓰게 하려면 여기만 바꾼다
  */
@@ -50,8 +50,6 @@ const FRAME_FILE: Record<JobId, string> = {
   astronaut: 'astronaut.png',
   singer: 'singer-test.png', // 2026-11-24 시험 — 새 틀(구름 칸). 원래 그림은 singer.png 그대로 있다
   creator: 'creator.png',
-  doctor: 'doctor-test.png', // 2026-11-25 시험 인쇄 — 우주 그림 새 판(칸 둥근 네모 · 캐릭터 둘). 원래 그림은 doctor.png 그대로 있다
-  roboticist: 'roboticist.png',
 }
 
 /** file:// 로 뜨는 설치판 때문에 상대 경로로 적는다 (`/frames/...` 절대 경로 금지) */

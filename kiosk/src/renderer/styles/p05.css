@@ -290,14 +290,6 @@ img.p05-scene__art--pop {
   background-image: linear-gradient(160deg, #2c8f76, #4ac2a0 60%, #a6ecd6);
 }
 
-.p05-scene__ph[data-job='doctor'] {
-  background-image: linear-gradient(160deg, #2f7fc0, #4aa3e8 60%, #a8d6fa);
-}
-
-.p05-scene__ph[data-job='roboticist'] {
-  background-image: linear-gradient(160deg, #4f5a68, #7d8a99 60%, #c3cdd8);
-}
-
 .p05-scene__id {
   font-family: var(--d-font-button);
   font-size: 64px;

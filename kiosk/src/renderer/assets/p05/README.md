@@ -33,8 +33,6 @@
 | `astronaut` | `A-01` ~ `A-14` · `A-13b` |
 | `singer` | `S-01` ~ `S-14` |
 | `creator` | `C-01` ~ `C-14` · `C-13b` |
-| `doctor` | `D-01` ~ `D-14` · `D-13b` |
-| `roboticist` | `R-01` ~ `R-14` · `R-10b` · `R-13b` |
 
 예) `scenes/astronaut/A-03.webp` — webp · png · jpg 아무거나
 
