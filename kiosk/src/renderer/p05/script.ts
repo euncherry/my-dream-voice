@@ -1175,6 +1175,11 @@ export const SCRIPTS: Record<JobId, JobScript> = {
       // "안녕! 나는 크리에이터야!" — 캡을 거꾸로 쓰고 후드티에 헤드폰을 목에 건 남자아이(왼쪽)가 손을 흔들고, 같은 차림의 여자아이(오른쪽 · 꽃 핀 · 똥머리)도 손을 흔든다
       // (2026-12-01 그림 · 받은 그대로 — 초안의 "링 조명 · 삼각대 카메라"는 배경에 링 조명만 있다). 두 아이는 가운데 러그 위에 다른 직업처럼 크게 서고 머리가 판 위로 튀어나온다
       '01': { bg: 'bg-studio', boy: 'boy-wave', girl: 'girl-wave', cast: CREATOR_CAST },
+      // 남자아이는 그림을 받을 때까지 모든 장면에 C-01 손 흔들기(boy-wave) 그대로 (사용자 지정 — 여자아이 그림부터 받는다)
+      // 여자아이가 한 손을 화면 밖 아이 쪽으로 내밀며 '너!' 하고 웃는다 (girl-offer)
+      '02': { bg: 'bg-studio', boy: 'boy-wave', girl: 'girl-offer', cast: CREATOR_CAST, scale: { girl: 0.96 } },
+      // 여자아이가 검지 하나를 세우고 다른 손은 허리에 — '꼭!' 하고 설명하는 얼굴 (girl-point · 손가락 옆 노란 표시는 지움)
+      '03': { bg: 'bg-studio', boy: 'boy-wave', girl: 'girl-point', cast: CREATOR_CAST },
       // 문장 ① 들려주기 (2026-12-01 확정 — 인사: 만 4세 "여러분 반가워요!" · 만 5세 "안녕하세요 여러분!" · 만 6세 이상 "여러분, 새로운 영상이 나왔어요!") —
       // C-01 손 흔들기 그림 그대로 (예전 "시작!" 손 번쩍은 문장 ② C-13으로)
       '10': { bg: 'bg-studio', boy: 'boy-wave', girl: 'girl-wave', cast: CREATOR_CAST },
