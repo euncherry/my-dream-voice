@@ -37,7 +37,7 @@ export const REPORT_TITLE = '마이 드림 보이스 · 오늘의 발화 관찰 
  *    만 6세 이상에 다른 톤을 섞을지는 자문 때 확정한다 (SPEC §3-2 · T-3).
  */
 export const WHY_BY_AGE_GROUP: Record<AgeGroup, string> = {
-  '4': 'ㅅ, ㄹ 같은 소리는 대체로 이 시기 아이들이 한창 익혀가는 소리예요. 그래서 오늘 직업 문장에 담아 어떻게 들리는지 살펴봤어요.',
+  '4': 'ㄹ 같은 소리는 대체로 이 시기 아이들이 한창 익혀가는 소리예요. 그래서 오늘 직업 문장에 담아 어떻게 들리는지 살펴봤어요.',
   '5': 'ㅅ, ㄹ 같은 소리는 대체로 이 시기 아이들이 한창 익혀가는 소리예요. 그래서 오늘 직업 문장에 담아 어떻게 들리는지 살펴봤어요.',
   '6+':
     'ㅅ, ㅆ, ㄹ 소리는 우리말에서 비교적 늦게까지 익혀지는 소리로 알려져 있어요. 이 시기 아이들이 자연스럽게 익혀가는 소리라, 오늘 직업 문장에 담아 어떻게 들리는지 살펴봤어요.',
@@ -112,7 +112,8 @@ export function buildReportText(input: {
     header: `${ageGroupLabel(ageGroup)} · ${dateLabel(input.date ?? new Date())} · ${PLACE}`,
     job: { title: SECTION_TITLES.job, lines: [jobLabel(job)] },
     spoken: { title: SECTION_TITLES.spoken, lines: lines.map((l) => `"${l}"`) },
-    sounds: { title: SECTION_TITLES.sounds, lines: [targetSoundsFor(ageGroup).join(' · ')] },
+    // 쉼표로 잇는다 — 'ㅅ·ㅆ' 안의 가운뎃점과 섞이지 않게 ("ㄹ, ㅅ·ㅆ")
+    sounds: { title: SECTION_TITLES.sounds, lines: [targetSoundsFor(ageGroup).join(', ')] },
     why: { title: SECTION_TITLES.why, lines: [WHY_BY_AGE_GROUP[ageGroup]] },
     observation: {
       title: SECTION_TITLES.observation,
