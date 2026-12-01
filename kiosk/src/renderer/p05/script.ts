@@ -1206,6 +1206,10 @@ export const SCRIPTS: Record<JobId, JobScript> = {
       // '저기 목소리 게이지 보이지?' → '네 목소리로 가득 채워 줘!' (여자아이) — 여자아이가 한 손을 펴서 옆(마이크 옆 게이지)을 소개하고 다른 손은 허리에 (girl-show).
       // 가운데 마이크는 그대로 두고 빛나지 않는다 · 게이지가 반짝반짝 (다른 직업 04-2와 같다)
       '04-2': { bg: 'bg-studio', boy: 'boy-wave', girl: 'girl-show', cast: { boy: 0.28, girl: 0.74 }, scale: { girl: 0.96 }, props: [CREATOR_MIC], gauge: 0, gaugeBox: CREATOR_GAUGE, gaugeShine: true },
+      // 시범 '내가 먼저 해 볼게!' → 띵 → '준비 완료!' (이 그림은 띵 다음 외칠 때) — 여자아이가 가운데 마이크 쪽으로 몸을 기울여 손나팔로 외친다 (girl-shout) · 마이크가 빛나고 게이지가 차오른다.
+      // 작게 반응의 다시 보여 주기 외침도 이 그림 · 무음 반응의 외침(09-b)도 같은 그림 (외치는 아이가 여자아이라 다시 보여 주기는 여자아이 — silentRedoByPartner)
+      '05': { bg: 'bg-studio', boy: 'boy-wave', girl: 'girl-shout', cast: CREATOR_CAST_WIDE, scale: { girl: 0.92 }, props: [CREATOR_MIC], gauge: 0, gaugeBox: CREATOR_GAUGE },
+      '09-b': { bg: 'bg-studio', boy: 'boy-wave', girl: 'girl-shout', cast: CREATOR_CAST_WIDE, scale: { girl: 0.92 }, props: [CREATOR_MIC], gauge: 0, gaugeBox: CREATOR_GAUGE },
       // 아이 차례 (연습 '이번엔 네 차례야!' · 띵 · 녹음 · 문장 차례도) — 여자아이가 마이크 쪽으로 몸을 기울이고 손을 귀에 대고 듣는다 (girl-listen) · 가운데 마이크 · 띵 · 게이지가 아이 목소리를 따라 차오른다
       '06': { bg: 'bg-studio', boy: 'boy-wave', girl: 'girl-listen', cast: CREATOR_CAST_WIDE, scale: { girl: 0.88 }, props: [CREATOR_MIC, CREATOR_DING], gauge: 0, gaugeBox: CREATOR_GAUGE },
       // 작게 말했을 때 '좋아, 목소리가 왔어!' → '그런데 마이크 연결이 약해서 소리가 작게 들렸어.' — 여자아이가 손가락을 턱에 대고 '음?' (girl-hmm · 물음표는 그림 그대로) · 마이크는 빠지고 게이지는 아이가 낸 만큼 찬 채
