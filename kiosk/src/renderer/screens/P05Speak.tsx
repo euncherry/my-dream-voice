@@ -1260,6 +1260,7 @@ function LayeredArt({
           girl={(def.cast?.girl ?? CAST_CX.girl) * FRAME_W}
           boy={(def.cast?.boy ?? CAST_CX.boy) * FRAME_W}
           panelH={panelH}
+          scatter={def.hearts.scatter}
         />
       )}
       {def.burst && <Burst job={job} burst={def.burst} panel={panel} k={k} />}
@@ -1481,12 +1482,30 @@ const HEARTS: readonly { who: 'girl' | 'boy'; dx: number; size: number; delay: n
   { who: 'boy', dx: -0.025, size: 0.085, delay: 2.25, drift: -0.32, rise: 0.22, spin: -22 },
 ]
 
+// 판 여기저기서 도다다닥 (크리에이터 C-13 · 사용자 지정) — x는 판 폭 대비 · y는 판 높이 대비 자리. 0.13초 간격으로 차례차례 톡톡 뜨고
+// 조금만 떠올랐다 사라진다 (한 바퀴 1.7초 — CSS p05-hearts__heart--pop). 두 아이 얼굴(가로 0.36 · 0.595 언저리)은 비켜 둔다
+const HEARTS_SCATTER: readonly { x: number; y: number; size: number; delay: number; drift: number; rise: number; spin: number }[] = [
+  { x: 0.13, y: 0.32, size: 0.08, delay: 0, drift: -0.02, rise: 0.12, spin: -14 },
+  { x: 0.8, y: 0.26, size: 0.09, delay: 0.13, drift: 0.02, rise: 0.12, spin: 14 },
+  { x: 0.48, y: 0.18, size: 0.07, delay: 0.26, drift: 0, rise: 0.1, spin: 8 },
+  { x: 0.24, y: 0.6, size: 0.07, delay: 0.39, drift: -0.02, rise: 0.12, spin: -10 },
+  { x: 0.7, y: 0.55, size: 0.08, delay: 0.52, drift: 0.02, rise: 0.12, spin: 12 },
+  { x: 0.9, y: 0.5, size: 0.07, delay: 0.65, drift: 0.02, rise: 0.1, spin: 18 },
+  { x: 0.08, y: 0.55, size: 0.07, delay: 0.78, drift: -0.02, rise: 0.1, spin: -18 },
+  { x: 0.47, y: 0.5, size: 0.075, delay: 0.91, drift: 0.01, rise: 0.12, spin: -8 },
+  { x: 0.27, y: 0.2, size: 0.075, delay: 1.04, drift: -0.01, rise: 0.1, spin: -12 },
+  { x: 0.68, y: 0.2, size: 0.075, delay: 1.17, drift: 0.01, rise: 0.1, spin: 10 },
+  { x: 0.85, y: 0.72, size: 0.065, delay: 1.3, drift: 0.02, rise: 0.1, spin: 16 },
+  { x: 0.17, y: 0.75, size: 0.065, delay: 1.43, drift: -0.02, rise: 0.1, spin: -16 },
+]
+
 function Hearts({
   job,
   y,
   girl,
   boy,
   panelH,
+  scatter = false,
 }: {
   job: JobId
   /** 하트가 나오는 높이 · 두 아이의 가로 자리 (판 기준 px) */
@@ -1494,9 +1513,37 @@ function Hearts({
   girl: number
   boy: number
   panelH: number
+  /** 판 여기저기서 도다다닥 뜨기 (HEARTS_SCATTER) — 두 아이 자리 · y는 쓰지 않는다 */
+  scatter?: boolean
 }): ReactNode {
   const url = layerUrl(job, 'prop-heart')
   if (!url) return null
+  if (scatter) {
+    return (
+      <span className="p05-hearts" aria-hidden="true">
+        {HEARTS_SCATTER.map((h, i) => (
+          <img
+            key={i}
+            className="p05-hearts__heart p05-hearts__heart--pop"
+            src={url}
+            alt=""
+            draggable={false}
+            style={
+              {
+                left: h.x * FRAME_W,
+                top: h.y * panelH,
+                width: h.size * panelH,
+                animationDelay: `${h.delay}s`,
+                '--drift': `${h.drift * panelH}px`,
+                '--rise': `${-h.rise * panelH}px`,
+                '--spin': `${h.spin}deg`,
+              } as CSSProperties
+            }
+          />
+        ))}
+      </span>
+    )
+  }
   return (
     <span className="p05-hearts" aria-hidden="true">
       {HEARTS.map((h, i) => (

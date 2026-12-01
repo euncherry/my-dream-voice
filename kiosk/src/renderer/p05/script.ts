@@ -58,7 +58,8 @@ export interface LayeredScene {
    * 손 하트에서 하트가 둥실둥실 떠오른다 (2026-12-01 아이돌 S-13 — 받은 움직이는 그림을 CSS로 · 사용자 지정 "걍 css로 해").
    * y: 하트가 나오는 높이(판 높이 대비 — 두 아이의 손 하트 자리) · 가로는 두 아이가 선 자리(cast.girl · cast.boy). 그림 prop-heart
    */
-  hearts?: { y: number }
+  // scatter: 두 아이 손에서 양옆으로 퍼지지 않고 판 여기저기서 도다다닥 뜬다 (크리에이터 C-13 · 사용자 지정 — y는 쓰지 않는다)
+  hearts?: { y: number; scatter?: boolean }
   /**
    * 꽃가루가 판 가득 쏟아진다 (2026-12-01 아이돌 S-14 마무리 인사). 그림 두 장을 위에서 아래로 끝없이 흘린다 —
    * prop-confetti(또렷한 꽃가루) · prop-confetti-soft(흐린 큰 꽃가루 · 더 빨리) — 둘 다 인물 뒤 (앞에 두면 흐린 큰 조각이 얼굴을 가린다). 판 모양(둥근 모서리) 안에서만 보인다
@@ -1230,7 +1231,7 @@ export const SCRIPTS: Record<JobId, JobScript> = {
       '12': { bg: 'bg-studio', boy: 'boy-v', girl: 'girl-v', cast: CREATOR_CAST, scale: { girl: 0.96 } },
       // 문장 ② (만 4 · 5세) — 남자아이가 한 손을 번쩍 들고 자신 있게 "저요!" 하듯 외친다 (boy-raise) · 둘레에 하트(좋아요)가 둥실둥실 (hearts — 아이돌 S-10과 같은 효과).
       // 여자아이 그림(오른쪽 모니터 가리키기)은 아직 없어 C-10-a 박수(girl-clap)를 임시로 쓴다 (girl-show는 손이 남자아이 쪽이라 안 맞는다)
-      '13': { bg: 'bg-studio', boy: 'boy-raise', girl: 'girl-clap', cast: CREATOR_CAST, scale: { girl: 0.93 }, hearts: { y: 0.4 } },
+      '13': { bg: 'bg-studio', boy: 'boy-raise', girl: 'girl-clap', cast: CREATOR_CAST, scale: { girl: 0.93 }, hearts: { y: 0.4, scatter: true } },
       // 다시 말하기 '멋진 목소리!' → '마이크가 한 번 더 듣고 싶대.' — 여자아이가 검지 하나를 세우고 웃으며 "한 번 더!" (girl-again · 분홍 표시는 그림 그대로) · 남자아이는 두 손을 모으고 기대하며 기다린다 (boy-wait) · 게이지는 아이가 낸 만큼 찬 채
       '11': { bg: 'bg-studio', boy: 'boy-wait', girl: 'girl-again', cast: CREATOR_CAST_WIDE, scale: { girl: 0.93 }, gauge: 0, gaugeBox: CREATOR_GAUGE },
       // 하이파이브 (C-07) — 크게 말했을 때 '좋아! 목소리가 마이크에 쏙 들어갔어!' · 통과 반응 '좋아!' · '멋져!'도 이 그림. 두 아이가 손을 맞댄 한 장 (pair-highfive · 받은 그림 그대로).
