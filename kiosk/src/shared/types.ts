@@ -48,8 +48,8 @@ export type TargetSound = 'ㅅ' | 'ㅆ' | 'ㄹ'
 export type ContentSource =
   /** SPEC.md에 적힌 예시 문장 (자문 전 — T-3) */
   | 'spec'
-  /** 발화 대사 자문 자료에서 받은 문장 (2026-11-24 — 지금은 우주비행사만) */
-  | 'expert'
+  /** ✅ 확정 문장 (2026-12-01 확정 목록 — 경찰관 · 우주비행사 · 아이돌 · 크리에이터 · 예전 'expert' = 우주비행사 자문 자료도 여기로) */
+  | 'confirmed'
   /** 흐름도 구성 스케치에 적힌 예시 (임시) */
   | 'sketch'
   /** 시나리오 초안의 후보 문장 (docs/P05_SCENARIO.md — 전문가 확인 전 · T-3) */
