@@ -657,8 +657,8 @@ export const SCRIPTS: Record<JobId, JobScript> = {
         cast: { girl: 0.709, boy: 0.827 },
         props: [
           ...YARD_GAUGE_PROPS.filter((p) => p.name !== 'prop-car'),
-          // 2026-12-01 사용자 지정 — 다가오는 순찰차도 P-13과 같은 선명한 그림(prop-car-siren)으로 · 끝 자리 · 폭은 P-13과 같고, 출발 자리는 세워 둔 순찰차와 겹치게 같은 비율로
-          { name: 'prop-car-go', img: 'prop-car-siren', cx: 1419, cy: 536, w: 963, from: { cx: 282, cy: 482, w: 432, ms: 2600 } },
+          // 2026-12-01 그림 바꿈 (다시 받은 더 선명한 그림 · 같은 구도라 자리 · 폭은 그대로)
+          { name: 'prop-car-go', cx: 1410, cy: 536, w: 980, from: { cx: 278, cy: 482, w: 440, ms: 2600 } },
         ],
         gauge: 0,
         gaugeBox: POLICE_GAUGE,
