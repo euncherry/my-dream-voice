@@ -51,12 +51,13 @@ export function ageGroupLabel(ageGroup: AgeGroup): string {
 }
 
 /**
- * 연령 구간별 관찰 목표음 (SPEC §3-2 **임시안** — 이전 구간을 그대로 옮긴 것, 자문 때 확정 · T-3)
- *  - 만 4 · 5세: ㅅ · ㄹ 중심 (ㅆ 제외)
- *  - 만 6세 이상: ㅅ · ㅆ · ㄹ
+ * 연령 구간별 관찰 목표음 (SPEC §3-2 — 2026-12-02 확정 문장 표대로)
+ *  - 만 4세: 모음 사이 ㄹ만 (만 4세 문장에는 ㅅ·ㅆ 판정 음절이 없다 — '사랑해요'의 사도 판정하지 않음)
+ *  - 만 5세 · 만 6세 이상: 모음 사이 ㄹ · 모음 앞 ㅅ·ㅆ
+ * 받침 ㄹ · ㅣ 앞 ㅅ 같은 보조 소리는 판정하지 않는다 (docs/P05_SCENARIO.md 문장 표)
  */
 export function targetSoundsFor(ageGroup: AgeGroup): TargetSound[] {
-  return ageGroup === '6+' ? ['ㅅ', 'ㅆ', 'ㄹ'] : ['ㅅ', 'ㄹ']
+  return ageGroup === '4' ? ['ㄹ'] : ['ㄹ', 'ㅅ·ㅆ']
 }
 
 // ────────────────────────────────────────────────────────────
@@ -70,10 +71,15 @@ export function targetSoundsFor(ageGroup: AgeGroup): TargetSound[] {
 //    ✅ 2026-12-01 확정('confirmed'): 경찰관 · 우주비행사 · 아이돌 · 크리에이터 — 확정 목록 그대로.
 //    targets는 문장 속 살펴볼 소리와 그 소리가 든 낱말만 둔다 (판정 음절 · 보조 소리는 시나리오 문서의 문장 표 — 분석은 사이드카 몫)
 
-/** "ㅅ 사건 · ㄹ 현장으로·사이렌을" → 목표 소리와 그 소리가 든 낱말 */
+/** 문장 데이터의 짧은 소리 표기 → 목표음 ('ㅅ'은 모음 앞 ㅅ·ㅆ 덩어리) */
+const SOUND_CODE: Record<string, TargetSound> = { ㄹ: 'ㄹ', ㅅ: 'ㅅ·ㅆ' }
+
+/** "ㅅ 수상한·사람 · ㄹ 사람" → 목표 소리와 그 소리가 든 낱말 */
 function targets(spec: string): TargetLine['targets'] {
   return spec.split(' · ').flatMap((group) => {
-    const [sound, words] = group.split(' ') as [TargetSound, string]
+    const [code, words] = group.split(' ') as [string, string]
+    const sound = SOUND_CODE[code]
+    if (!sound) throw new Error(`jobs.ts: 모르는 소리 표기 "${code}" (${spec})`)
     return words.split('·').map((word) => ({ sound, word }))
   })
 }
