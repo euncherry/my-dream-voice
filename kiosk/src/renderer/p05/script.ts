@@ -1203,6 +1203,9 @@ export const SCRIPTS: Record<JobId, JobScript> = {
         gauge: 0,
         gaugeBox: CREATOR_GAUGE,
       },
+      // '저기 목소리 게이지 보이지?' → '네 목소리로 가득 채워 줘!' (여자아이) — 여자아이가 한 손을 펴서 옆(마이크 옆 게이지)을 소개하고 다른 손은 허리에 (girl-show).
+      // 가운데 마이크는 그대로 두고 빛나지 않는다 · 게이지가 반짝반짝 (다른 직업 04-2와 같다)
+      '04-2': { bg: 'bg-studio', boy: 'boy-wave', girl: 'girl-show', cast: { boy: 0.28, girl: 0.74 }, scale: { girl: 0.9 }, props: [CREATOR_MIC], gauge: 0, gaugeBox: CREATOR_GAUGE, gaugeShine: true },
       // 문장 ① 들려주기 (2026-12-01 확정 — 인사: 만 4세 "여러분 반가워요!" · 만 5세 "안녕하세요 여러분!" · 만 6세 이상 "여러분, 새로운 영상이 나왔어요!") —
       // C-01 손 흔들기 그림 그대로 (예전 "시작!" 손 번쩍은 문장 ② C-13으로)
       '10': { bg: 'bg-studio', boy: 'boy-wave', girl: 'girl-wave', cast: CREATOR_CAST, scale: { girl: 0.96 } },
