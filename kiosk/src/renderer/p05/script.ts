@@ -1205,7 +1205,13 @@ export const SCRIPTS: Record<JobId, JobScript> = {
       },
       // '저기 목소리 게이지 보이지?' → '네 목소리로 가득 채워 줘!' (여자아이) — 여자아이가 한 손을 펴서 옆(마이크 옆 게이지)을 소개하고 다른 손은 허리에 (girl-show).
       // 가운데 마이크는 그대로 두고 빛나지 않는다 · 게이지가 반짝반짝 (다른 직업 04-2와 같다)
-      '04-2': { bg: 'bg-studio', boy: 'boy-wave', girl: 'girl-show', cast: { boy: 0.28, girl: 0.74 }, scale: { girl: 0.9 }, props: [CREATOR_MIC], gauge: 0, gaugeBox: CREATOR_GAUGE, gaugeShine: true },
+      '04-2': { bg: 'bg-studio', boy: 'boy-wave', girl: 'girl-show', cast: { boy: 0.28, girl: 0.74 }, scale: { girl: 0.96 }, props: [CREATOR_MIC], gauge: 0, gaugeBox: CREATOR_GAUGE, gaugeShine: true },
+      // 아이 차례 (연습 '이번엔 네 차례야!' · 띵 · 녹음 · 문장 차례도) — 여자아이가 마이크 쪽으로 몸을 기울이고 손을 귀에 대고 듣는다 (girl-listen) · 가운데 마이크 · 띵 · 게이지가 아이 목소리를 따라 차오른다
+      '06': { bg: 'bg-studio', boy: 'boy-wave', girl: 'girl-listen', cast: CREATOR_CAST_WIDE, scale: { girl: 0.88 }, props: [CREATOR_MIC, CREATOR_DING], gauge: 0, gaugeBox: CREATOR_GAUGE },
+      // 작게 말했을 때 '좋아, 목소리가 왔어!' → '그런데 마이크 연결이 약해서 소리가 작게 들렸어.' — 여자아이가 손가락을 턱에 대고 '음?' (girl-hmm · 물음표는 그림 그대로) · 마이크는 빠지고 게이지는 아이가 낸 만큼 찬 채
+      '08': { bg: 'bg-studio', boy: 'boy-wave', girl: 'girl-hmm', cast: CREATOR_CAST_WIDE, scale: { girl: 0.95 }, gauge: 0, gaugeBox: CREATOR_GAUGE },
+      // 아무 소리도 없을 때 '어? 마이크가 아직 못 들었나 봐!' — 여자아이가 두 손바닥을 펴고 어깨를 으쓱 (girl-shrug · 물음표는 그림 그대로) · 마이크는 빠지고 게이지는 빈 채
+      '09': { bg: 'bg-studio', boy: 'boy-wave', girl: 'girl-shrug', cast: CREATOR_CAST_WIDE, scale: { girl: 0.95 }, gauge: 0, gaugeBox: CREATOR_GAUGE },
       // 문장 ① 들려주기 (2026-12-01 확정 — 인사: 만 4세 "여러분 반가워요!" · 만 5세 "안녕하세요 여러분!" · 만 6세 이상 "여러분, 새로운 영상이 나왔어요!") —
       // C-01 손 흔들기 그림 그대로 (예전 "시작!" 손 번쩍은 문장 ② C-13으로)
       '10': { bg: 'bg-studio', boy: 'boy-wave', girl: 'girl-wave', cast: CREATOR_CAST, scale: { girl: 0.96 } },
