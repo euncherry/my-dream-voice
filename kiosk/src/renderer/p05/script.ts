@@ -385,7 +385,7 @@ const CREATOR_CAST = { boy: 0.36, girl: 0.595 } as const
 const CREATOR_MIC: SceneProp = { name: 'prop-mic', cx: 930, cy: 304, w: 208, fx: 'mic' }
 const CREATOR_DING: SceneProp = { name: 'prop-ding', cx: 930, cy: 3, w: 301, fx: 'ding' }
 // 게이지는 오른쪽 끝이 아니라 가운데 마이크 바로 오른쪽(여자아이 쪽)에 — 크리에이터는 마이크에 목소리를 채우는 이야기라 (사용자 지정)
-const CREATOR_GAUGE = { cx: 1110, w: 100, top: 200, bottom: 540 } as const
+const CREATOR_GAUGE = { cx: 1110, w: 100, top: 153, bottom: 493 } as const // 아래 끝을 가운데 마이크 아래 끝(판 그림 y 493)과 같게 — 사용자 지정
 /** 가운데 마이크 자리를 내려고 두 아이를 벌려 세운다 (아이돌 S-04와 같은 자리) */
 const CREATOR_CAST_WIDE = { boy: 0.28, girl: 0.71 } as const
 
