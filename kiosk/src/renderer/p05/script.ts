@@ -1218,6 +1218,8 @@ export const SCRIPTS: Record<JobId, JobScript> = {
       '09': { bg: 'bg-studio', boy: 'boy-wave', girl: 'girl-shrug', cast: CREATOR_CAST_WIDE, scale: { girl: 0.95 }, gauge: 0, gaugeBox: CREATOR_GAUGE },
       // 문장 ① 들려주기 (2026-12-01 확정 — 인사: 만 4세 "여러분 반가워요!" · 만 5세 "안녕하세요 여러분!" · 만 6세 이상 "여러분, 새로운 영상이 나왔어요!") —
       // C-01 손 흔들기 그림 그대로 (예전 "시작!" 손 번쩍은 문장 ② C-13으로)
+      // 소개 대사 '첫 번째 신호! 잘 듣고 똑같이 말해 줘.' — 여자아이가 신나서 박수 (girl-clap · 사용자 지정 — 초안의 '두 손 모으기' 대신). 문장 ① 들려주기는 C-10 그대로
+      '10-a': { bg: 'bg-studio', boy: 'boy-wave', girl: 'girl-clap', cast: CREATOR_CAST, scale: { girl: 0.93 } },
       '10': { bg: 'bg-studio', boy: 'boy-wave', girl: 'girl-wave', cast: CREATOR_CAST, scale: { girl: 0.96 } },
     },
   },
