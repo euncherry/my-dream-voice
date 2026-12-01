@@ -88,90 +88,91 @@ interface SentenceDef {
 /** 연령마다 문장 ① ② — 만 4 · 5 · 6+ 모두 다른 문장 (2026-11-24) */
 type JobSentences = Record<AgeGroup, [SentenceDef, SentenceDef]>
 
-// 2026-11-25 — 전문가 자문 최종 대사로 전면 교체 (sidecar/sidecar.py PHONEME_CHECK 기준)
 const SENTENCES: Record<JobId, JobSentences> = {
   police: {
     '4': [
-      { text: '도둑 잡으러 출동!', targets: 'ㄹ 잡으러·출동', source: 'expert' },
-      { text: '우리가 도와줄게요!', targets: 'ㄹ 우리가·줄게요', source: 'expert' },
+      { text: '사이렌 출동!', targets: 'ㅅ 사이렌 · ㄹ 사이렌' },
+      { text: '도둑을 잡아라!', targets: 'ㄹ 잡아라' },
     ],
     '5': [
-      { text: '저기 수상한 사람 발견!', targets: 'ㅅ 수상한·사람 · ㄹ 사람·발견', source: 'expert' },
-      { text: '꼼짝 마라 손 들어!', targets: 'ㅅ 손', source: 'expert' },
+      { text: '출동! 사건 현장으로!', targets: 'ㅅ 사건 · ㄹ 현장으로', source: 'spec' },
+      { text: '사이렌을 울려라!', targets: 'ㅅ 사이렌 · ㄹ 사이렌을·울려라' },
     ],
     '6+': [
-      { text: '본부 수상한 사람을 발견했다!', targets: 'ㅅ 수상한·사람을 · ㄹ 사람을', source: 'expert' },
-      { text: '꼼짝 마라 두 손 위로 올려!', targets: 'ㅅ 손 · ㄹ 올려', source: 'expert' },
+      { text: '시민 여러분을 지키겠습니다! 충성!', targets: 'ㅅ 시민·충성 · ㄹ 여러분 · ㅆ 지키겠습니다', source: 'spec' },
+      { text: '사이렌을 울리며 씽씽 달려갑니다!', targets: 'ㅅ 사이렌 · ㄹ 울리며·달려 · ㅆ 씽씽' },
     ],
   },
+  // 우주비행사 — 발화 대사 자문 자료 3.5 (2026-11-24 사용자 제공) 그대로. 목표 소리는 표의 ● (모음 사이 ㄹ · 다른 모음 앞 ㅅ·ㅆ)만 —
+  // 보조 ○ (만 4세 없음 · 만 5세 ② 출 · ① 발 · ② 을·출 · 만 6세+ ① 시(ㅣ 앞))는 아직 데이터에 넣지 않았다
   astronaut: {
     '4': [
       { text: '우주로 날아가자!', targets: 'ㄹ 우주로', source: 'expert' },
-      { text: '별나라로 출발!', targets: 'ㄹ 별나라로·출발', source: 'expert' },
+      { text: '별나라로 출발!', targets: 'ㄹ 별나라로', source: 'expert' },
     ],
     '5': [
       { text: '우주선 발사 준비 끝!', targets: 'ㅅ 우주선·발사', source: 'expert' },
-      { text: '별을 찾으러 우주로 출발!', targets: 'ㄹ 찾으러·우주로·별을·출발', source: 'expert' },
+      { text: '별을 찾으러 우주로 출발!', targets: 'ㄹ 찾으러·우주로', source: 'expert' },
     ],
     '6+': [
-      { text: '시스템 정상 우주 여행 시작!', targets: 'ㅅ 시스템·정상·시작', source: 'expert' },
+      { text: '시스템 정상! 우주 여행 시작!', targets: 'ㅅ 시스템·정상', source: 'expert' },
       { text: '신비로운 별을 찾으러 가자!', targets: 'ㄹ 신비로운·찾으러', source: 'expert' },
     ],
   },
   singer: {
     '4': [
-      { text: '여러분 사랑해요!', targets: 'ㄹ 여러분·사랑해요', source: 'expert' },
-      { text: '같이 노래해요!', targets: 'ㄹ 노래해요', source: 'expert' },
+      { text: '노래하자!', targets: 'ㄹ 노래' },
+      { text: '마이크 들고 시작!', targets: 'ㅅ 시작 · ㄹ 들고' },
     ],
     '5': [
-      { text: '여러분 오래 기다리셨죠!', targets: 'ㄹ 여러분·오래·기다리셨죠 · ㅅ 기다리셨죠', source: 'expert' },
-      { text: '그럼 새 노래 소개할게요!', targets: 'ㄹ 그럼·노래 · ㅅ 새·소개할게요', source: 'expert' },
+      { text: '노래 시작!', targets: 'ㄹ 노래 · ㅅ 시작' },
+      { text: '사랑해요, 여러분!', targets: 'ㅅ 사랑 · ㄹ 사랑·여러분' },
     ],
     '6+': [
-      { text: '여러분 준비됐나요?', targets: 'ㄹ 여러분', source: 'expert' },
-      { text: '그럼 소리 크게 질러 주세요!', targets: 'ㄹ 그럼·소리·질러 · ㅅ 소리·주세요', source: 'expert' },
+      { text: '씩씩하게 노래를 시작할게요!', targets: 'ㅆ 씩씩 · ㄹ 노래를·할게요 · ㅅ 시작' },
+      { text: '여러분 사랑해요! 오늘 정말 신났어요!', targets: 'ㄹ 여러분·오늘·정말 · ㅅ 사랑·신났어요 · ㅆ 신났어요' },
     ],
   },
   creator: {
     '4': [
-      { text: '여러분 반가워요!', targets: 'ㄹ 여러분', source: 'expert' },
-      { text: '그럼 영상 시작할게요!', targets: 'ㄹ 그럼 · ㅅ 시작할게요', source: 'expert' },
+      { text: '영상 찍자!', targets: 'ㅅ 영상' },
+      { text: '구독 눌러 줘!', targets: 'ㄹ 눌러' },
     ],
     '5': [
-      { text: '안녕하세요 여러분!', targets: 'ㄹ 여러분', source: 'expert' },
-      { text: '새로운 영상이 나왔어요!', targets: 'ㄹ 새로운 · ㅅ 새로운·영상이', source: 'expert' },
+      { text: '촬영 시작!', targets: 'ㄹ 촬영 · ㅅ 시작' },
+      { text: '새 영상 올렸어!', targets: 'ㅅ 새·영상 · ㄹ 올렸어' },
     ],
     '6+': [
-      { text: '여러분 새로운 영상이 나왔어요!', targets: 'ㄹ 여러분·새로운 · ㅅ 새로운·영상이', source: 'expert' },
-      { text: '구독이랑 좋아요 부탁해요!', targets: 'ㄹ 구독이랑', source: 'expert' },
+      { text: '안녕하세요, 여러분! 촬영을 시작할게요!', targets: 'ㅅ 하세요·시작 · ㄹ 여러분·촬영·할게요' },
+      { text: '재미있는 영상, 쏙쏙 올릴게요!', targets: 'ㅅ 영상 · ㅆ 쏙쏙 · ㄹ 올릴게요' },
     ],
   },
   doctor: {
     '4': [
-      { text: '머리가 아파요!', targets: 'ㄹ 머리가', source: 'expert' },
-      { text: '그럼 약을 줄게요!', targets: 'ㄹ 그럼·약을·줄게요', source: 'expert' },
+      { text: '숨을 쉬어 봐!', targets: 'ㅅ 숨을·쉬어 · ㄹ 숨을' },
+      { text: '곰돌이 힘내!', targets: 'ㄹ 곰돌이' },
     ],
     '5': [
-      { text: '어디가 아파서 왔어요?', targets: 'ㅅ 아파서', source: 'expert' },
-      { text: '청진기로 소리 들어 볼게요!', targets: 'ㄹ 청진기로·소리·볼게요 · ㅅ 소리', source: 'expert' },
+      { text: '숨을 크게 쉬어요!', targets: 'ㅅ 숨·쉬어요 · ㄹ 숨을' },
+      { text: '선생님이 도와줄게!', targets: 'ㅅ 선생님 · ㄹ 도와줄게' },
     ],
     '6+': [
-      { text: '환자분 진찰 시작할게요!', targets: 'ㅅ 시작할게요', source: 'expert' },
-      { text: '청진기로 숨소리 들어 볼게요!', targets: 'ㄹ 청진기로·숨소리 · ㅅ 숨소리', source: 'expert' },
+      { text: '숨을 크게 쉬어 보세요! 하나, 둘, 셋!', targets: 'ㅅ 숨·쉬어·보세요·셋 · ㄹ 숨을·둘' },
+      { text: '씩씩하게 잘 참았어요! 사탕 선물!', targets: 'ㅆ 씩씩·참았어요 · ㄹ 잘·선물 · ㅅ 사탕·선물' },
     ],
   },
   roboticist: {
     '4': [
-      { text: '이제 앞으로 출발!', targets: 'ㄹ 앞으로·출발', source: 'expert' },
-      { text: '이리로 따라와!', targets: 'ㄹ 이리로·따라와', source: 'expert' },
+      { text: '로봇 일어나!', targets: 'ㄹ 로봇' },
+      { text: '로봇아, 손 들어!', targets: 'ㅅ 손 · ㄹ 로봇아·들어' },
     ],
     '5': [
-      { text: '첫 번째 명령 시작!', targets: 'ㄹ 명령 · ㅅ 시작', source: 'expert' },
-      { text: '이제 스스로 앞으로 가!', targets: 'ㄹ 스스로·앞으로 · ㅅ 스스로', source: 'expert' },
+      { text: '로봇 시동!', targets: 'ㄹ 로봇 · ㅅ 시동' },
+      { text: '손을 흔들어 봐!', targets: 'ㅅ 손을 · ㄹ 손을·흔들어' },
     ],
     '6+': [
-      { text: '시스템 준비 완료 테스트 시작!', targets: 'ㅅ 시스템·시작', source: 'expert' },
-      { text: '오른손 들고 스스로 걸어 봐!', targets: 'ㄹ 오른손·스스로 · ㅅ 오른손·스스로', source: 'expert' },
+      { text: '로봇아, 스위치를 켜고 일어서라!', targets: 'ㄹ 로봇·스위치를·일어서라 · ㅅ 스위치·일어서라' },
+      { text: '씽씽 달려서 선물을 가져와!', targets: 'ㅆ 씽씽 · ㄹ 달려서·선물을 · ㅅ 달려서·선물' },
     ],
   },
 }
