@@ -173,6 +173,9 @@ async function sendReportHttp(req: SendReportRequest): Promise<void> {
   if (photoImg.isEmpty()) throw new Error('네컷 이미지를 읽을 수 없음')
   form.append('photo', new Blob([photoImg.toJPEG(90)], { type: 'image/jpeg' }), 'photo.jpg')
 
+  // pdf — mock
+  form.append('pdf', new Blob([], { type: 'application/pdf' }), 'report.pdf')
+
   // audios
   const audioDir = pathsFor(req.sessionId).audioDir
   const wavFiles = (await readdir(audioDir).catch(() => [])).filter((f) => f.endsWith('.wav'))
