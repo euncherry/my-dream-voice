@@ -165,11 +165,16 @@ export async function transcribe(req: SttRequest): Promise<SttResult> {
   return done({ silent: false, transcript, cer })
 }
 
+export interface PhonemeCount {
+  detected: number
+  expected: number
+}
+
 export interface AnalyzeResult {
   retry: boolean
   /** CER — 목표 문장 대비 인식 텍스트의 오류율 (0~1) */
   cer: number
-  phonemes: Record<string, boolean>
+  phonemes: Record<string, PhonemeCount>
   text: string
 }
 
@@ -183,7 +188,7 @@ export async function sendAnalyze(
   return {
     retry: Boolean(res['retry']),
     cer: typeof res['cer'] === 'number' ? res['cer'] : 1.0,
-    phonemes: (res['phonemes'] as Record<string, boolean>) ?? {},
+    phonemes: (res['phonemes'] as Record<string, PhonemeCount>) ?? {},
     text: String(res['text'] ?? transcript),
   }
 }

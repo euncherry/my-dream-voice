@@ -9,7 +9,7 @@
  */
 
 import { measureWavFile } from './acoustic'
-import { sendAnalyze } from './stt'
+import { sendAnalyze, type PhonemeCount } from './stt'
 import { scenarioFor, targetSoundsFor } from '../shared/jobs'
 import type {
   AnalysisInput,
@@ -35,13 +35,18 @@ function wordFor(input: AnalysisInput, sound: TargetSound): string | undefined {
 /**
  * sidecar phonemes → TargetSound 판정
  *   ㄹ: 모음사이ㄹ / 받침ㄹ
- *   ㅅ·ㅆ: 다른모음앞ㅅㅆ / ㅣ앞ㅅㅆ  (sidecar에서 묶어서 판정)
+ *   ㅅ·ㅆ: 다른모음앞ㅅㅆ / ㅣ앞ㅅㅆ
+ *
+ * detected / expected >= 0.67 → well, 미만 → different, expected=0 → skipped
  */
-function phonemeResult(phonemes: Record<string, boolean>, sound: TargetSound): SoundResult {
+function phonemeResult(phonemes: Record<string, PhonemeCount>, sound: TargetSound): SoundResult {
   const keys = sound === 'ㄹ' ? ['모음사이ㄹ', '받침ㄹ'] : ['다른모음앞ㅅㅆ', 'ㅣ앞ㅅㅆ']
   const present = keys.filter((k) => k in phonemes)
   if (present.length === 0) return 'skipped'
-  return present.some((k) => phonemes[k]) ? 'well' : 'different'
+  const expected = present.reduce((s, k) => s + phonemes[k]!.expected, 0)
+  if (expected === 0) return 'skipped'
+  const detected = present.reduce((s, k) => s + phonemes[k]!.detected, 0)
+  return detected / expected >= 0.67 ? 'well' : 'different'
 }
 
 export async function runAnalysis(input: AnalysisInput): Promise<AnalysisOutput> {

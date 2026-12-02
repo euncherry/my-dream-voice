@@ -188,56 +188,67 @@ def cer(target: str, transcribed: str) -> float:
 
 # ── ③ 자모 분해 음소 체크 ────────────────────────────────────────────
 
-def has_intervocalic_rieul(text: str) -> bool:
-    """모음사이ㄹ: ㄹ 앞뒤가 둘 다 모음."""
+def count_intervocalic_rieul(text: str) -> int:
+    """모음사이ㄹ: ㄹ 앞뒤가 둘 다 모음인 경우의 수."""
     j = decompose_jamo(text)
+    count = 0
     for i in range(1, len(j) - 1):
         if j[i] == 'ㄹ' and j[i - 1] in VOWELS and j[i + 1] in VOWELS:
-            return True
-    return False
+            count += 1
+    return count
 
 
-def has_coda_rieul(text: str) -> bool:
-    """받침ㄹ: ㄹ 다음이 자음이거나 단어 끝."""
+def count_coda_rieul(text: str) -> int:
+    """받침ㄹ: ㄹ 다음이 자음이거나 단어 끝인 경우의 수."""
     j = decompose_jamo(text)
+    count = 0
     for i in range(len(j) - 1):
         if j[i] == 'ㄹ' and j[i + 1] in CONS:
-            return True
-    return bool(j) and j[-1] == 'ㄹ'
+            count += 1
+    if j and j[-1] == 'ㄹ':
+        count += 1
+    return count
 
 
-def has_siot_before_non_i(text: str) -> bool:
-    """다른모음앞ㅅㅆ: ㅅ/ㅆ 다음이 ㅣ 아닌 모음."""
+def count_siot_before_non_i(text: str) -> int:
+    """다른모음앞ㅅㅆ: ㅅ/ㅆ 다음이 ㅣ 아닌 모음인 경우의 수."""
     j = decompose_jamo(text)
+    count = 0
     for i in range(len(j) - 1):
         if j[i] in ('ㅅ', 'ㅆ') and j[i + 1] in VOWELS and j[i + 1] != 'ㅣ':
-            return True
-    return False
+            count += 1
+    return count
 
 
-def has_siot_before_i(text: str) -> bool:
-    """ㅣ앞ㅅㅆ: ㅅ/ㅆ 다음이 ㅣ."""
+def count_siot_before_i(text: str) -> int:
+    """ㅣ앞ㅅㅆ: ㅅ/ㅆ 다음이 ㅣ인 경우의 수."""
     j = decompose_jamo(text)
+    count = 0
     for i in range(len(j) - 1):
         if j[i] in ('ㅅ', 'ㅆ') and j[i + 1] == 'ㅣ':
-            return True
-    return False
+            count += 1
+    return count
 
 
-_JAMO_CHECKERS = {
-    "모음사이ㄹ":    has_intervocalic_rieul,
-    "받침ㄹ":        has_coda_rieul,
-    "다른모음앞ㅅㅆ": has_siot_before_non_i,
-    "ㅣ앞ㅅㅆ":      has_siot_before_i,
+COUNT_CHECKERS = {
+    "모음사이ㄹ":    count_intervocalic_rieul,
+    "받침ㄹ":        count_coda_rieul,
+    "다른모음앞ㅅㅆ": count_siot_before_non_i,
+    "ㅣ앞ㅅㅆ":      count_siot_before_i,
 }
 
 
 def _jamo_check(config: dict, text: str) -> dict:
-    """config의 음소 타입 키에 대해 자모 분해로 직접 판정."""
+    """config의 음소 타입 키에 대해 자모 분해로 개수 판정.
+    expected = 타깃 문장 전체 기준, detected = transcript 기준."""
+    sentences_text = " ".join(config["sentences"])
     return {
-        ptype: _JAMO_CHECKERS[ptype](text)
+        ptype: {
+            "detected": COUNT_CHECKERS[ptype](text),
+            "expected": COUNT_CHECKERS[ptype](sentences_text),
+        }
         for ptype in config
-        if ptype != "sentences" and ptype in _JAMO_CHECKERS
+        if ptype != "sentences" and ptype in COUNT_CHECKERS
     }
 
 
