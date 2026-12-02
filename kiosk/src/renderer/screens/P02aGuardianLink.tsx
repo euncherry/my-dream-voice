@@ -45,10 +45,12 @@
  *   두 번 두드리면 둘째 터치가 글자를 치거나 다음 버튼을 누르기 때문이다.
  *
  * ⚠️ 개인정보 — 치는 동안의 이메일은 이 컴포넌트의 지역 상태(local · domain — 합친 것이 email)에 있고,
- *    [맞아요] 뒤에는 세션 스토어의 guardianLink.email에 P-07 전송 때까지만 둔다 (메모리뿐 — 파일 · localStorage에 쓰지 않는다).
+ *    [맞아요] 뒤에는 세션 스토어의 guardianLink.email에 둔다 (렌더러는 파일 · localStorage에 쓰지 않는다).
+ *    P-07에서 메인이 회차 기록 result.json에 적어 보관 일수 동안 기기에 둔다 (2026-12-02 필수 동의 · retention.ts).
  *    console · 오류 메시지에 넣지 않는다. 화면을 떠날 때 · 붙인 직후 입력칸을 지운다. 회차가 끝나면(M-03) 스토어째 비운다.
  *
- * 서버 주소는 kiosk.config.json의 serverUrl — 없으면 P-07 전송이 가짜 서버(src/main/mock/server.ts)로 간다.
+ * 서버 주소는 kiosk.config.json의 serverUrl. 개발 실행은 주소가 있어도 가짜 서버(src/main/mock/server.ts)로 시작하고,
+ *    개발용 띠의 서버 스위치를 켜야 진짜로 간다 (2026-12-03 · main/config.ts serverTarget).
  *    무조작 타임아웃(M-01)은 아직 없다 (T-18).
  *
  * ⚠️ 문구 — 시안에 없는 모습의 글자(이메일 입력 · 주소 확인 · 연결 실패)는 임시이고,
@@ -285,6 +287,8 @@ export function P02aGuardianLink(): ReactNode {
   const [failCount, setFailCount] = useState(0)
   /** 개발용 — MOCK 서버 연결 상태 */
   const [mockNetwork, setMockNetwork] = useState<MockServerState['network'] | null>(null)
+  /** 개발용 — 진짜 서버로 보내는 중이면 MOCK 연결 상태는 뜻이 없다 (개발용 띠가 알려 준다) */
+  const realServer = useSession((s) => s.serverTarget) === 'real'
 
   /** 상태가 마지막으로 바뀐 때 — 그 직후의 터치는 받지 않는다 (파일 머리 주석 "연달아 두드린 터치") */
   const phaseChangedAt = useRef(-Infinity)
@@ -707,10 +711,10 @@ export function P02aGuardianLink(): ReactNode {
           <DevStrip label={`MOCK 서버 · ${PHASE_NOTE[phase]}`}>
             <button
               className="btn btn--sm"
-              disabled={mockNetwork === null}
+              disabled={mockNetwork === null || realServer}
               onClick={handleToggleNetwork}
             >
-              MOCK 서버: {mockNetworkLabel}
+              MOCK 서버: {realServer ? '안 씀 (진짜 서버)' : mockNetworkLabel}
             </button>
           </DevStrip>
         </div>

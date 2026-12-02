@@ -6,23 +6,29 @@
  */
 
 import { app, BrowserWindow, session, shell } from 'electron'
-import { readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
+import { configStatus, loadKioskConfig as readKioskConfig } from './config'
 import { registerIpcHandlers } from './ipc'
-import { ensureDataRoot, purgeLeftoverSessions } from './storage'
+import { startRetentionJobs, stopRetentionJobs } from './retention'
+import { loadSettings } from './settings'
+import { ensureDataRoot } from './storage'
+import { warmUpSidecar } from './stt'
 
-/** exe 옆의 kiosk.config.json 읽기 — 없으면 조용히 기본값 사용 */
-async function loadKioskConfig(): Promise<void> {
-  const dir = app.isPackaged ? dirname(process.execPath) : app.getAppPath()
-  try {
-    const raw = await readFile(join(dir, 'kiosk.config.json'), 'utf-8')
-    const cfg = JSON.parse(raw) as { kioskId?: string; serverUrl?: string }
-    if (cfg.kioskId) process.env['MDV_KIOSK_ID'] = cfg.kioskId
-    if (cfg.serverUrl) process.env['MDV_SERVER_URL'] = cfg.serverUrl
-    console.log(`[config] kioskId=${cfg.kioskId ?? '(기본값)'} serverUrl=${cfg.serverUrl ?? '(mock)'}`)
-  } catch {
-    console.log('[config] kiosk.config.json 없음 — 기본값 사용 (kioskId=kiosk1, mock 모드)')
-  }
+/**
+ * kiosk.config.json 읽기 — 설치 폴더(exe 옆 · 개발 실행은 kiosk/ 폴더) → 앱 데이터 폴더 순서로 찾는다 (config.ts).
+ * 없으면 kiosk1 · 가짜 서버(설치판은 전송 실패로 남김) · 관리자 화면 잠김. 조용히 넘어가지 않도록 D-01 · D-02가 크게 알린다 (EnvInfo.config).
+ */
+function loadKioskConfig(): void {
+  // 포터블 실행 파일은 임시 폴더에 풀려서 돈다 — 원래 exe가 있던 폴더를 본다
+  const exeDir = process.env['PORTABLE_EXECUTABLE_DIR'] ?? (app.isPackaged ? dirname(process.execPath) : app.getAppPath())
+  readKioskConfig([join(exeDir, 'kiosk.config.json'), join(app.getPath('userData'), 'kiosk.config.json')])
+  const s = configStatus()
+  console.log(
+    s.found
+      ? `[config] ${s.path} — kioskId=${s.kioskId} serverUrl=${s.serverUrl ? (s.serverTarget === 'real' ? '있음 · 진짜 서버로 보냄' : '있음 · 개발 실행이라 가짜 서버로 시작 (개발용 띠에서 바꾼다)') : '(없음 · mock)'} 관리자 비밀번호=${s.hasAdminPassword ? '있음' : '없음'}`
+      : '[config] kiosk.config.json 없음 — 기본값 사용 (kioskId=kiosk1, mock 모드, 관리자 화면 잠김)',
+  )
+  for (const problem of s.problems) console.warn(`[config] ⚠ ${problem}`)
 }
 
 const isDev = !app.isPackaged
@@ -128,15 +134,19 @@ if (!app.requestSingleInstanceLock()) {
   void app.whenReady().then(async () => {
     app.setAppUserModelId('kr.mdv.kiosk')
 
-    await loadKioskConfig()   // 가장 먼저 — kioskId · serverUrl 세팅
+    loadKioskConfig() // 가장 먼저 — kioskId · serverUrl · 관리자 비밀번호
+    const settings = await loadSettings() // 관리자 화면에서 바꾼 값 — 보관 일수 · 저장 폴더
     allowMediaPermissions()
     allowLiveViewCapture()
-    await ensureDataRoot()
-    // 지난번에 끝까지 못 간 세션의 녹음 · 사진 · 영상이 남아 있으면 지운다 (설치판만 — storage.ts)
-    await purgeLeftoverSessions()
+    await ensureDataRoot(settings.dataDir)
     registerIpcHandlers()
 
     createWindow()
+
+    // 보관 일수가 지난 회차 · 끝까지 못 간 회차를 지우고, 못 보낸 리포트를 다시 보낸다 — 그 뒤 지우기는 1시간 · 다시 보내기는 하루 간격 (retention.ts)
+    startRetentionJobs()
+    // 받아쓰기 사이드카를 미리 띄워 둔다 — 첫 손님의 첫 문장이 사이드카 켜지는 시간에 걸리지 않게 (stt.ts)
+    warmUpSidecar()
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow()
@@ -145,6 +155,7 @@ if (!app.requestSingleInstanceLock()) {
 }
 
 app.on('window-all-closed', () => {
+  stopRetentionJobs()
   if (process.platform !== 'darwin') app.quit()
 })
 

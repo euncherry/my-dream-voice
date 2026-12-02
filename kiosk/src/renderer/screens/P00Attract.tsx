@@ -12,7 +12,7 @@
  * 어트랙트 영상은 없다 — 캐릭터 · 별이 천천히 떠 있는 움직임만 넣었다 (멈춘 화면은 고장으로 보이므로 · PAGE_SPEC §2-5).
  */
 
-import { useRef, useState, type ReactNode } from 'react'
+import { useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import { DevStrip, Screen } from '../components/Screen'
 import { Stage } from '../components/Stage'
 import { useSession } from '../store/session'
@@ -34,6 +34,39 @@ const BOUNCE_MS = 650
 const BOUNCE_WAIT_MS = 420
 
 const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
+
+/**
+ * D-02 [관리자] 들어가기 (2026-12-02 · PAGE_SPEC P-00 · D-02) — 왼쪽 위 모서리를 ADMIN_WINDOW_MS 안에 ADMIN_TAPS번.
+ * 손님 눈에는 아무것도 없는 자리다. 이 자리를 누른 것은 [시작하기]로 넘어가지 않는다 (아이가 우연히 눌러도 그대로 대기).
+ * 들어가면 비밀번호 창부터 — 비밀번호 확인은 메인이 한다.
+ */
+const ADMIN_TAPS = 3
+const ADMIN_WINDOW_MS = 1_500
+
+function AdminCorner(): ReactNode {
+  const goto = useSession((s) => s.goto)
+  const taps = useRef<number[]>([])
+
+  function tap(e: ReactMouseEvent): void {
+    e.stopPropagation() // 바깥 터치 영역(start)으로 올라가지 않게
+    const now = performance.now()
+    taps.current = [...taps.current.filter((t) => now - t < ADMIN_WINDOW_MS), now]
+    if (taps.current.length >= ADMIN_TAPS) {
+      taps.current = []
+      goto('D-02')
+    }
+  }
+
+  return (
+    <div
+      className="p00-admin-corner"
+      aria-hidden="true"
+      onClick={tap}
+      onPointerDown={(e) => e.stopPropagation()}
+      onPointerUp={(e) => e.stopPropagation()}
+    />
+  )
+}
 
 export function P00Attract(): ReactNode {
   const beginSession = useSession((s) => s.beginSession)
@@ -145,6 +178,8 @@ export function P00Attract(): ReactNode {
             <DevStrip label="세션 시작 실패">{error}</DevStrip>
           </div>
         )}
+
+        <AdminCorner />
       </div>
     </Screen>
   )

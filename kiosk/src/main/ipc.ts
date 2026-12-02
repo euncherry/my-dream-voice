@@ -17,8 +17,21 @@ import {
 } from './camera'
 import { openCameraFolder, runCameraSelfTest } from './cameraSelfTest'
 import { shutdownSidecar } from './stt'
-import { kioskId } from './config'
+import {
+  adminChooseDataDir,
+  assertMayOpenFolders,
+  adminDeleteAll,
+  adminLock,
+  adminResendNow,
+  adminRestart,
+  adminSetRetentionDays,
+  adminStatus,
+  adminUnlock,
+} from './admin'
+import { configStatus, kioskId, serverTargetState, setServerTarget } from './config'
 import { getMainWindow } from './index'
+import { recordSendAttempt, runCleanup, saveResult } from './retention'
+import { getSettings } from './settings'
 import { runAnalysis } from './analysis'
 import { mockServerGet, mockServerSet } from './mock/server'
 import { transcribe } from './stt'
@@ -27,7 +40,10 @@ import { listPrinters, printSilent, readPrinterPaper } from './print'
 import { closeSession, openSession, sendReport } from './server'
 import {
   beginSession,
+  clearActiveSession,
+  DEV_PREFIX,
   deleteWav,
+  finishSession,
   getDataRoot,
   insideDataRoot,
   purgeSession,
@@ -44,10 +60,12 @@ import {
   type CameraCaptureRequest,
   type EnvInfo,
   type MockServerState,
+  type ServerTarget,
   type OpenSessionRequest,
   type PrintMode,
   type PrintRequest,
   type RenderPhotoPdfRequest,
+  type SaveResultRequest,
   type SavePhotoRequest,
   type SaveVideoRequest,
   type SaveWavRequest,
@@ -75,7 +93,19 @@ function envInfo(): EnvInfo {
     dataRoot: getDataRoot(),
     packaged: app.isPackaged,
     printMode: defaultPrintMode(),
+    retentionDays: getSettings().retentionDays,
+    config: configStatus(),
   }
+}
+
+/** 새 손님 회차 — 보관 일수 지난 것 · 끝까지 못 간 것을 먼저 치운다 (D-01 점검 세션은 건드리지 않는다) */
+async function beginGuestOrDevSession(prefix?: string): Promise<ReturnType<typeof beginSession>> {
+  const effective = prefix ?? kioskId()
+  if (effective !== DEV_PREFIX) {
+    clearActiveSession() // 앞 손님의 회차는 끝났다 — 정리가 그것도 보게
+    await runCleanup()
+  }
+  return beginSession(effective)
 }
 
 export function registerIpcHandlers(): void {
@@ -89,20 +119,34 @@ export function registerIpcHandlers(): void {
     getMainWindow()?.setFullScreen(on)
   })
   ipcMain.handle(IPC.SYSTEM_REVEAL_PATH, (_e, path: string) => {
+    assertMayOpenFolders() // 설치판 — 손님 데이터 폴더가 탐색기로 열린다. 관리자 비밀번호 뒤에서만
     shell.showItemInFolder(insideDataRoot(path, 'revealPath'))
   })
 
   // ── 세션 폴더 ──
-  // prefix 없으면 kioskId를 기본값으로 — DevBar 'dev' 등 명시적 prefix는 그대로 쓴다
-  ipcMain.handle(IPC.SESSION_BEGIN, (_e, prefix?: string) => beginSession(prefix ?? kioskId()))
+  // prefix 없으면 kioskId를 기본값으로 — D-01 'dev' 등 명시적 prefix는 그대로 쓴다
+  ipcMain.handle(IPC.SESSION_BEGIN, (_e, prefix?: string) => beginGuestOrDevSession(prefix))
   ipcMain.handle(IPC.SESSION_PURGE, (_e, sessionId: string) => purgeSession(sessionId))
+  // M-03 · 새 손님 — B 보관분(목소리 · 네컷 · result.json)은 남기고 사진 · 영상 · PDF만 (2026-12-02)
+  ipcMain.handle(IPC.SESSION_FINISH, (_e, sessionId: string) => finishSession(sessionId))
+  ipcMain.handle(IPC.RESULT_SAVE, (_e, req: SaveResultRequest) => saveResult(req))
+
+  // ── D-02 [관리자] — 비밀번호 확인은 메인이 한다 (admin.ts) ──
+  ipcMain.handle(IPC.ADMIN_UNLOCK, (_e, password: string) => adminUnlock(password))
+  ipcMain.handle(IPC.ADMIN_LOCK, () => adminLock())
+  ipcMain.handle(IPC.ADMIN_STATUS, () => adminStatus())
+  ipcMain.handle(IPC.ADMIN_SET_RETENTION, (_e, days: number) => adminSetRetentionDays(days))
+  ipcMain.handle(IPC.ADMIN_CHOOSE_DATA_DIR, () => adminChooseDataDir())
+  ipcMain.handle(IPC.ADMIN_RESEND_NOW, () => adminResendNow())
+  ipcMain.handle(IPC.ADMIN_DELETE_ALL, () => adminDeleteAll())
+  ipcMain.handle(IPC.ADMIN_RESTART, () => adminRestart())
 
   // ── 녹음 (리샘플·WAV 작성은 메인에서 — CLAUDE.md 금지사항 2) ──
   ipcMain.handle(IPC.RECORDING_SAVE_WAV, (_e, req: SaveWavRequest) => saveWav(req))
   ipcMain.handle(IPC.RECORDING_READ_WAV, (_e, path: string) => readWav(path))
   ipcMain.handle(IPC.RECORDING_DELETE_WAV, (_e, path: string) => deleteWav(path))
 
-  // ── 받아쓰기 (⚠️ MOCK — src/main/mock/stt.ts) ──
+  // ── 받아쓰기 (src/main/stt.ts — 파이썬 사이드카) ──
   ipcMain.handle(IPC.STT_TRANSCRIBE, (_e, req: SttRequest) => transcribe(req))
 
   // ── 촬영 · 네컷 ──
@@ -122,9 +166,12 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.CAMERA_CAPTURE, (_e, req: CameraCaptureRequest) => cameraCapture(req))
   ipcMain.handle(IPC.CAMERA_SIMULATE_DISCONNECT, () => cameraSimulateDisconnect())
   ipcMain.handle(IPC.CAMERA_SELF_TEST, () => runCameraSelfTest())
-  ipcMain.handle(IPC.CAMERA_OPEN_FOLDER, (_e, which: 'test' | 'logs') => openCameraFolder(which))
+  ipcMain.handle(IPC.CAMERA_OPEN_FOLDER, (_e, which: 'test' | 'logs') => {
+    assertMayOpenFolders() // 설치판 — 탐색기가 열리면 보관 폴더로도 갈 수 있다
+    return openCameraFolder(which)
+  })
 
-  // ── 정밀 분석 (⚠️ MOCK — src/main/mock/analysis.ts) ──
+  // ── 분석 (src/main/analysis.ts — 사이드카 음소 판정 · 문장마다) ──
   ipcMain.handle(IPC.ANALYSIS_RUN, (_e, req: AnalysisInput) => runAnalysis(req))
 
   // ── 인쇄 ──
@@ -135,14 +182,22 @@ export function registerIpcHandlers(): void {
     return printSilent({ ...req, pdfPath })
   })
 
-  // ── 백엔드 서버 (⚠️ 지금은 mock 응답 — src/main/server.ts) ──
+  // ── 백엔드 서버 (src/main/server.ts — 진짜 서버 또는 가짜 서버 · config.ts serverTarget) ──
   ipcMain.handle(IPC.SERVER_OPEN_SESSION, (_e, req: OpenSessionRequest) => openSession(req))
-  ipcMain.handle(IPC.SERVER_SEND_REPORT, (_e, req: SendReportRequest) => sendReport(req))
+  ipcMain.handle(IPC.SERVER_SEND_REPORT, async (_e, req: SendReportRequest) => {
+    const result = await sendReport(req)
+    // 보관 회차면 전송 결과를 result.json에 적는다 — 실패분은 retention.ts가 하루 간격으로 다시 보낸다
+    await recordSendAttempt(req.sessionId, result)
+    return result
+  })
   ipcMain.handle(IPC.SERVER_CLOSE_SESSION, (_e, sessionToken: string) => closeSession(sessionToken))
   ipcMain.handle(IPC.SERVER_MOCK_GET, () => mockServerGet())
   ipcMain.handle(IPC.SERVER_MOCK_SET, (_e, state: Partial<MockServerState>) =>
     mockServerSet(state),
   )
+  // 개발용 띠의 서버 스위치 — 설치판에서는 setServerTarget이 던진다
+  ipcMain.handle(IPC.SERVER_TARGET_GET, () => serverTargetState())
+  ipcMain.handle(IPC.SERVER_TARGET_SET, (_e, target: ServerTarget) => setServerTarget(target))
 }
 
 export function unregisterIpcHandlers(): void {

@@ -3,7 +3,9 @@ sidecar.py 수동 테스트 — Enter로 녹음 시작/종료, 판정 결과 출
 
 사용법:
     python test_sidecar.py
-    python test_sidecar.py --job 의사 --age 만5세
+    python test_sidecar.py --job police --age 5
+
+앱과 같은 길로 받아쓴다 (sidecar.load_model · read_wav) — sidecar/models 에 모델이 있으면 그것을 쓴다.
 """
 import argparse
 import threading
@@ -16,14 +18,11 @@ import sounddevice as sd
 import soundfile as sf
 
 sys.path.insert(0, str(Path(__file__).parent))
-from sidecar import judge
-from faster_whisper import WhisperModel
+from sidecar import judge, load_model, read_wav
 
 SR = 16000
-MODEL_SIZE = "small"
-COMPUTE_TYPE = "int8"
 
-JOBS = ["police", "doctor", "singer", "roboticist", "astronaut", "creator"]
+JOBS = ["police", "singer", "astronaut", "creator"]
 AGES = ["4", "5", "6+"]
 
 
@@ -54,18 +53,18 @@ def main():
 
     print(f"직업: {args.job} / 연령: {args.age}")
     print("faster-whisper 로딩 중...")
-    model = WhisperModel(MODEL_SIZE, compute_type=COMPUTE_TYPE)
+    model = load_model()
     print("로딩 완료.")
 
     while True:
         audio = record_until_enter()
 
         with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as f:
-            sf.write(f.name, audio, SR)
+            sf.write(f.name, audio, SR, subtype="PCM_16")  # 키오스크와 같은 16bit PCM
             tmp_path = f.name
 
         segments, info = model.transcribe(
-            tmp_path,
+            read_wav(tmp_path),
             language="ko",
             vad_filter=True,
             vad_parameters={"min_silence_duration_ms": 500},

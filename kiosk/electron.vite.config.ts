@@ -8,7 +8,7 @@ import react from '@vitejs/plugin-react'
  *  - 무거운 연산은 전부 메인 프로세스 → 렌더러는 IPC 요청만
  *
  * 렌더러 엔트리는 index.html 하나다 (키오스크 UI — P-00 ~ P-07 · P-02a · M-02 · M-03 · D-01).
- * 보호자 리포트 PDF는 v2부터 백엔드 서버가 만든다 — 리포트 템플릿 엔트리는 없다.
+ * 보호자 리포트 PDF는 키오스크가 만든다 (2026-12-02 · ⏳ 구현 전 — V2_BUILD_CHECKLIST 10단계) — 리포트 템플릿 엔트리는 아직 없다.
  */
 export default defineConfig({
   main: {

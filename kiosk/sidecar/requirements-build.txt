@@ -1,0 +1,36 @@
+﻿# sidecar.exe를 묶을 때 쓰는 버전 — 전부 고정 (uv pip freeze · 2026-12-02 · 파이썬 3.12)
+# 이 조합으로 묶어 실제 한국어 말소리 받아쓰기까지 확인했다 (scripts/build-sidecar.mjs).
+# 올릴 때는 npm run sidecar:build 로 다시 확인하고, 이 파일을 uv pip freeze 결과로 통째로 바꾼다.
+#
+# av(PyAV)는 묶은 exe에 넣지 않는다 (--exclude-module av · sidecar.py read_wav). faster-whisper가 설치를 요구해서 들어 있을 뿐이다.
+# ⚠️ av 19는 안 된다 — faster-whisper 1.2.1이 쓰는 av.open(metadata_errors=...)가 없어져, 파일 경로로 받아쓰면 TypeError로 실패한다.
+altgraph==0.17.5
+anyio==4.16.0
+av==18.1.1
+click==8.5.1
+colorama==0.4.6
+ctranslate2==4.9.1
+faster-whisper==1.2.1
+filelock==4.3.2
+flatbuffers==25.12.19
+fsspec==2026.9.0
+h11==0.16.0
+hf-xet==1.8.0
+httpcore2==2.17.0
+httpx2==2.17.0
+huggingface-hub==2.5.0
+idna==3.20
+numpy==2.5.5
+onnxruntime==1.32.0
+packaging==26.4
+pefile==2024.8.26
+protobuf==7.36.2
+pyinstaller==6.22.3
+pyinstaller-hooks-contrib==2026.10
+pywin32-ctypes==0.2.3
+pyyaml==6.0.4
+setuptools==84.2.1
+tokenizers==0.23.3
+tqdm==4.70.1
+truststore==0.10.5
+typing-extensions==4.16.0

@@ -8,6 +8,10 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import {
   IPC,
+  type AdminChooseDirResult,
+  type AdminResendSummary,
+  type AdminStatus,
+  type AdminUnlockResult,
   type AnalysisInput,
   type AnalysisOutput,
   type CameraCaptureRequest,
@@ -19,6 +23,8 @@ import {
   type EnvInfo,
   type KioskApi,
   type MockServerState,
+  type ServerTarget,
+  type ServerTargetState,
   type OpenSessionRequest,
   type OpenSessionResult,
   type PrintRequest,
@@ -26,6 +32,7 @@ import {
   type PrinterPaperInfo,
   type PrintResult,
   type RenderPhotoPdfRequest,
+  type SaveResultRequest,
   type SavePhotoRequest,
   type SaveVideoRequest,
   type SaveWavRequest,
@@ -52,6 +59,22 @@ const api: KioskApi = {
     begin: (prefix?: string): Promise<SessionPaths> =>
       ipcRenderer.invoke(IPC.SESSION_BEGIN, prefix),
     purge: (sessionId: string): Promise<void> => ipcRenderer.invoke(IPC.SESSION_PURGE, sessionId),
+    finish: (sessionId: string): Promise<void> => ipcRenderer.invoke(IPC.SESSION_FINISH, sessionId),
+  },
+  result: {
+    save: (req: SaveResultRequest): Promise<void> => ipcRenderer.invoke(IPC.RESULT_SAVE, req),
+  },
+  admin: {
+    unlock: (password: string): Promise<AdminUnlockResult> =>
+      ipcRenderer.invoke(IPC.ADMIN_UNLOCK, password),
+    lock: (): Promise<void> => ipcRenderer.invoke(IPC.ADMIN_LOCK),
+    status: (): Promise<AdminStatus> => ipcRenderer.invoke(IPC.ADMIN_STATUS),
+    setRetentionDays: (days: number): Promise<AdminStatus> =>
+      ipcRenderer.invoke(IPC.ADMIN_SET_RETENTION, days),
+    chooseDataDir: (): Promise<AdminChooseDirResult> => ipcRenderer.invoke(IPC.ADMIN_CHOOSE_DATA_DIR),
+    resendNow: (): Promise<AdminResendSummary> => ipcRenderer.invoke(IPC.ADMIN_RESEND_NOW),
+    deleteAll: (): Promise<number> => ipcRenderer.invoke(IPC.ADMIN_DELETE_ALL),
+    restart: (): Promise<void> => ipcRenderer.invoke(IPC.ADMIN_RESTART),
   },
   recording: {
     saveWav: (req: SaveWavRequest): Promise<SavedFile> =>
@@ -62,7 +85,7 @@ const api: KioskApi = {
       ipcRenderer.invoke(IPC.RECORDING_DELETE_WAV, path),
   },
   stt: {
-    // ⚠️ MOCK: src/main/mock/stt.ts — 파이썬 받아쓰기 프로그램으로 교체 예정
+    // src/main/stt.ts — 무음 검사 뒤 파이썬 사이드카(faster-whisper)로 받아쓴다 (2026-12-02 실제)
     transcribe: (req: SttRequest): Promise<SttResult> =>
       ipcRenderer.invoke(IPC.STT_TRANSCRIBE, req),
   },
@@ -94,13 +117,13 @@ const api: KioskApi = {
     },
   },
   analysis: {
-    // ⚠️ MOCK: src/main/mock/analysis.ts — 파이썬 분석 프로그램으로 교체 예정
+    // src/main/analysis.ts — 사이드카 음소 판정 · 문장마다
     run: (req: AnalysisInput): Promise<AnalysisOutput> => ipcRenderer.invoke(IPC.ANALYSIS_RUN, req),
   },
   print: {
     silent: (req: PrintRequest): Promise<PrintResult> => ipcRenderer.invoke(IPC.PRINT_SILENT, req),
   },
-  // ⚠️ 지금은 mock 응답 (API 합의 전 — SPEC T-14)
+  // 진짜 서버 또는 가짜 서버(mock) — 어느 쪽인지는 메인이 정한다 (main/config.ts serverTarget)
   server: {
     openSession: (req: OpenSessionRequest): Promise<OpenSessionResult> =>
       ipcRenderer.invoke(IPC.SERVER_OPEN_SESSION, req),
@@ -111,6 +134,9 @@ const api: KioskApi = {
     mockGet: (): Promise<MockServerState> => ipcRenderer.invoke(IPC.SERVER_MOCK_GET),
     mockSet: (state: Partial<MockServerState>): Promise<MockServerState> =>
       ipcRenderer.invoke(IPC.SERVER_MOCK_SET, state),
+    targetGet: (): Promise<ServerTargetState> => ipcRenderer.invoke(IPC.SERVER_TARGET_GET),
+    targetSet: (target: ServerTarget): Promise<ServerTargetState> =>
+      ipcRenderer.invoke(IPC.SERVER_TARGET_SET, target),
   },
 }
 

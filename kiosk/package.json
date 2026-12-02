@@ -14,7 +14,8 @@
     "camera:build": "node scripts/build-camera-host.mjs",
     "camera:test": "node camera-host/smoke-test.mjs",
     "camera:test:edsdk": "node camera-host/edsdk-test.mjs",
-    "dist": "npm run camera:build && npm run build && electron-builder --win"
+    "dist": "npm run camera:build && npm run sidecar:build && npm run build && electron-builder --win",
+    "sidecar:build": "node scripts/build-sidecar.mjs"
   },
   "build": {
     "appId": "kr.mdv.kiosk",
@@ -39,6 +40,21 @@
           "CameraHost.exe",
           "EDSDK.dll",
           "EdsImage.dll"
+        ]
+      },
+      {
+        "from": "sidecar/dist/sidecar",
+        "to": "sidecar",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "sidecar/models",
+        "to": "sidecar/models",
+        "filter": [
+          "**/*",
+          "!**/.cache/**"
         ]
       },
       {

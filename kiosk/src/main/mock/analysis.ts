@@ -1,12 +1,12 @@
 /**
- * src/main/mock/analysis.ts — ⚠️ MOCK 정밀 분석 (나중에 교체될 자리)
+ * src/main/mock/analysis.ts — ⚠️ MOCK 정밀 분석 (main/analysis.ts로 교체됨 — 지금은 부르는 곳이 없다)
  *
- * 실제로 들어올 것 (SPEC §3-3 · V2_PLAN §5)
+ * 계획 (SPEC §3-3 · V2_PLAN §5)
  *   앱 안에 같이 넣는 파이썬 별도 프로그램 — P-05에서 남긴 녹음 + 받아쓰기로
  *   스펙트로그램 · 피치 등을 보고 소리별 "잘 인식됨 / 다르게 인식됨"을 낸다 (로직은 SPEC T-4).
  *   P-07[분석 및 프린트]에서 촬영 뒤에 돈다 — 영상 재생이 끊기지 않게 낮은 우선순위로.
  *
- * 지금 하는 일
+ * 이 파일이 하는 일
  *   ✅ 실측 — 남긴 WAV의 진폭 · 무음 · 음도 (리포트 · 서버로 넘기지 않는다)
  *   ⚠️ MOCK — 소리별 관찰 결과는 시나리오 토글(DevBar)대로 만들어 낸다
  *
@@ -79,7 +79,7 @@ function buildObservation(input: AnalysisInput): ObservationResult {
   }
 }
 
-/** ⚠️ MOCK: 실제 분석 프로그램으로 교체 예정 */
+/** ⚠️ MOCK: 실제 분석(main/analysis.ts)으로 교체됨 */
 export async function runAnalysis(input: AnalysisInput): Promise<AnalysisOutput> {
   const startedAt = Date.now()
 

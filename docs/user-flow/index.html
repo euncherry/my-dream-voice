@@ -83,13 +83,17 @@ dl { margin: 0; }
 .st-new { color: var(--warn); }
 .st-chg { color: var(--ink); }
 .st-same { color: var(--ink-2); }
+.st-wait { color: var(--err); }
 .desc { max-width: 76ch; }
 .figs { display: grid; gap: 14px; }
 .figs > * { min-width: 0; }
 .figs-1 { grid-template-columns: minmax(0, 620px); }
 .figs-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .figs-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.figs-phone { grid-template-columns: repeat(3, minmax(0, 190px)); }
+.figs-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.figs-4 .fig figcaption { font-size: 12px; }
+.sub-h { font-size: 15px; font-weight: 700; margin: 8px 0 -4px; }
+.figs-phone { grid; }
 .figs-print { grid-template-columns: minmax(0, 460px) minmax(0, 1fr); align-items: start; }
 .fig { margin: 0; display: grid; gap: 6px; align-content: start; }
 .fig figcaption { font-size: 13px; color: var(--ink-2); line-height: 1.5; }
@@ -122,6 +126,7 @@ dialog::backdrop { background: rgba(8, 10, 14, .86); }
 dialog img { display: block; max-width: 96vw; max-height: 96vh; width: auto; height: auto; cursor: zoom-out; background: #fff; }
 @media (max-width: 760px) {
   .figs-2, .figs-3, .figs-print { grid-template-columns: minmax(0, 1fr); }
+  .figs-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .figs-phone { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .scr { padding: 16px; }
   .panel { padding: 16px; }
@@ -155,9 +160,13 @@ dialog img { display: block; max-width: 96vw; max-height: 96vh; width: auto; hei
   .figs-2 .fig:nth-child(odd) { margin-right: 14px; }
   .figs-3 .fig { width: calc(33.33% - 10px); margin-right: 14px; }
   .figs-3 .fig:nth-child(3n) { margin-right: 0; }
+  .figs-4 .fig { width: calc(25% - 8px); margin-right: 10px; }
+  .figs-4 .fig:nth-child(4n) { margin-right: 0; }
+  .sub-h { break-after: avoid; }
   .figs-phone .fig { width: 190px; margin-right: 14px; }
   .figs-print .fig { width: 46%; margin-right: 3%; }
   .figs-print .tbl { display: inline-block; vertical-align: top; width: 50%; font-size: 14px; }
+  #p-02a .fig { width: 42%; }
   .tbl { overflow: visible; }
   tr, .notes li { break-inside: avoid; }
   thead { display: table-header-group; }
@@ -177,11 +186,11 @@ dialog img { display: block; max-width: 96vw; max-height: 96vh; width: auto; hei
   <header>
     <div class="eyebrow">USER FLOW · 기획 v2</div>
     <h1>마이 드림 보이스 화면 흐름도</h1>
-    <p class="lead">어느 화면에서 무엇을 하면 어느 화면으로 가는지 정리한 문서입니다. 2026년 11월 16일 · 18일 · 19일 · 20일 · 22일 · 23일 · 24일에 바뀐 기획과 구현을 반영했습니다. <b>디자인을 입힌 화면(P-00 ~ P-05)은 지금 앱을 1920×1080으로 캡처한 그림</b>이고(2026-11-24 캡처), 아직 디자인 전인 화면(P-06 · P-07 · M-02 · M-03)과 앱에서 바로 띄우기 어려운 모습은 구성 스케치입니다. P-05의 장면 그림은 받는 대로 바꿔 끼우는 중이라 일부는 임시 판입니다.</p>
+    <p class="lead">어느 화면에서 무엇을 하면 어느 화면으로 가는지 정리한 문서입니다. 2026년 12월 2일까지 바뀐 기획(목소리 녹음 전송은 12월 3일 구현까지)을 반영했습니다. <b>디자인을 입힌 화면(P-00 ~ P-06)은 모두 지금 앱을 1920×1080으로 캡처한 그림</b>입니다 (2026-12-02 캡처). P-05 발화는 네 직업의 장면 그림이 모두 들어갔습니다. 아직 디자인 전인 화면(P-07 · M-03)과 보호자 메일 · 네컷 인쇄물은 구성 스케치이고, M-02와 D-02는 임시 모양 그대로의 앱 캡처입니다.</p>
     <dl class="facts">
       <div><dt>두 가지 체험 경로</dt><dd><b style="color:var(--a)">A모드</b>는 네컷 사진만 찍습니다. <b style="color:var(--b)">B모드</b>는 고른 직업의 시나리오를 따라 문장 2개를 말하고, 보호자가 목소리 리포트를 메일로 받습니다. 경로는 모드 선택에서 갈리고, 동의는 B모드만 받습니다. B모드는 동의 바로 다음에 <b>보호자 이메일을 먼저 받습니다</b> (2026-11-24 카카오 로그인 없앰 — 이메일 직접 입력만).</dd></div>
-      <div><dt>그림 보는 법</dt><dd><b>앱 캡처</b>는 지금 앱 화면 그대로입니다 (개발용 버튼은 가리고 찍었습니다. 디자인 전 화면 캡처의 위쪽 어두운 띠는 개발용입니다). <b>구성 스케치</b>는 들어갈 요소와 위치만 잡은 그림입니다.</dd></div>
-      <div><dt>화면 표시</dt><dd><span class="st st-new">새 화면</span> 새로 만듦 · <span class="st st-chg">바뀜</span> 위치나 내용이 바뀜 · <span class="st st-same">그대로</span> 순서만 바뀌거나 그대로</dd></div>
+      <div><dt>그림 보는 법</dt><dd><b>앱 캡처</b>는 지금 앱 화면입니다 (개발용 버튼은 가리고 찍었습니다. 촬영 화면의 사진은 실제 아이 대신 캐릭터 그림을 카메라에 넣은 것입니다). <b>구성 스케치</b>는 들어갈 요소와 위치만 잡은 그림입니다.</dd></div>
+      <div><dt>화면 표시</dt><dd><span class="st st-new">새 화면</span> 새로 만듦 · <span class="st st-chg">바뀜</span> 위치나 내용이 바뀜 · <span class="st st-same">그대로</span> 순서만 바뀌거나 그대로 · <span class="st st-wait">디자인 전</span> 시안을 아직 안 입힌 화면</dd></div>
     </dl>
   </header>
 
@@ -193,8 +202,8 @@ dialog img { display: block; max-width: 96vw; max-height: 96vh; width: auto; hei
     <div class="panel tbl"><table>
       <thead><tr><th>항목</th><th>v1</th><th>v2 (지금)</th></tr></thead>
       <tbody>
-        <tr><td>동의</td><td>연령 다음 (B) · 직업 다음 (A)</td><td><b>B모드만</b>, 모드 선택 바로 다음. 체크 3개를 모두 해야 시작. A모드는 동의 화면 없이 바로 직업 선택</td></tr>
-        <tr><td>보호자 연결</td><td>체험 끝, 결과 화면의 QR로</td><td><b>체험 전, 동의 바로 다음</b> (B). <b>이메일 직접 입력</b> (2026-11-24 카카오 로그인 없앰). 주소를 확인받고 [맞아요]에 세션이 열리고 인쇄가 끝나면 닫힌다</td></tr>
+        <tr><td>동의</td><td>연령 다음 (B) · 직업 다음 (A)</td><td><b>B모드만</b>, 모드 선택 바로 다음. 체크 3개를 모두 해야 시작. A모드는 동의 화면 없이 바로 직업 선택. 목소리 항목의 [자세히]에 <b>녹음을 서버로 보내 보관한다는 것</b>과 기기 보관을 적는다 (2026-12-02 · 임시 문구)</td></tr>
+        <tr><td>보호자 연결</td><td>체험 끝, 결과 화면의 QR로</td><td><b>체험 전, 동의 바로 다음</b> (B). <b>이메일 직접 입력</b> (2026-11-24 카카오 로그인 없앰). 주소를 확인받고 [맞아요]에 이번 체험에 붙여 둔다 (2026-12-02 — 이때는 서버를 부르지 않고, 분석이 끝나면 네컷 · 리포트 PDF · 남긴 목소리 녹음 · 데이터와 같이 한 번에 보낸다 · 리포트 PDF 만들기는 구현 전)</td></tr>
         <tr><td>연령</td><td>나이(만 4~8세 이상 5개) + 이름 입력</td><td><b>만 4세 · 만 5세 · 만 6세 이상</b> 중 하나 (이름 받지 않음)</td></tr>
         <tr><td>순서</td><td>직업 → 연령</td><td><b>연령 → 직업</b></td></tr>
         <tr><td>직업</td><td>8개 중 4개</td><td><b>4개 중 1개</b> (2026-12-02 의사 · 로봇개발자 빠짐). 직업 카드가 그 직업의 네컷 프레임 그림</td></tr>
@@ -206,7 +215,8 @@ dialog img { display: block; max-width: 96vw; max-height: 96vh; width: auto; hei
         <tr><td>아이가 보는 결과</td><td>긍정 문구 + 추천 직업</td><td>A: 긍정 문구 + SD 캐릭터 · B: <b>리포트 미리보기</b> (관찰 결과는 가림)</td></tr>
         <tr><td>끝</td><td>종료 화면</td><td>5초 뒤 저절로 닫히는 완료 창</td></tr>
         <tr><td>QR</td><td>A·B 모두, 화면에만</td><td><b>없음</b> (2026-11-24 — 보호자 연결 화면의 카카오 QR도 뺐다)</td></tr>
-        <tr><td>보호자가 받는 법</td><td>QR → PDF 바로 받기</td><td>체험 전 키오스크에서 <b>이메일 직접 입력</b> → 체험이 끝나면 그 <b>이메일</b>로 리포트</td></tr>
+        <tr><td>기기에 남는 것</td><td>체험이 끝나면 모두 삭제</td><td>A는 그대로 <b>모두 삭제</b>. B는 사진 4장 · 촬영 영상은 바로 지우고, <b>목소리 · 분석 결과 · 이메일 · 네컷은 최대 3일</b> 두었다가 자동 삭제 — 리포트 전송이 실패했을 때 다시 보내려고 (2026-12-02 · 필수 동의 · 관리자 화면 D-02). <b>남긴 목소리 녹음(문장마다 1개 · 최대 2개)은 서버로도 보내 보관</b>한다 (2026-12-02 — 예전: 목소리는 기기 밖으로 나가지 않음 · 서버 보관은 문의 대응 · 리포트 내용 확인 목적 · 1달(임시) · 녹음 전송은 2026-12-03 구현). 받아쓰기 · 분석은 그대로 기기 안에서만 하고, 사진 4장 · 촬영 영상 · 받아쓴 글자 · 점수 · 버린 녹음은 보내지 않는다</td></tr>
+        <tr><td>보호자가 받는 법</td><td>QR → PDF 바로 받기</td><td>체험 전 키오스크에서 <b>이메일 직접 입력</b> → 체험이 끝나면 그 <b>이메일</b>로 리포트 — <b>키오스크가 리포트 PDF를 만들어</b> 네컷 · 남긴 목소리 녹음 · 데이터와 함께 보내고, 서버는 저장하고 메일을 보낸다 (2026-12-02 — 예전: 데이터만 보내면 서버가 PDF를 만듦 · PDF 만들기는 구현 전)</td></tr>
       </tbody>
     </table></div>
   </section>
@@ -216,7 +226,7 @@ dialog img { display: block; max-width: 96vw; max-height: 96vh; width: auto; hei
       <h2>전체 지도</h2>
       <p class="sub">화면을 누르면 그 화면의 설명으로 이동합니다.</p>
     </div>
-    <div class="mapbox"><svg class="map" viewBox="0 0 1150 690" role="img" aria-label="화면 이동 전체 지도. P-00 대기, P-01 모드 선택에서 경로가 갈립니다. B모드는 P-02 동의, P-02a 보호자 연결(이메일 직접 입력 — 주소를 확인받으면 세션이 열림), P-03 연령, P-04 직업, P-05 발화를 거쳐 P-06 촬영으로 가고, A모드는 동의와 보호자 연결 없이 P-04 직업으로 가서 바로 P-06 촬영으로 갑니다. 촬영 뒤 P-07 분석 및 프린트, M-03 완료 창을 지나 세션을 닫고 5초 뒤 P-00으로 돌아옵니다. 보호자는 체험이 끝나면 입력한 이메일로 리포트를 받습니다. 연결이 안 되면 사진만 찍기로 A모드 직업 선택으로 갑니다.">
+    <div class="mapbox"><svg class="map" viewBox="0 0 1150 690" role="img" aria-label="화면 이동 전체 지도. P-00 대기, P-01 모드 선택에서 경로가 갈립니다. B모드는 P-02 동의, P-02a 보호자 연결(이메일 직접 입력 — 주소를 확인받음), P-03 연령, P-04 직업, P-05 발화를 거쳐 P-06 촬영으로 가고, A모드는 동의와 보호자 연결 없이 P-04 직업으로 가서 바로 P-06 촬영으로 갑니다. 촬영 뒤 P-07 분석 및 프린트, M-03 완료 창을 지나 5초 뒤 P-00으로 돌아옵니다. 보호자는 체험이 끝나면 입력한 이메일로 리포트를 받습니다.">
   <defs>
     <marker id="a-ink" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="m-ink"/></marker><marker id="a-a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="m-a"/></marker><marker id="a-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="m-b"/></marker><marker id="a-back" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="m-back"/></marker>
   </defs>
@@ -227,7 +237,7 @@ dialog img { display: block; max-width: 96vw; max-height: 96vh; width: auto; hei
     <path d="M0 36 H40" class="l a"/><text x="50" y="40">A모드 경로</text>
     <path d="M190 36 H230" class="l b"/><text x="240" y="40">B모드 경로</text>
     <rect x="0" y="56" width="40" height="16" rx="3" class="lg-err"/><text x="20" y="68" text-anchor="middle" class="lg-err-t">M-02</text><text x="50" y="68">오류 시 안내창이 뜨는 화면</text>
-    <g class="n-tag"><rect x="0" y="84" width="40" height="16" rx="3"/><text x="20" y="96" text-anchor="middle">바뀜</text></g><text x="50" y="96">v1에서 바뀌거나 새로 생긴 화면</text>
+    <g class="n-tag"><rect x="-9" y="84" width="58" height="16" rx="3"/><text x="20" y="96" text-anchor="middle">디자인 전</text></g><text x="56" y="96">디자인 시안을 아직 안 입힌 화면</text>
   </g>
 
   <rect class="grp" x="560" y="6" width="580" height="192" rx="8"/>
@@ -237,31 +247,31 @@ dialog img { display: block; max-width: 96vw; max-height: 96vh; width: auto; hei
   </a>
   <text class="note" x="676" y="186" text-anchor="middle">메일 도착</text>
   <text class="note" x="736" y="72">P-02a에서 입력한 이메일로 갑니다.</text>
-  <text class="note" x="736" y="96">체험이 끝나 키오스크가 데이터를</text>
-  <text class="note" x="736" y="120">보내면 서버가 보냅니다.</text>
-  <text class="note" x="736" y="144">(2026-11-24 카카오 로그인 · QR 없앰)</text>
+  <text class="note" x="736" y="96">P-07에서 키오스크가 리포트 PDF · 네컷 ·</text>
+  <text class="note" x="736" y="120">남긴 녹음 · 데이터를 보내면 서버가 메일을 보냅니다.</text>
+  <text class="note" x="736" y="144">전송이 실패하면 최대 3일 다시 보냅니다.</text>
 
   <path d="M183 309 H207" class="l ink" marker-end="url(#a-ink)"/>
   <path d="M375 309 H399" class="l b" marker-end="url(#a-b)"/>
   <text class="lbl lbl-b" x="387" y="234" text-anchor="middle">B · 목소리도 분석받기</text>
   <path d="M567 309 H591" class="l b" marker-end="url(#a-b)"/>
   <path d="M759 309 H783" class="l b" marker-end="url(#a-b)"/>
-  <text class="lbl lbl-b" x="771" y="234" text-anchor="middle">세션 열림</text>
-  <text class="note" x="676" y="376" text-anchor="middle">이메일 직접 입력 → [맞아요]에 세션 열림</text>
-  <text class="note" x="676" y="396" text-anchor="middle">연결이 안 되면 [사진만 찍기] → A로 P-04</text>
+  <text class="lbl lbl-b" x="771" y="234" text-anchor="middle">이메일 확인</text>
+  <text class="note" x="676" y="376" text-anchor="middle">이메일 직접 입력 → 주소 확인 [맞아요]</text>
+  <text class="note" x="676" y="396" text-anchor="middle">서버를 부르지 않음 (인터넷은 P-07 전송 때만)</text>
   <path d="M868 357 V416 H332 V478" class="l b" marker-end="url(#a-b)"/>
   <path d="M292 357 V478" class="l a" marker-end="url(#a-a)"/>
   <text class="lbl lbl-a" x="280" y="416" text-anchor="end">A · 네컷 사진 찍기</text>
   <text class="note" x="280" y="435" text-anchor="end">동의 · 보호자 연결 없이 바로 직업 선택</text>
   <path d="M375 551 H399" class="l b" marker-end="url(#a-b)"/>
-  <path d="M567 551 H591" class="l b" marker-end="url(#a-b)"/>
+  <path d="M567 551 H591" class="l b auto" marker-end="url(#a-b)"/>
   <path d="M759 551 H783" class="l ink auto" marker-end="url(#a-ink)"/>
   <path d="M951 551 H975" class="l ink auto" marker-end="url(#a-ink)"/>
   <path d="M330 599 V634 H640 V604" class="l a" marker-end="url(#a-a)"/>
   <text class="lbl lbl-a" x="345" y="656">A모드는 발화 없이 촬영으로</text>
   <path d="M1060 599 V638" class="l back auto" marker-end="url(#a-back)"/>
   <text class="lbl lbl-back" x="1060" y="660" text-anchor="middle">5초 뒤 처음(P-00)으로</text>
-  <text class="note" x="1060" y="680" text-anchor="middle">세션 닫기 · 기기 데이터 삭제</text>
+  <text class="note" x="1060" y="680" text-anchor="middle">A 모두 삭제 · B 일부 최대 3일 보관</text>
 
   <a href="#p-00" class="node node-common">
     <text x="20" y="256"><tspan class="n-code">P-00</tspan><tspan class="n-name" dx="6">대기</tspan></text>
@@ -273,49 +283,44 @@ dialog img { display: block; max-width: 96vw; max-height: 96vh; width: auto; hei
     <rect class="n-frame" x="212" y="264" width="160" height="90" rx="4"/>
   </a><a href="#p-02" class="node node-b">
     <text x="404" y="256"><tspan class="n-code">P-02</tspan><tspan class="n-name" dx="6">동의</tspan></text>
-    <g class="n-tag"><rect x="530" y="244" width="34" height="16" rx="3"/><text x="547" y="256" text-anchor="middle">바뀜</text></g>
     <image href="shots/v2-p02.jpg" x="404" y="264" width="160" height="90" preserveAspectRatio="xMidYMid slice"/>
     <rect class="n-frame" x="404" y="264" width="160" height="90" rx="4"/>
   </a><a href="#p-02a" class="node node-b">
     <text x="596" y="256"><tspan class="n-code">P-02a</tspan><tspan class="n-name" dx="6">보호자 연결</tspan></text>
-    <g class="n-tag"><rect x="726" y="244" width="30" height="16" rx="3"/><text x="741" y="256" text-anchor="middle">새로</text></g>
     <image href="shots/v2-p02a-email.jpg" x="596" y="264" width="160" height="90" preserveAspectRatio="xMidYMid slice"/>
     <rect class="n-frame" x="596" y="264" width="160" height="90" rx="4"/>
   </a><a href="#p-03" class="node node-b">
     <text x="788" y="256"><tspan class="n-code">P-03</tspan><tspan class="n-name" dx="6">연령 선택</tspan></text>
-    <g class="n-tag"><rect x="914" y="244" width="34" height="16" rx="3"/><text x="931" y="256" text-anchor="middle">바뀜</text></g>
     <image href="shots/v2-p03.jpg" x="788" y="264" width="160" height="90" preserveAspectRatio="xMidYMid slice"/>
     <rect class="n-frame" x="788" y="264" width="160" height="90" rx="4"/>
   </a><a href="#p-04" class="node node-common">
     <text x="212" y="498"><tspan class="n-code">P-04</tspan><tspan class="n-name" dx="6">직업 선택</tspan></text>
-    <g class="n-tag"><rect x="338" y="486" width="34" height="16" rx="3"/><text x="355" y="498" text-anchor="middle">바뀜</text></g>
     <image href="shots/v2-p04.jpg" x="212" y="506" width="160" height="90" preserveAspectRatio="xMidYMid slice"/>
     <rect class="n-frame" x="212" y="506" width="160" height="90" rx="4"/>
   </a><a href="#p-05" class="node node-b">
     <text x="404" y="498"><tspan class="n-code">P-05</tspan><tspan class="n-name" dx="6">발화</tspan></text>
-    <g class="n-tag"><rect x="530" y="486" width="34" height="16" rx="3"/><text x="547" y="498" text-anchor="middle">바뀜</text></g>
-    <image href="shots/v2-p05-talk.jpg" x="404" y="506" width="160" height="90" preserveAspectRatio="xMidYMid slice"/>
+    <image href="shots/v2-p05-creator-hello.jpg" x="404" y="506" width="160" height="90" preserveAspectRatio="xMidYMid slice"/>
     <rect class="n-frame" x="404" y="506" width="160" height="90" rx="4"/>
+    <g class="n-err"><rect x="518" y="576" width="42" height="16" rx="3"/><text x="539" y="588" text-anchor="middle">M-02</text></g>
   </a><a href="#p-06" class="node node-common">
     <text x="596" y="498"><tspan class="n-code">P-06</tspan><tspan class="n-name" dx="6">촬영</tspan></text>
-    <g class="n-tag"><rect x="722" y="486" width="34" height="16" rx="3"/><text x="739" y="498" text-anchor="middle">바뀜</text></g>
-    <image href="wf/p06-shoot.svg" x="596" y="506" width="160" height="90" preserveAspectRatio="xMidYMid slice"/>
+    <image href="shots/v2-p06.jpg" x="596" y="506" width="160" height="90" preserveAspectRatio="xMidYMid slice"/>
     <rect class="n-frame" x="596" y="506" width="160" height="90" rx="4"/>
     <g class="n-err"><rect x="710" y="576" width="42" height="16" rx="3"/><text x="731" y="588" text-anchor="middle">M-02</text></g>
   </a><a href="#p-07" class="node node-common">
     <text x="788" y="498"><tspan class="n-code">P-07</tspan><tspan class="n-name" dx="6">분석 및 프린트</tspan></text>
-    <g class="n-tag"><rect x="918" y="486" width="30" height="16" rx="3"/><text x="933" y="498" text-anchor="middle">새로</text></g>
+    <g class="n-tag"><rect x="890" y="601" width="58" height="16" rx="3"/><text x="919" y="613" text-anchor="middle">디자인 전</text></g>
     <image href="wf/p07-result-b.svg" x="788" y="506" width="160" height="90" preserveAspectRatio="xMidYMid slice"/>
     <rect class="n-frame" x="788" y="506" width="160" height="90" rx="4"/>
     <g class="n-err"><rect x="902" y="576" width="42" height="16" rx="3"/><text x="923" y="588" text-anchor="middle">M-02</text></g>
   </a><a href="#m-03" class="node node-common">
     <text x="980" y="498"><tspan class="n-code">M-03</tspan><tspan class="n-name" dx="6">완료 창</tspan></text>
-    <g class="n-tag"><rect x="1110" y="486" width="30" height="16" rx="3"/><text x="1125" y="498" text-anchor="middle">새로</text></g>
+    <g class="n-tag"><rect x="1082" y="601" width="58" height="16" rx="3"/><text x="1111" y="613" text-anchor="middle">디자인 전</text></g>
     <image href="wf/m03-done.svg" x="980" y="506" width="160" height="90" preserveAspectRatio="xMidYMid slice"/>
     <rect class="n-frame" x="980" y="506" width="160" height="90" rx="4"/>
   </a>
 </svg></div>
-    <nav class="jump" aria-label="화면 바로 가기"><a href="#p-00">P-00</a><a href="#p-01">P-01</a><a href="#p-02">P-02</a><a href="#p-02a">P-02a</a><a href="#p-03">P-03</a><a href="#p-04">P-04</a><a href="#p-05">P-05</a><a href="#p-06">P-06</a><a href="#p-07">P-07</a><a href="#m-03">M-03</a><a href="#m-02">M-02</a><a href="#guardian">보호자 메일</a><a href="#print">사진 규격</a><a href="#todo">정할 것</a></nav>
+    <nav class="jump" aria-label="화면 바로 가기"><a href="#p-00">P-00</a><a href="#p-01">P-01</a><a href="#p-02">P-02</a><a href="#p-02a">P-02a</a><a href="#p-03">P-03</a><a href="#p-04">P-04</a><a href="#p-05">P-05</a><a href="#p-06">P-06</a><a href="#p-07">P-07</a><a href="#m-03">M-03</a><a href="#m-02">M-02</a><a href="#guardian">보호자 메일</a><a href="#d-02">D-02</a><a href="#print">사진 규격</a><a href="#todo">정할 것</a></nav>
   </section>
 
   <section class="scrs-sec">
@@ -339,7 +344,8 @@ dialog img { display: block; max-width: 96vw; max-height: 96vh; width: auto; hei
   </div>
   <div class="tbl"><table>
     <thead><tr><th>이렇게 하면</th><th>이렇게 됩니다</th><th>다음 화면</th></tr></thead>
-    <tbody><tr><td>[시작하기] 또는 화면 아무 곳 누름</td><td>이번 손님의 세션을 시작합니다</td><td><a class="go" href="#p-01"><span class="mono">P-01</span> 모드 선택</a></td></tr></tbody>
+    <tbody><tr><td>[시작하기] 또는 화면 아무 곳 누름</td><td>이번 손님의 세션을 시작합니다</td><td><a class="go" href="#p-01"><span class="mono">P-01</span> 모드 선택</a></td></tr>
+      <tr><td>(직원) 왼쪽 위 모서리를 1.5초 안에 3번 누름</td><td>관리자 비밀번호 창을 엽니다. 손님 눈에는 아무것도 없는 자리입니다</td><td><a class="go" href="#d-02"><span class="mono">D-02</span> 관리자</a></td></tr></tbody>
   </table></div>
 </section>
 
@@ -368,15 +374,19 @@ dialog img { display: block; max-width: 96vw; max-height: 96vh; width: auto; hei
     <span class="mono code">P-02</span><h3>동의</h3>
     <span class="chip chip-b">B모드</span><span class="st st-chg">바뀜</span>
   </header>
-  <p class="desc">보호자가 읽고 체크하는 화면입니다. <b>B모드에서만</b> 모드 선택 바로 다음에 나오고, 항목 3개(보호자 동반 · 목소리 · 사진·영상)를 모두 체크해야 시작할 수 있습니다. A모드는 이 화면을 거치지 않습니다. 영상 항목은 분석 및 프린트 화면에서 촬영 장면을 다시 보여주기 때문에 들어갑니다 (기기 안에만 두고 체험이 끝나면 지웁니다).</p>
-  <div class="figs figs-2">
+  <p class="desc">보호자가 읽고 체크하는 화면입니다. <b>B모드에서만</b> 모드 선택 바로 다음에 나오고, 항목 3개(보호자 동반 · 목소리 · 사진·영상)를 모두 체크해야 시작할 수 있습니다. A모드는 이 화면을 거치지 않습니다. 영상 항목은 분석 및 프린트 화면에서 촬영 장면을 다시 보여주기 때문에 들어갑니다 (기기 안에만 두고 체험이 끝나면 지웁니다). 목소리 항목의 [자세히]에는 <b>녹음(문장마다 1개 · 최대 2개)을 리포트 · 네컷 사진과 함께 서버로 보내 보관한다는 안내</b>와 <b>기기 보관(최대 3일)</b> 안내가 들어 있습니다 (2026-12-02 — 임시 문구 · 법무 확인 전 · 일수는 관리자 화면 값을 따름 · 서버 보관 목적 · 기간(문의 대응 · 리포트 내용 확인 · 최대 1달)도 문구에 들어 있습니다 — 임시).</p>
+  <div class="figs figs-3">
     <figure class="fig">
       <button class="shot" type="button" data-src="shots/v2-p02.jpg" aria-label="동의 화면 처음 상태 크게 보기"><img src="shots/v2-p02.jpg" alt="동의 화면 처음 상태" loading="lazy" width="1920" height="1080"></button>
-      <figcaption><span class="kind">앱 캡처.</span> 처음 상태 (B모드). 동의 문구는 법무 검토 뒤 바뀝니다</figcaption>
+      <figcaption><span class="kind">앱 캡처.</span> 처음 상태 (B모드). [시작]은 흐린 모습입니다. 동의 문구는 법무 검토 뒤 바뀝니다</figcaption>
     </figure>
     <figure class="fig">
-      <button class="shot wf" type="button" data-src="wf/p02-consent-warn.svg" aria-label="덜 체크하고 시작을 누른 경우 크게 보기"><img src="wf/p02-consent-warn.svg" alt="덜 체크하고 시작을 누른 경우" loading="lazy" width="1920" height="1080"></button>
-      <figcaption><span class="kind">구성 스케치.</span> 덜 체크하고 [시작]을 누른 경우. 빠진 항목을 강조하고 안내합니다</figcaption>
+      <button class="shot" type="button" data-src="shots/v2-p02-warn.jpg" aria-label="덜 체크하고 시작을 누른 경우 크게 보기"><img src="shots/v2-p02-warn.jpg" alt="덜 체크하고 시작을 누른 경우" loading="lazy" width="1920" height="1080"></button>
+      <figcaption><span class="kind">앱 캡처.</span> 덜 체크하고 [시작]을 누른 경우. 제목 아래 안내가 붉게 바뀌고 빠진 항목에 붉은 테두리가 생깁니다</figcaption>
+    </figure>
+    <figure class="fig">
+      <button class="shot" type="button" data-src="shots/v2-p02-checked.jpg" aria-label="모두 체크한 상태 크게 보기"><img src="shots/v2-p02-checked.jpg" alt="모두 체크한 상태" loading="lazy" width="1920" height="1080"></button>
+      <figcaption><span class="kind">앱 캡처.</span> 세 항목을 모두 체크하면 [시작]이 또렷해집니다</figcaption>
     </figure>
   </div>
   <div class="tbl"><table>
@@ -385,7 +395,7 @@ dialog img { display: block; max-width: 96vw; max-height: 96vh; width: auto; hei
       <tr><td>항목 누름</td><td>체크되거나 풀립니다</td><td><span class="stay">이 화면에 그대로</span></td></tr>
       <tr><td>모두 체크하고 [시작]</td><td>동의 시각과 항목을 기록합니다</td><td><a class="go" href="#p-02a"><span class="mono">P-02a</span> 보호자 연결</a></td></tr>
       <tr><td>덜 체크하고 [시작]</td><td>"모두 동의해야 체험을 진행할 수 있어요"</td><td><span class="stay">이 화면에 그대로</span></td></tr>
-      <tr><td>[자세히] · [전문 보기] 누름</td><td>동의 전문을 보여줍니다. 문구는 법무 검토 뒤 넣습니다</td><td><span class="stay">이 화면에 그대로</span></td></tr>
+      <tr><td>[자세히] · [전문 보기] 누름</td><td>그 항목의 설명 · 동의 전문 창을 띄웁니다. 목소리 항목의 설명에는 녹음을 서버로 보내 보관한다는 것과 기기 보관(최대 ○일)을 적습니다 (2026-12-02 · 임시 문구). 전문은 법무 검토 뒤 넣습니다 (지금은 자리만)</td><td><span class="stay">이 화면에 그대로</span></td></tr>
       <tr><td>[뒤로] 누름</td><td>모드를 다시 고를 수 있습니다. 목소리 동의가 싫으면 A(사진만)를 고르면 됩니다</td><td><a class="go" href="#p-01"><span class="mono">P-01</span> 모드 선택</a></td></tr>
     </tbody>
   </table></div>
@@ -396,31 +406,34 @@ dialog img { display: block; max-width: 96vw; max-height: 96vh; width: auto; hei
     <span class="mono code">P-02a</span><h3>보호자 연결</h3>
     <span class="chip chip-b">B모드</span><span class="st st-new">새 화면</span>
   </header>
-  <p class="desc">B모드에서 동의 바로 다음에 나옵니다. 리포트를 받을 보호자의 <b>이메일을 체험 전에</b> 받습니다. <b>2026-11-24 카카오 로그인을 없앴습니다</b> — 화면은 바로 이메일 입력(화면 키보드 · 자주 쓰는 주소 버튼)으로 열리고, QR은 없습니다. [확인]을 누르면 주소를 크게 한 번 더 보여 주고, <b>[맞아요]를 누르면 이메일과 함께 이번 체험의 세션이 열립니다</b> (사진 인쇄가 끝나면 닫힘). 서버에 연결이 안 되면 다시 시도해 보고, 그래도 안 되면 사진만 찍기(A모드)로 넘어갑니다. 폰에서 보호자를 확인하는 단계가 없어져 <b>오타를 막는 것은 주소 확인 창뿐</b>입니다 (충분한지는 법무 확인).</p>
+  <p class="desc">B모드에서 동의 바로 다음에 나옵니다. 리포트를 받을 보호자의 <b>이메일을 체험 전에</b> 받습니다 (2026-11-24 카카오 로그인 · QR 없앰). 입력칸은 <b>[ 아이디 ] @ [ 주소 ] 둘</b>이고, 누른 칸이 켜져서 화면 키보드 글자가 그 칸에 들어갑니다. [확인]을 누르면 주소를 크게 한 번 더 보여 주고, <b>[맞아요]를 누르면 이메일을 이번 체험에 붙여 둡니다</b>. 이때는 <b>서버를 부르지 않고</b>, 촬영 뒤 P-07에서 네컷 · 리포트 PDF · 남긴 목소리 녹음 · 데이터와 같이 한 번에 보냅니다 (2026-12-02 · 리포트 PDF 만들기는 구현 전). 폰에서 보호자를 확인하는 단계가 없어 <b>오타를 막는 것은 주소 확인 창뿐</b>입니다 (충분한지는 법무 확인).</p>
   <div class="figs figs-2">
     <figure class="fig">
-      <button class="shot" type="button" data-src="shots/v2-p02a-email.jpg" aria-label="이메일 직접 입력 크게 보기"><img src="shots/v2-p02a-email.jpg" alt="이메일 직접 입력" loading="lazy" width="1920" height="1080"></button>
-      <figcaption><span class="kind">앱 캡처.</span> 처음 상태 = 이메일 입력. 제목 아래 "목소리 리포트는 보호자님 메일로 보내 드려요" · 화면 키보드 · 자주 쓰는 주소 버튼 (고지 문구는 법무 확인 뒤)</figcaption>
+      <button class="shot" type="button" data-src="shots/v2-p02a-empty.jpg" aria-label="이메일 입력 처음 상태 크게 보기"><img src="shots/v2-p02a-empty.jpg" alt="이메일 입력 처음 상태" loading="lazy" width="1920" height="1080"></button>
+      <figcaption><span class="kind">앱 캡처.</span> 처음 상태. 아이디 칸이 켜져 있습니다. 화면 키보드 · 자주 쓰는 주소 버튼 (고지 문구는 법무 확인 뒤)</figcaption>
+    </figure>
+    <figure class="fig">
+      <button class="shot" type="button" data-src="shots/v2-p02a-email.jpg" aria-label="이메일 입력을 마친 상태 크게 보기"><img src="shots/v2-p02a-email.jpg" alt="이메일 입력을 마친 상태" loading="lazy" width="1920" height="1080"></button>
+      <figcaption><span class="kind">앱 캡처.</span> 아이디를 치고 [@naver.com]을 누른 상태. [확인]은 한 글자라도 치면 켜집니다</figcaption>
     </figure>
     <figure class="fig">
       <button class="shot" type="button" data-src="shots/v2-p02a-confirm.jpg" aria-label="이메일 주소 확인 크게 보기"><img src="shots/v2-p02a-confirm.jpg" alt="이메일 주소 확인" loading="lazy" width="1920" height="1080"></button>
       <figcaption><span class="kind">앱 캡처.</span> [확인]을 누른 뒤. 오타면 다른 사람에게 리포트가 가므로 주소를 크게 한 번 더 보여 줍니다</figcaption>
     </figure>
     <figure class="fig">
-      <button class="shot wf" type="button" data-src="wf/p02a-offline.svg" aria-label="서버 연결 실패 크게 보기"><img src="wf/p02a-offline.svg" alt="서버 연결 실패" loading="lazy" width="1920" height="1080"></button>
-      <figcaption><span class="kind">구성 스케치.</span> 다시 시도해도 연결이 안 될 때. [사진만 찍기]로 A모드로 넘어갑니다</figcaption>
+      <button class="shot" type="button" data-src="shots/v2-p02a-linked.jpg" aria-label="연결됐어요 크게 보기"><img src="shots/v2-p02a-linked.jpg" alt="연결됐어요" loading="lazy" width="1920" height="1080"></button>
+      <figcaption><span class="kind">앱 캡처.</span> [맞아요]를 누른 뒤 1.5초쯤 보이고 저절로 넘어갑니다</figcaption>
     </figure>
   </div>
   <div class="tbl"><table>
     <thead><tr><th>이렇게 하면</th><th>이렇게 됩니다</th><th>다음 화면</th></tr></thead>
     <tbody>
-      <tr><td>(자동) 화면 도착</td><td>바로 이메일 입력입니다. 아직 서버에 아무것도 보내지 않습니다</td><td><span class="stay">이 화면에 그대로</span></td></tr>
-      <tr><td>자주 쓰는 주소 버튼 누름</td><td>@ 뒷부분을 그 주소로 채웁니다</td><td><span class="stay">이 화면에 그대로</span></td></tr>
-      <tr><td>이메일을 넣고 [확인]</td><td>입력한 주소를 크게 보여 주고 확인을 받습니다. 형식이 틀리면(@ 없음 등) 안내합니다</td><td><span class="stay">이 화면에 그대로</span></td></tr>
-      <tr><td>[맞아요] 누름</td><td>이메일과 함께 서버에 세션 열기를 요청합니다. 세션이 열리면 "연결됐어요"를 잠깐 보여 줍니다. 기기에는 이메일을 남기지 않습니다</td><td><a class="go" href="#p-03"><span class="mono">P-03</span> 연령 선택</a></td></tr>
-      <tr><td>[고치기] 누름</td><td>입력 화면으로 돌아갑니다</td><td><span class="stay">이 화면에 그대로</span></td></tr>
-      <tr><td>(오류) 서버에 연결이 안 됨</td><td>"연결이 잘 안 돼요" + [다시 시도] — 주소 확인 창으로 돌아가 [맞아요]를 다시 받습니다</td><td><span class="stay">이 화면에 그대로</span></td></tr>
-      <tr><td>(오류) 다시 해도 안 됨 → [사진만 찍기]</td><td>A모드로 바꿉니다 (동의 기록은 지웁니다)</td><td><a class="go" href="#p-04"><span class="mono">P-04</span> 직업 선택</a></td></tr>
+      <tr><td>(자동) 화면 도착</td><td>바로 이메일 입력입니다. 아이디 칸이 켜져 있습니다</td><td><span class="stay">이 화면에 그대로</span></td></tr>
+      <tr><td>입력칸을 누름</td><td>그 칸이 켜집니다. 화면 키보드 글자와 [지우기]는 켜진 칸에 들어갑니다. 칸의 ✕는 그 칸을 다 지웁니다</td><td><span class="stay">이 화면에 그대로</span></td></tr>
+      <tr><td>자주 쓰는 주소 버튼 누름</td><td>어느 칸이 켜져 있든 주소(@ 뒤) 칸을 그 주소로 채웁니다</td><td><span class="stay">이 화면에 그대로</span></td></tr>
+      <tr><td>[확인] 누름</td><td>입력한 주소를 크게 보여 주고 확인을 받습니다. 형식이 틀리면 틀린 칸에 안내합니다</td><td><span class="stay">이 화면에 그대로</span></td></tr>
+      <tr><td>[맞아요] 누름</td><td>이메일을 이번 체험에 붙여 둡니다 (서버 호출 없음). "연결됐어요"를 잠깐 보여 줍니다. 이메일은 P-07에서 보내고, 기기에는 최대 3일 남습니다</td><td><a class="go" href="#p-03"><span class="mono">P-03</span> 연령 선택</a></td></tr>
+      <tr><td>[고치기] 누름</td><td>입력 화면으로 돌아갑니다. 친 주소는 그대로 있습니다</td><td><span class="stay">이 화면에 그대로</span></td></tr>
       <tr><td>[뒤로] 누름 (이메일 입력에서만)</td><td>치던 주소는 지웁니다</td><td><a class="go" href="#p-02"><span class="mono">P-02</span> 동의</a></td></tr>
     </tbody>
   </table></div>
@@ -431,7 +444,7 @@ dialog img { display: block; max-width: 96vw; max-height: 96vh; width: auto; hei
     <span class="mono code">P-03</span><h3>연령 선택</h3>
     <span class="chip chip-b">B모드</span><span class="st st-chg">바뀜</span>
   </header>
-  <p class="desc">나이를 고릅니다. <b>만 4세 · 만 5세 · 만 6세 이상</b> 중 하나입니다. 나이에 따라 시나리오 문장의 길이와 리포트 안내 말투가 정해집니다. 이름(별명)은 더 이상 받지 않습니다.</p>
+  <p class="desc">나이를 고릅니다. <b>만 4세 · 만 5세 · 만 6세 이상</b> 중 하나입니다. 나이에 따라 따라 말할 문장과 살펴볼 소리, 리포트 안내 말투가 정해집니다. 이름(별명)은 더 이상 받지 않습니다.</p>
   <div class="figs figs-1"><figure class="fig">
     <button class="shot" type="button" data-src="shots/v2-p03.jpg" aria-label="연령 선택 앱 캡처 크게 보기"><img src="shots/v2-p03.jpg" alt="연령 선택 앱 캡처" loading="lazy" width="1920" height="1080"></button>
     <figcaption><span class="kind">앱 캡처.</span> 만 5세를 고른 상태</figcaption>
@@ -441,7 +454,7 @@ dialog img { display: block; max-width: 96vw; max-height: 96vh; width: auto; hei
     <tbody>
       <tr><td>나이 버튼 누름</td><td>고른 나이가 표시됩니다</td><td><span class="stay">이 화면에 그대로</span></td></tr>
       <tr><td>[다음] 누름</td><td>나이를 골라야 켜집니다</td><td><a class="go" href="#p-04"><span class="mono">P-04</span> 직업 선택</a></td></tr>
-      <tr><td>[뒤로] 누름</td><td>보호자 연결이 이미 끝났으므로, 연결을 버리고 모드 선택부터 다시 합니다 (제안)</td><td><a class="go" href="#p-01"><span class="mono">P-01</span> 모드 선택</a></td></tr>
+      <tr><td>[뒤로] 누름</td><td>이메일 · 동의를 버리고 모드 선택부터 다시 합니다 (제안)</td><td><a class="go" href="#p-01"><span class="mono">P-01</span> 모드 선택</a></td></tr>
     </tbody>
   </table></div>
 </section>
@@ -454,7 +467,7 @@ dialog img { display: block; max-width: 96vw; max-height: 96vh; width: auto; hei
   <p class="desc">직업 4개 중 <b>하나</b>를 고릅니다 — 경찰 · 우주비행사 · 아이돌 · 크리에이터 (2026-12-02 의사 · 로봇개발자 빠짐 — 카드 2 × 2). 카드 그림이 그 직업의 <b>네컷 프레임</b>이라, 아이는 사진이 어떻게 나올지 보고 고릅니다. 직업은 역할놀이 소재일 뿐, 어떤 직업을 추천하지는 않습니다.</p>
   <div class="figs figs-1"><figure class="fig">
     <button class="shot" type="button" data-src="shots/v2-p04.jpg" aria-label="직업 선택 앱 캡처 크게 보기"><img src="shots/v2-p04.jpg" alt="직업 선택 앱 캡처" loading="lazy" width="1920" height="1080"></button>
-    <figcaption><span class="kind">앱 캡처.</span> 크리에이터를 고른 상태 (2026-12-02 캡처 — 카드 4장 2 × 2). 카드 그림 = 그 직업의 네컷 프레임 (프레임은 받는 대로 바꾸는 중)</figcaption>
+    <figcaption><span class="kind">앱 캡처.</span> 크리에이터를 고른 상태. 카드 그림 = 그 직업의 네컷 프레임 (카드 4장 2 × 2는 새 시안이 오기 전까지의 임시 배치)</figcaption>
   </figure></div>
   <div class="tbl"><table>
     <thead><tr><th>이렇게 하면</th><th>이렇게 됩니다</th><th>다음 화면</th></tr></thead>
@@ -473,40 +486,194 @@ dialog img { display: block; max-width: 96vw; max-height: 96vh; width: auto; hei
     <span class="chip chip-b">B모드</span><span class="st st-chg">바뀜</span>
   </header>
   <p class="desc">고른 직업의 <b>짧은 시나리오</b>가 장면 그림으로 흘러갑니다. 직업마다 그 직업 유니폼을 입은 <b>남자아이 · 여자아이</b> 둘이 이끌고, 그림 안 <b>말풍선</b>이 지금 말하는 아이를 가리킵니다 (여자아이 분홍 · 남자아이 파랑 · 둘이 같이 보라). 배경이 같으면 인물 포즈만 스르르 바뀌고, 배경이 바뀌면 장면째 옆으로 넘어갑니다. 아이 차례는 <b>"준비 완료!" 연습 한 번 + 문장 두 번</b>입니다.</p>
-  <p class="desc"><b>버튼이 없습니다</b> (2026-11-23). 캐릭터가 말을 마치면 <b>'띵!'</b> 소리와 함께 마이크가 빨갛게 바뀌고 저절로 녹음하며, 마이크 칸에 <b>실제 목소리 파형</b>이 움직입니다. 말이 끝나 1초 조용하면 저절로 끝납니다. 이 신호는 시나리오 앞부분에서 캐릭터가 미리 설명하고 시범을 보입니다. 4세는 글을 못 읽으므로 <b>문장을 먼저 들려주고 따라 말하게</b> 하고, 따라 말할 말은 그림 아래 큰 글씨로 보여 줍니다 (2026-11-24부터 <b>만 4 · 5 · 6세 이상 모두 다른 문장</b>을 <b>한 번에</b> 말합니다 — 만 4세 어절 끊기 없앰). 녹음이 끝나면 "잘 듣고 있어요" 동안 받아쓰기로 확인하고, <b>인식이 50% 미만이면 한 번 더</b> 들려주고 말하게 합니다. 점수는 화면에 보이지 않습니다. 시나리오: <code>docs/P05_SCENARIO.md</code></p>
-  <div class="figs figs-2">
+  <p class="desc"><b>버튼이 없습니다</b> (2026-11-23). 캐릭터가 말을 마치면 <b>'띵!'</b> 소리와 함께 마이크가 빨갛게 바뀌고 저절로 녹음하며, 마이크 칸에 <b>실제 목소리 파형</b>이 움직입니다. 말이 끝나 1초 조용하면 저절로 끝납니다. 이 신호는 시나리오 앞부분에서 캐릭터가 미리 설명하고 시범을 보입니다. 4세는 글을 못 읽으므로 <b>문장을 먼저 들려주고 따라 말하게</b> 하고, 따라 말할 말은 그림 아래 큰 글씨로 보여 줍니다 (2026-11-24부터 <b>만 4 · 5 · 6세 이상 모두 다른 문장</b>을 <b>한 번에</b> 말합니다 — 만 4세 어절 끊기 없앰). 녹음이 끝나면 "잘 듣고 있어요" 동안 받아쓰기로 확인하고, <b>인식이 50% 미만이면 한 번 더</b> 들려주고 말하게 합니다. 점수는 화면에 보이지 않습니다. 받아쓰기는 기기 안에서만 하고, <b>문장마다 남긴 녹음 하나(최대 2개)는 P-07에서 서버로 보내 보관</b>합니다 (2026-12-02 — 예전: 목소리는 기기 밖으로 나가지 않음 · 녹음 전송은 2026-12-03 구현). 시나리오: <code>docs/P05_SCENARIO.md</code></p>
+  <h4 class="sub-h">흐름 — 처음부터 끝까지</h4>
+  <div class="figs figs-3">
     <figure class="fig">
-      <button class="shot" type="button" data-src="shots/v2-p05-talk.jpg" aria-label="안내 대사 크게 보기"><img src="shots/v2-p05-talk.jpg" alt="안내 대사" loading="lazy" width="1920" height="1080"></button>
-      <figcaption><span class="kind">앱 캡처.</span> ① 안내 대사 — 말풍선 꼬리가 말하는 아이(여자아이)를 가리킵니다. 그림 칸이 카드에 꽉 차고, 맨 아래 진행 바가 그림마다 한 칸씩 찹니다 (연습까지 7칸)</figcaption>
+      <button class="shot" type="button" data-src="shots/v2-p05-creator-hello.jpg" aria-label="인사 크게 보기"><img src="shots/v2-p05-creator-hello.jpg" alt="인사" loading="lazy" width="1280" height="720"></button>
+      <figcaption><span class="kind">앱 캡처 · 크리에이터 · 만 5세.</span> <b>① 인사</b> — 말풍선 꼬리가 말하는 아이를 가리킵니다. 맨 아래 진행 바가 한 칸씩 찹니다</figcaption>
     </figure>
     <figure class="fig">
-      <button class="shot" type="button" data-src="shots/v2-p05-practice.jpg" aria-label="준비 완료 연습 녹음 중 크게 보기"><img src="shots/v2-p05-practice.jpg" alt="준비 완료 연습 녹음 중" loading="lazy" width="1920" height="1080"></button>
-      <figcaption><span class="kind">앱 캡처.</span> ② "준비 완료!" 연습 녹음 중 — '띵!' 뒤 빨간 마이크 + 실제 목소리 파형. 따라 말할 말이 나오면 그림 칸이 줄어듭니다 (장면 그림은 임시 판)</figcaption>
+      <button class="shot" type="button" data-src="shots/v2-p05-creator-mission.jpg" aria-label="임무 크게 보기"><img src="shots/v2-p05-creator-mission.jpg" alt="임무" loading="lazy" width="1280" height="720"></button>
+      <figcaption><b>② 임무</b> — "네 목소리를 마이크에 들려줘!"</figcaption>
     </figure>
     <figure class="fig">
-      <button class="shot" type="button" data-src="shots/v2-p05-line.jpg" aria-label="문장 녹음 중 크게 보기"><img src="shots/v2-p05-line.jpg" alt="문장 녹음 중" loading="lazy" width="1920" height="1080"></button>
-      <figcaption><span class="kind">앱 캡처.</span> ③ 문장 ① 녹음 중 — 연습이 끝나면 진행 바를 비우고 문장 6칸으로 새로 셉니다. 위 오른쪽 점은 문장 1 / 2</figcaption>
+      <button class="shot" type="button" data-src="shots/v2-p05-creator-ding.jpg" aria-label="띵 신호 크게 보기"><img src="shots/v2-p05-creator-ding.jpg" alt="띵 신호" loading="lazy" width="1280" height="720"></button>
+      <figcaption><b>③ 띵 신호</b> — 순서를 약속하고, 진짜 "띵!" + 마이크 반짝을 보여 줍니다</figcaption>
     </figure>
     <figure class="fig">
-      <button class="shot" type="button" data-src="shots/v2-p05-listening.jpg" aria-label="잘 듣고 있어요 크게 보기"><img src="shots/v2-p05-listening.jpg" alt="잘 듣고 있어요" loading="lazy" width="1920" height="1080"></button>
-      <figcaption><span class="kind">앱 캡처.</span> ④ "잘 듣고 있어요" — 뒤에서 받아쓰기 (적어도 1초 보여 줌 · 8초 넘으면 그냥 넘어감)</figcaption>
+      <button class="shot" type="button" data-src="shots/v2-p05-creator-gauge.jpg" aria-label="목소리 게이지 크게 보기"><img src="shots/v2-p05-creator-gauge.jpg" alt="목소리 게이지" loading="lazy" width="1280" height="720"></button>
+      <figcaption><b>④ 목소리 게이지</b> — "네 목소리로 가득 채워 줘!"</figcaption>
+    </figure>
+    <figure class="fig">
+      <button class="shot" type="button" data-src="shots/v2-p05-creator-demo.jpg" aria-label="시범 크게 보기"><img src="shots/v2-p05-creator-demo.jpg" alt="시범" loading="lazy" width="1280" height="720"></button>
+      <figcaption><b>⑤ 시범</b> — 캐릭터가 "준비 완료!"를 먼저 외치고 게이지가 찹니다</figcaption>
+    </figure>
+    <figure class="fig">
+      <button class="shot" type="button" data-src="shots/v2-p05-creator-practice.jpg" aria-label="연습 녹음 중 크게 보기"><img src="shots/v2-p05-creator-practice.jpg" alt="연습 녹음 중" loading="lazy" width="1280" height="720"></button>
+      <figcaption><b>⑥ 아이 차례 (연습)</b> — 띵 뒤 빨간 마이크 + 실제 목소리 파형</figcaption>
+    </figure>
+    <figure class="fig">
+      <button class="shot" type="button" data-src="shots/v2-p05-creator-loud.jpg" aria-label="크게 말했을 때 크게 보기"><img src="shots/v2-p05-creator-loud.jpg" alt="크게 말했을 때" loading="lazy" width="1280" height="720"></button>
+      <figcaption><b>⑦ 반응</b> — 크게 말하면 하이파이브 + 게이지 꽉</figcaption>
+    </figure>
+    <figure class="fig">
+      <button class="shot" type="button" data-src="shots/v2-p05-creator-line.jpg" aria-label="문장 들려주기 크게 보기"><img src="shots/v2-p05-creator-line.jpg" alt="문장 들려주기" loading="lazy" width="1280" height="720"></button>
+      <figcaption><b>⑧ 문장 ① 들려주기</b> — 진행 바를 비우고 문장 6칸으로 새로 셉니다. 위 오른쪽 점은 문장 1 / 2</figcaption>
+    </figure>
+    <figure class="fig">
+      <button class="shot" type="button" data-src="shots/v2-p05-creator-rec.jpg" aria-label="문장 녹음 중 크게 보기"><img src="shots/v2-p05-creator-rec.jpg" alt="문장 녹음 중" loading="lazy" width="1280" height="720"></button>
+      <figcaption><b>⑨ 문장 ① 녹음</b> — 따라 말할 문장이 큰 글씨로 계속 보입니다</figcaption>
+    </figure>
+    <figure class="fig">
+      <button class="shot" type="button" data-src="shots/v2-p05-creator-listening.jpg" aria-label="잘 듣고 있어요 크게 보기"><img src="shots/v2-p05-creator-listening.jpg" alt="잘 듣고 있어요" loading="lazy" width="1280" height="720"></button>
+      <figcaption><b>⑩ 잘 듣고 있어요</b> — 뒤에서 받아쓰기 (적어도 1초 · 8초 넘으면 그냥 넘어감)</figcaption>
+    </figure>
+    <figure class="fig">
+      <button class="shot" type="button" data-src="shots/v2-p05-creator-line2.jpg" aria-label="문장 2 들려주기 크게 보기"><img src="shots/v2-p05-creator-line2.jpg" alt="문장 2 들려주기" loading="lazy" width="1280" height="720"></button>
+      <figcaption><b>⑪ 문장 ②</b> — 이어 주는 대사 다음, 문장 ①과 같은 순서로 한 번 더</figcaption>
+    </figure>
+    <figure class="fig">
+      <button class="shot" type="button" data-src="shots/v2-p05-creator-outro.jpg" aria-label="마무리 크게 보기"><img src="shots/v2-p05-creator-outro.jpg" alt="마무리" loading="lazy" width="1280" height="720"></button>
+      <figcaption><b>⑫ 마무리</b> — 사진 찍으러 P-06으로</figcaption>
+    </figure>
+  </div>
+  <h4 class="sub-h">갈래 — 작게 · 소리 없음 · 다시 말하기</h4>
+  <div class="figs figs-3">
+    <figure class="fig">
+      <button class="shot" type="button" data-src="shots/v2-p05-creator-quiet.jpg" aria-label="작게 말했을 때 크게 보기"><img src="shots/v2-p05-creator-quiet.jpg" alt="작게 말했을 때" loading="lazy" width="1280" height="720"></button>
+      <figcaption><span class="kind">앱 캡처.</span> <b>연습 — 작게</b> — 탓은 이야기 속 대상에게. 캐릭터가 다시 보여 줍니다</figcaption>
+    </figure>
+    <figure class="fig">
+      <button class="shot" type="button" data-src="shots/v2-p05-creator-silent.jpg" aria-label="소리가 없을 때 크게 보기"><img src="shots/v2-p05-creator-silent.jpg" alt="소리가 없을 때" loading="lazy" width="1280" height="720"></button>
+      <figcaption><span class="kind">앱 캡처.</span> <b>연습 — 소리 없음</b> — 캐릭터가 다시 보여 주고 문장으로 넘어갑니다</figcaption>
+    </figure>
+    <figure class="fig">
+      <button class="shot" type="button" data-src="shots/v2-p05-creator-retry.jpg" aria-label="다시 말하기 크게 보기"><img src="shots/v2-p05-creator-retry.jpg" alt="다시 말하기" loading="lazy" width="1280" height="720"></button>
+      <figcaption><span class="kind">앱 캡처.</span> <b>문장 — 다시 말하기</b> — 인식 50% 미만 · 소리 없음일 때 한 번만</figcaption>
+    </figure>
+  </div>
+  <p class="desc">순서는 네 직업이 같고, 장면 그림과 대사 · 따라 말할 문장만 다릅니다 (나머지 세 직업의 대표 장면 · 만 5세).</p>
+  <h4 class="sub-h">경찰</h4>
+  <div class="figs figs-4">
+    <figure class="fig">
+      <button class="shot" type="button" data-src="shots/v2-p05-police-hello.jpg" aria-label="경찰 인사 크게 보기"><img src="shots/v2-p05-police-hello.jpg" alt="경찰 인사" loading="lazy" width="1280" height="720"></button>
+      <figcaption>인사</figcaption>
+    </figure>
+    <figure class="fig">
+      <button class="shot" type="button" data-src="shots/v2-p05-police-mission.jpg" aria-label="경찰 임무 — 출동 신호를 보내 줘! 크게 보기"><img src="shots/v2-p05-police-mission.jpg" alt="경찰 임무 — 출동 신호를 보내 줘!" loading="lazy" width="1280" height="720"></button>
+      <figcaption>임무 — "출동 신호를 보내 줘!"</figcaption>
+    </figure>
+    <figure class="fig">
+      <button class="shot" type="button" data-src="shots/v2-p05-police-gauge.jpg" aria-label="경찰 게이지 소개 크게 보기"><img src="shots/v2-p05-police-gauge.jpg" alt="경찰 게이지 소개" loading="lazy" width="1280" height="720"></button>
+      <figcaption>게이지 소개</figcaption>
+    </figure>
+    <figure class="fig">
+      <button class="shot" type="button" data-src="shots/v2-p05-police-loud.jpg" aria-label="경찰 크게 말했을 때 크게 보기"><img src="shots/v2-p05-police-loud.jpg" alt="경찰 크게 말했을 때" loading="lazy" width="1280" height="720"></button>
+      <figcaption>크게 말했을 때</figcaption>
+    </figure>
+    <figure class="fig">
+      <button class="shot" type="button" data-src="shots/v2-p05-police-line.jpg" aria-label="경찰 문장 ① 크게 보기"><img src="shots/v2-p05-police-line.jpg" alt="경찰 문장 ①" loading="lazy" width="1280" height="720"></button>
+      <figcaption>문장 ①</figcaption>
+    </figure>
+    <figure class="fig">
+      <button class="shot" type="button" data-src="shots/v2-p05-police-bridge.jpg" aria-label="경찰 이어 주기 — 순찰차 출동 크게 보기"><img src="shots/v2-p05-police-bridge.jpg" alt="경찰 이어 주기 — 순찰차 출동" loading="lazy" width="1280" height="720"></button>
+      <figcaption>이어 주기 — 순찰차 출동</figcaption>
+    </figure>
+    <figure class="fig">
+      <button class="shot" type="button" data-src="shots/v2-p05-police-line2.jpg" aria-label="경찰 문장 ② 크게 보기"><img src="shots/v2-p05-police-line2.jpg" alt="경찰 문장 ②" loading="lazy" width="1280" height="720"></button>
+      <figcaption>문장 ②</figcaption>
+    </figure>
+    <figure class="fig">
+      <button class="shot" type="button" data-src="shots/v2-p05-police-outro.jpg" aria-label="경찰 마무리 크게 보기"><img src="shots/v2-p05-police-outro.jpg" alt="경찰 마무리" loading="lazy" width="1280" height="720"></button>
+      <figcaption>마무리</figcaption>
+    </figure>
+  </div>
+  <h4 class="sub-h">우주비행사</h4>
+  <div class="figs figs-4">
+    <figure class="fig">
+      <button class="shot" type="button" data-src="shots/v2-p05-astronaut-hello.jpg" aria-label="우주비행사 인사 크게 보기"><img src="shots/v2-p05-astronaut-hello.jpg" alt="우주비행사 인사" loading="lazy" width="1280" height="720"></button>
+      <figcaption>인사</figcaption>
+    </figure>
+    <figure class="fig">
+      <button class="shot" type="button" data-src="shots/v2-p05-astronaut-mission.jpg" aria-label="우주비행사 임무 크게 보기"><img src="shots/v2-p05-astronaut-mission.jpg" alt="우주비행사 임무" loading="lazy" width="1280" height="720"></button>
+      <figcaption>임무</figcaption>
+    </figure>
+    <figure class="fig">
+      <button class="shot" type="button" data-src="shots/v2-p05-astronaut-gauge.jpg" aria-label="우주비행사 게이지 소개 — 로켓 옆 크게 보기"><img src="shots/v2-p05-astronaut-gauge.jpg" alt="우주비행사 게이지 소개 — 로켓 옆" loading="lazy" width="1280" height="720"></button>
+      <figcaption>게이지 소개 — 로켓 옆</figcaption>
+    </figure>
+    <figure class="fig">
+      <button class="shot" type="button" data-src="shots/v2-p05-astronaut-loud.jpg" aria-label="우주비행사 크게 말했을 때 크게 보기"><img src="shots/v2-p05-astronaut-loud.jpg" alt="우주비행사 크게 말했을 때" loading="lazy" width="1280" height="720"></button>
+      <figcaption>크게 말했을 때</figcaption>
+    </figure>
+    <figure class="fig">
+      <button class="shot" type="button" data-src="shots/v2-p05-astronaut-line.jpg" aria-label="우주비행사 문장 ① — 조종석 크게 보기"><img src="shots/v2-p05-astronaut-line.jpg" alt="우주비행사 문장 ① — 조종석" loading="lazy" width="1280" height="720"></button>
+      <figcaption>문장 ① — 조종석</figcaption>
+    </figure>
+    <figure class="fig">
+      <button class="shot" type="button" data-src="shots/v2-p05-astronaut-bridge.jpg" aria-label="우주비행사 이어 주기 — 로켓 발사 크게 보기"><img src="shots/v2-p05-astronaut-bridge.jpg" alt="우주비행사 이어 주기 — 로켓 발사" loading="lazy" width="1280" height="720"></button>
+      <figcaption>이어 주기 — 로켓 발사</figcaption>
+    </figure>
+    <figure class="fig">
+      <button class="shot" type="button" data-src="shots/v2-p05-astronaut-line2.jpg" aria-label="우주비행사 문장 ② — 우주 비행 크게 보기"><img src="shots/v2-p05-astronaut-line2.jpg" alt="우주비행사 문장 ② — 우주 비행" loading="lazy" width="1280" height="720"></button>
+      <figcaption>문장 ② — 우주 비행</figcaption>
+    </figure>
+    <figure class="fig">
+      <button class="shot" type="button" data-src="shots/v2-p05-astronaut-outro.jpg" aria-label="우주비행사 마무리 — 새 별 도착 크게 보기"><img src="shots/v2-p05-astronaut-outro.jpg" alt="우주비행사 마무리 — 새 별 도착" loading="lazy" width="1280" height="720"></button>
+      <figcaption>마무리 — 새 별 도착</figcaption>
+    </figure>
+  </div>
+  <h4 class="sub-h">아이돌</h4>
+  <div class="figs figs-4">
+    <figure class="fig">
+      <button class="shot" type="button" data-src="shots/v2-p05-singer-hello.jpg" aria-label="아이돌 인사 — 어둑한 무대 크게 보기"><img src="shots/v2-p05-singer-hello.jpg" alt="아이돌 인사 — 어둑한 무대" loading="lazy" width="1280" height="720"></button>
+      <figcaption>인사 — 어둑한 무대</figcaption>
+    </figure>
+    <figure class="fig">
+      <button class="shot" type="button" data-src="shots/v2-p05-singer-mission.jpg" aria-label="아이돌 임무 — 무대 조명을 켜 줘! 크게 보기"><img src="shots/v2-p05-singer-mission.jpg" alt="아이돌 임무 — 무대 조명을 켜 줘!" loading="lazy" width="1280" height="720"></button>
+      <figcaption>임무 — "무대 조명을 켜 줘!"</figcaption>
+    </figure>
+    <figure class="fig">
+      <button class="shot" type="button" data-src="shots/v2-p05-singer-gauge.jpg" aria-label="아이돌 게이지 소개 크게 보기"><img src="shots/v2-p05-singer-gauge.jpg" alt="아이돌 게이지 소개" loading="lazy" width="1280" height="720"></button>
+      <figcaption>게이지 소개</figcaption>
+    </figure>
+    <figure class="fig">
+      <button class="shot" type="button" data-src="shots/v2-p05-singer-loud.jpg" aria-label="아이돌 크게 말했을 때 — 조명이 켜짐 크게 보기"><img src="shots/v2-p05-singer-loud.jpg" alt="아이돌 크게 말했을 때 — 조명이 켜짐" loading="lazy" width="1280" height="720"></button>
+      <figcaption>크게 말했을 때 — 조명이 켜짐</figcaption>
+    </figure>
+    <figure class="fig">
+      <button class="shot" type="button" data-src="shots/v2-p05-singer-line.jpg" aria-label="아이돌 문장 ① 크게 보기"><img src="shots/v2-p05-singer-line.jpg" alt="아이돌 문장 ①" loading="lazy" width="1280" height="720"></button>
+      <figcaption>문장 ①</figcaption>
+    </figure>
+    <figure class="fig">
+      <button class="shot" type="button" data-src="shots/v2-p05-singer-bridge.jpg" aria-label="아이돌 이어 주기 — 관객석 크게 보기"><img src="shots/v2-p05-singer-bridge.jpg" alt="아이돌 이어 주기 — 관객석" loading="lazy" width="1280" height="720"></button>
+      <figcaption>이어 주기 — 관객석</figcaption>
+    </figure>
+    <figure class="fig">
+      <button class="shot" type="button" data-src="shots/v2-p05-singer-line2.jpg" aria-label="아이돌 문장 ② 크게 보기"><img src="shots/v2-p05-singer-line2.jpg" alt="아이돌 문장 ②" loading="lazy" width="1280" height="720"></button>
+      <figcaption>문장 ②</figcaption>
+    </figure>
+    <figure class="fig">
+      <button class="shot" type="button" data-src="shots/v2-p05-singer-outro.jpg" aria-label="아이돌 마무리 — 꽃가루 크게 보기"><img src="shots/v2-p05-singer-outro.jpg" alt="아이돌 마무리 — 꽃가루" loading="lazy" width="1280" height="720"></button>
+      <figcaption>마무리 — 꽃가루</figcaption>
     </figure>
   </div>
   <div class="tbl"><table>
     <thead><tr><th>이렇게 하면</th><th>이렇게 됩니다</th><th>다음 화면</th></tr></thead>
     <tbody>
-      <tr><td>(자동) 안내 대사</td><td>인사 → 역할 → 임무 → 순서 약속("먼저 내 말을 끝까지 듣고…") → 진짜 띵 + 마이크 반짝 → "이렇게 되면 말하면 돼!" → 시범("내가 먼저 해 볼게!" → 띵 → "준비 완료!") (2026-11-28). 장면 그림 · 말풍선 · 캐릭터 목소리. 마이크 칸은 "먼저 들어 봐요"</td><td><span class="stay">이 화면에 그대로</span></td></tr>
-      <tr><td>(자동) 아이 차례</td><td>'띵!' 0.15초 뒤 녹음 시작 — 마이크가 빨갛게, 목소리 파형이 움직입니다. 1초 조용하면 끝 (길어도 연습 4초, 문장 6초). 녹음 중에는 스피커 소리를 내지 않습니다</td><td><span class="stay">이 화면에 그대로</span></td></tr>
-      <tr><td>"준비 완료!" 연습 — 크게</td><td>받아쓰기 없이 <b>목소리 크기로만</b> 봅니다. "좋아! 우주선까지 쭉~ 들렸어!" → 문장으로</td><td><span class="stay">이 화면에 그대로</span></td></tr>
-      <tr><td>연습 — 작게</td><td>"…너~무 멀리 있나 봐." (탓은 이야기 속 대상에게) → "내가 다시 해 볼게!" → 띵 → "준비 완료!" (2026-11-28 — 시범과 같은 모양) — 캐릭터가 다시 보여 주고 문장으로. <b>아이에게 다시 시키지 않습니다</b> (2026-11-24)</td><td><span class="stay">이 화면에 그대로</span></td></tr>
-      <tr><td>연습 — 소리 없음</td><td>"어? 아직 못 들었나 봐!" → "내가 다시 해 볼게!" → 띵 → "준비 완료!" (2026-11-28) — 캐릭터가 다시 보여 주고 문장으로 (다시 시키지 않음)</td><td><span class="stay">이 화면에 그대로</span></td></tr>
+      <tr><td>(자동) 안내 대사</td><td>인사 → 역할 → 임무 → 순서 약속("먼저 내 말을 끝까지 듣고…") → 진짜 띵 + 마이크 반짝 → "이렇게 되면 말하면 돼!" → 목소리 게이지 소개 → 시범("내가 먼저 해 볼게!" → 띵 → "준비 완료!") (2026-11-28). 장면 그림 · 말풍선 · 캐릭터 목소리. 마이크 칸은 "먼저 들어 봐요"</td><td><span class="stay">이 화면에 그대로</span></td></tr>
+      <tr><td>(자동) 아이 차례</td><td>'띵!' 소리가 끝나고 약 0.3초 뒤 녹음 시작 — 마이크가 빨갛게, 목소리 파형이 움직입니다. 1초 조용하면 끝 (길어도 연습 4초, 문장 6초). 녹음 중에는 스피커 소리를 내지 않습니다</td><td><span class="stay">이 화면에 그대로</span></td></tr>
+      <tr><td>"준비 완료!" 연습 — 크게</td><td>받아쓰기 없이 <b>목소리 크기로만</b> 봅니다. 칭찬 대사(크리에이터 "좋아! 목소리가 마이크에 쏙 들어갔어!" · 직업마다 다름) + 하이파이브 → 문장으로</td><td><span class="stay">이 화면에 그대로</span></td></tr>
+      <tr><td>연습 — 작게</td><td>크리에이터 "그런데 마이크 연결이 약해서 소리가 작게 들렸어." (직업마다 다름 · 탓은 이야기 속 대상에게) → "내가 다시 해 볼게!" → 띵 → "준비 완료!" (2026-11-28 — 시범과 같은 모양) — 캐릭터가 다시 보여 주고 문장으로. <b>아이에게 다시 시키지 않습니다</b> (2026-11-24)</td><td><span class="stay">이 화면에 그대로</span></td></tr>
+      <tr><td>연습 — 소리 없음</td><td>"어? 마이크가 아직 못 들었나 봐!" (직업마다 다름) → "내가 다시 해 볼게!" → 띵 → "준비 완료!" (2026-11-28) — 캐릭터가 다시 보여 주고 문장으로 (다시 시키지 않음)</td><td><span class="stay">이 화면에 그대로</span></td></tr>
       <tr><td>(자동) 문장 녹음 끝</td><td>"잘 듣고 있어요"를 보여 주며 받아쓰기로 확인합니다</td><td><span class="stay">이 화면에 그대로</span></td></tr>
       <tr><td>(자동) 인식 50% 이상</td><td>응원 한마디 → 다음 장면. 받아쓰기가 8초를 넘거나 실패해도 통과로 봅니다</td><td><span class="stay">이 화면에 그대로</span></td></tr>
-      <tr><td>(자동) 인식 50% 미만 · 소리 없음</td><td>묻지 않고 "한 번 더 듣고 싶대" → 문장을 다시 들려주고 다시 녹음합니다 — 한 번만. 두 녹음 중 더 잘 인식된 쪽만 남기고 다른 쪽은 바로 지웁니다</td><td><span class="stay">이 화면에 그대로</span></td></tr>
+      <tr><td>(자동) 인식 50% 미만 · 소리 없음</td><td>묻지 않고 "멋진 목소리!" "마이크가 한 번 더 듣고 싶대." (직업마다 다름) → 문장을 다시 들려주고 다시 녹음합니다 — 한 번만. 두 녹음 중 더 잘 인식된 쪽만 남기고 다른 쪽은 바로 지웁니다. 남긴 쪽이 P-07에서 서버로 가는 녹음입니다 (2026-12-02 · 버린 쪽은 보내지 않습니다 · 전송은 2026-12-03 구현)</td><td><span class="stay">이 화면에 그대로</span></td></tr>
       <tr><td>나이</td><td>만 4세 · 만 5세 · 만 6세 이상 <b>모두 다른 문장</b>이고, 어느 나이든 <b>문장 전체를 한 번에</b> 말합니다 (2026-11-24 — 만 4세 어절 끊기 없앰). 다시 하기로는 진행 바가 넘어가지 않습니다</td><td><span class="stay">이 화면에 그대로</span></td></tr>
-      <tr><td>(오류) 마이크를 못 켬</td><td>마이크 칸이 [다시 시도]로 바뀝니다 (직원용)</td><td><span class="stay">이 화면에 그대로</span></td></tr>
+      <tr><td>(오류) 마이크를 못 켬</td><td>안내창이 뜨고, 마이크 칸이 [다시 시도]로 바뀝니다 (직원용)</td><td><a class="go" href="#m-02"><span class="mono">M-02</span> 오류 안내</a></td></tr>
       <tr><td>[뒤로] 누름</td><td>이번 녹음을 지웁니다. 녹음 · 받아쓰기 중에는 잠깁니다</td><td><a class="go" href="#p-04"><span class="mono">P-04</span> 직업 선택</a></td></tr>
-      <tr><td>두 번째 문장까지 마침</td><td>두 아이가 함께 "이제 사진 찍으러 가자!" — 정밀 분석은 촬영 뒤 분석 및 프린트 화면에서 합니다</td><td><a class="go" href="#p-06"><span class="mono">P-06</span> 촬영</a></td></tr>
+      <tr><td>두 번째 문장까지 마침</td><td>마무리 대사를 두 아이가 함께 말합니다 (크리에이터 "영상 완성! 이제 크리에이터 사진을 찍으러 가자!" · 직업마다 다름) — 정밀 분석은 촬영 뒤 분석 및 프린트 화면에서 합니다</td><td><a class="go" href="#p-06"><span class="mono">P-06</span> 촬영</a></td></tr>
     </tbody>
   </table></div>
 </section>
@@ -519,14 +686,18 @@ dialog img { display: block; max-width: 96vw; max-height: 96vh; width: auto; hei
   <p class="desc">버튼 없이 자동으로 진행됩니다. 고른 직업 프레임으로 <b>7초 간격</b>으로 4컷을 찍습니다. 촬영하는 동안 화면을 녹화해 두었다가 분석 및 프린트 화면에서 다시 보여줍니다. 4컷이 끝나면 가로 네컷으로 합성합니다 (A · B 같은 프레임, QR 없음).</p>
   <p class="desc"><b>거울 모드</b> (2026-11-23) — 라이브 화면은 거울처럼 좌우가 뒤집혀 보이고 (오른손을 들면 화면 오른쪽 · 글씨는 거꾸로), <b>인쇄되는 사진도 같은 방향</b>이라 본 그대로 나옵니다 (프레임 그림은 뒤집지 않습니다). 라이브 화면 위에는 <b>지금 찍는 칸 둘레의 프레임</b>이 겹쳐 보여, 사진이 어떻게 나올지 보면서 포즈를 잡습니다.</p>
   <p class="desc"><b>시간 원</b> (2026-11-25) — 남은 초를 감싼 원이 0초에는 테두리 없이 시작해 7초 동안 시계 방향으로 그려지고, 찍는 순간 한 바퀴가 됩니다. <b>포즈는 추천하지 않습니다</b> — 아이가 화면을 보며 마음대로 잡습니다.</p>
-  <div class="figs figs-2">
+  <div class="figs figs-3">
     <figure class="fig">
-      <button class="shot wf" type="button" data-src="wf/p06-shoot.svg" aria-label="촬영 구성 스케치 크게 보기"><img src="wf/p06-shoot.svg" alt="촬영 구성 스케치" loading="lazy" width="1920" height="1080"></button>
-      <figcaption><span class="kind">구성 스케치.</span> 2번째 컷을 찍기 전. 오른쪽 프레임에 찍은 컷이 차례로 채워집니다. 찍힌 컷을 잠깐 보여줄지는 디자인에서 정합니다</figcaption>
+      <button class="shot" type="button" data-src="shots/v2-p06-1.jpg" aria-label="첫 번째 컷 카운트다운 크게 보기"><img src="shots/v2-p06-1.jpg" alt="첫 번째 컷 카운트다운" loading="lazy" width="1920" height="1080"></button>
+      <figcaption><span class="kind">앱 캡처.</span> 1번째 컷 카운트다운. 라이브 화면 위에 1번 칸 둘레의 크리에이터 프레임이 겹쳐 보입니다</figcaption>
     </figure>
     <figure class="fig">
-      <button class="shot" type="button" data-src="shots/v2-p06.jpg" aria-label="촬영 앱 캡처 크게 보기"><img src="shots/v2-p06.jpg" alt="촬영 앱 캡처" loading="lazy" width="1920" height="1080"></button>
-      <figcaption><span class="kind">앱 캡처 (디자인 입힘 2026-11-25 · 가짜 카메라).</span> 2번째 컷 카운트다운 — 2초 남아 시간 원이 거의 다 그려졌습니다. 라이브 화면(거울 방향 — 글씨가 거꾸로) 위에 2번 칸 둘레의 우주비행사 프레임이 겹쳐 있고, 오른쪽 미리보기에 1번 컷이 들어갔습니다 (지금 찍는 칸은 주황 테두리 + 카메라)</figcaption>
+      <button class="shot" type="button" data-src="shots/v2-p06.jpg" aria-label="세 번째 컷 카운트다운 크게 보기"><img src="shots/v2-p06.jpg" alt="세 번째 컷 카운트다운" loading="lazy" width="1920" height="1080"></button>
+      <figcaption><span class="kind">앱 캡처.</span> 3번째 컷 카운트다운. 오른쪽 미리보기에 찍은 컷이 차례로 채워지고, 지금 찍는 칸에는 카메라가 보입니다</figcaption>
+    </figure>
+    <figure class="fig">
+      <button class="shot" type="button" data-src="shots/v2-p06-retry.jpg" aria-label="카메라가 끊겼을 때 크게 보기"><img src="shots/v2-p06-retry.jpg" alt="카메라가 끊겼을 때" loading="lazy" width="1920" height="1080"></button>
+      <figcaption><span class="kind">앱 캡처.</span> 카메라 연결이 끊겨 안내창(M-02)을 닫은 뒤. [다시 시도]를 누르면 찍은 컷은 두고 이어서 찍습니다</figcaption>
     </figure>
   </div>
   <div class="tbl"><table>
@@ -542,7 +713,7 @@ dialog img { display: block; max-width: 96vw; max-height: 96vh; width: auto; hei
 <section class="scr" id="p-07">
   <header class="scr-head">
     <span class="mono code">P-07</span><h3>분석 및 프린트</h3>
-    <span class="chip chip-common">A·B 공통</span><span class="st st-new">새 화면</span>
+    <span class="chip chip-common">A·B 공통</span><span class="st st-new">새 화면</span><span class="st st-wait">디자인 전</span>
   </header>
   <p class="desc"><b>촬영 다음 페이지는 이 한 장뿐입니다.</b> v1의 분석 중 · 결과 · 인쇄 · QR 네 화면을 합쳤습니다. 화면에 있는 동안 촬영 장면 영상을 반복 재생하고, 위쪽 진행도로 지금 단계를 보여줍니다. <b>B모드는 분석 중 → 프린트 중</b>, <b>A모드는 도착하자마자 프린트 중</b>입니다. A모드는 SD 캐릭터와 긍정 문구를 보여줍니다 — A는 말하기가 없으므로 목소리가 아니라 <b>고른 직업 · 사진을 칭찬</b>합니다 (예: "멋진 경찰관이 되었어요!"). B모드는 분석이 끝나면 그 자리에 <b>리포트 미리보기</b>를 띄웁니다 — 메일로 가는 리포트의 앞부분과 같고, 관찰 결과는 가린 채 "자세한 리포트는 보호자님 메일로 보내 드려요"라고 안내합니다. <b>QR은 없습니다</b> — 보호자는 체험 전에 이미 연결됐습니다. 추천 직업은 어디에도 없습니다.</p>
   <div class="figs figs-3">
@@ -565,10 +736,10 @@ dialog img { display: block; max-width: 96vw; max-height: 96vh; width: auto; hei
       <tr><td>(자동) 화면 도착</td><td>촬영 장면 영상을 반복 재생합니다</td><td><span class="stay">이 화면에 그대로</span></td></tr>
       <tr><td>(자동, A모드) 화면 도착</td><td>바로 인쇄를 시작합니다 — <b>프린트 중</b></td><td><span class="stay">이 화면에 그대로</span></td></tr>
       <tr><td>(자동, B모드) 화면 도착</td><td>목소리 분석을 시작합니다 — <b>분석 중</b></td><td><span class="stay">이 화면에 그대로</span></td></tr>
-      <tr><td>(자동, B모드) 분석 끝</td><td>리포트 미리보기를 띄우고, 리포트 데이터를 서버로 보내고(뒤에서), 인쇄를 시작합니다 — <b>프린트 중</b></td><td><span class="stay">이 화면에 그대로</span></td></tr>
-      <tr><td>(자동) 인쇄 끝 (B모드는 전송도 끝)</td><td>완료 창을 띄웁니다</td><td><a class="go" href="#m-03"><span class="mono">M-03</span> 완료 창</a></td></tr>
+      <tr><td>(자동, B모드) 분석 끝</td><td>리포트 미리보기를 띄우고, <b>키오스크가 리포트 PDF를 만들어</b> 네컷 · 남긴 목소리 녹음(최대 2개) · 데이터(이메일 포함)와 함께 서버로 한 번에 보내고(뒤에서), 인쇄를 시작합니다 — <b>프린트 중</b>. 서버는 받은 것을 저장하고 메일을 보냅니다. 인쇄는 전송 결과와 상관없이 그대로 합니다 (2026-12-02 — 예전: 네컷 + 리포트 데이터만 보냄 · PDF 만들기는 구현 전)</td><td><span class="stay">이 화면에 그대로</span></td></tr>
+      <tr><td>(자동) 인쇄 끝 (B모드는 전송도 끝 — 성공이든 실패든)</td><td>완료 창을 띄웁니다</td><td><a class="go" href="#m-03"><span class="mono">M-03</span> 완료 창</a></td></tr>
       <tr><td>(오류) 인쇄 실패</td><td>안내창을 띄운 뒤 완료 창으로 갑니다</td><td><a class="go" href="#m-02"><span class="mono">M-02</span> 오류 안내</a></td></tr>
-      <tr><td>(오류, B모드) 분석 · 전송 실패</td><td>아이 화면에는 띄우지 않습니다. 분석이 실패하면 미리보기 없이 인쇄합니다. 그 뒤 처리(안내 리포트 등)는 서버가 합니다</td><td><span class="stay">이 화면에 그대로</span></td></tr>
+      <tr><td>(오류, B모드) 분석 · 전송 실패</td><td>아이 화면에는 띄우지 않습니다. 분석이 실패하면 미리보기 없이 인쇄합니다. 전송이 실패하면 기기에 남긴 데이터로 최대 3일 동안 다시 보냅니다 (앱을 켜고 2분 뒤 · 하루 간격 · 관리자 화면의 [지금 다시 보내기] · 2026-12-02). 다시 보낼 때 녹음은 처음과 같은 규칙(남긴 녹음만)이고 (2026-12-03), 리포트 PDF를 어떻게 할지는 아직 정하지 않았습니다</td><td><span class="stay">이 화면에 그대로</span></td></tr>
     </tbody>
   </table></div>
 </section>
@@ -576,40 +747,41 @@ dialog img { display: block; max-width: 96vw; max-height: 96vh; width: auto; hei
 <section class="scr" id="m-03">
   <header class="scr-head">
     <span class="mono code">M-03</span><h3>완료 창</h3>
-    <span class="chip chip-common">A·B 공통</span><span class="st st-new">새 화면</span>
+    <span class="chip chip-common">A·B 공통</span><span class="st st-new">새 화면</span><span class="st st-wait">디자인 전</span>
   </header>
-  <p class="desc">분석 및 프린트 화면 위에 뜨는 창입니다. v1의 종료 화면을 대신합니다. 5초 뒤 저절로 닫히고, 세션을 닫은 뒤(B모드) 이번 손님의 녹음 · 사진 · 영상을 모두 지우고 처음으로 돌아갑니다.</p>
+  <p class="desc">분석 및 프린트 화면 위에 뜨는 창입니다. v1의 종료 화면을 대신합니다. 5초 뒤 저절로 닫히고 처음으로 돌아갑니다. A모드는 이번 손님의 데이터를 모두 지웁니다. B모드는 사진 4장 · 촬영 영상을 지우고, <b>목소리 · 분석 결과 · 이메일 · 네컷은 최대 3일</b> 두었다가 자동으로 지웁니다 (2026-12-02).</p>
   <div class="figs figs-1"><figure class="fig">
     <button class="shot wf" type="button" data-src="wf/m03-done.svg" aria-label="완료 창 구성 스케치 크게 보기"><img src="wf/m03-done.svg" alt="완료 창 구성 스케치" loading="lazy" width="1920" height="1080"></button>
-    <figcaption><span class="kind">구성 스케치.</span> B모드 리포트는 체험 전에 연결한 보호자 메일로 갑니다</figcaption>
+    <figcaption><span class="kind">구성 스케치.</span> B모드 리포트는 체험 전에 입력한 보호자 메일로 갑니다</figcaption>
   </figure></div>
   <div class="tbl"><table>
     <thead><tr><th>이렇게 하면</th><th>이렇게 됩니다</th><th>다음 화면</th></tr></thead>
-    <tbody><tr><td>(자동) 5초 지남</td><td>세션을 닫고 이번 손님의 데이터를 지웁니다</td><td><a class="go" href="#p-00"><span class="mono">P-00</span> 대기</a></td></tr></tbody>
+    <tbody><tr><td>(자동) 5초 지남</td><td>A는 모두 지우고, B는 사진 4장 · 촬영 영상을 지웁니다 (나머지는 최대 3일 보관)</td><td><a class="go" href="#p-00"><span class="mono">P-00</span> 대기</a></td></tr></tbody>
   </table></div>
 </section>
 
 <section class="scr" id="m-02">
   <header class="scr-head">
     <span class="mono code">M-02</span><h3>오류 안내</h3>
-    <span class="chip chip-common">A·B 공통</span><span class="st st-same">그대로</span>
+    <span class="chip chip-common">A·B 공통</span><span class="st st-same">그대로</span><span class="st st-wait">디자인 전</span>
   </header>
-  <p class="desc">문제가 생기면 지금 화면 위에 안내창이 뜹니다. 앱은 꺼지지 않습니다. v2에서는 아이가 할 수 있는 일이 있는 경우만 띄웁니다. 분석 · 전송 실패는 띄우지 않습니다. 보호자 연결 화면(P-02a)의 연결 실패도 안내창 대신 그 화면 안에서 처리합니다.</p>
+  <p class="desc">문제가 생기면 지금 화면 위에 안내창이 뜹니다. 앱은 꺼지지 않습니다. v2에서는 아이가 할 수 있는 일이 있는 경우만 띄웁니다. 분석 · 전송 실패는 띄우지 않습니다.</p>
   <div class="figs figs-2">
     <figure class="fig">
-      <button class="shot" type="button" data-src="shots/m02-camera.jpg" aria-label="카메라 오류 안내 크게 보기"><img src="shots/m02-camera.jpg" alt="카메라 오류 안내" loading="lazy" width="1920" height="1080"></button>
-      <figcaption><span class="kind">앱 캡처.</span> 촬영 중 카메라 연결이 끊겼을 때</figcaption>
+      <button class="shot" type="button" data-src="shots/v2-m02-camera.jpg" aria-label="카메라 오류 안내 크게 보기"><img src="shots/v2-m02-camera.jpg" alt="카메라 오류 안내" loading="lazy" width="1920" height="1080"></button>
+      <figcaption><span class="kind">앱 캡처.</span> 촬영 중 카메라 연결이 끊겼을 때 (창 모양은 디자인 전)</figcaption>
     </figure>
     <figure class="fig">
-      <button class="shot" type="button" data-src="shots/m02-print.jpg" aria-label="인쇄 오류 안내 크게 보기"><img src="shots/m02-print.jpg" alt="인쇄 오류 안내" loading="lazy" width="1920" height="1080"></button>
-      <figcaption><span class="kind">앱 캡처.</span> 인쇄가 실패했을 때</figcaption>
+      <button class="shot" type="button" data-src="shots/v2-m02-print.jpg" aria-label="인쇄 오류 안내 크게 보기"><img src="shots/v2-m02-print.jpg" alt="인쇄 오류 안내" loading="lazy" width="1920" height="1080"></button>
+      <figcaption><span class="kind">앱 캡처.</span> 인쇄가 실패했을 때 (창과 뒤의 P-07 모두 디자인 전)</figcaption>
     </figure>
   </div>
   <div class="tbl"><table class="wide">
     <thead><tr><th>경우</th><th>안내 문구</th></tr></thead>
     <tbody>
       <tr><td>카메라 연결이 끊김</td><td>카메라를 준비하고 있어요. 옆의 직원에게 알려주세요!</td></tr>
-      <tr><td>인쇄 실패</td><td>사진 출력이 조금 늦어지고 있어요. 옆의 직원에게 알려주세요!</td></tr>
+      <tr><td>마이크를 못 켬 (B모드 · 발화)</td><td>마이크를 준비하고 있어요. 옆의 직원에게 알려주세요!</td></tr>
+        <tr><td>인쇄 실패</td><td>사진 출력이 조금 늦어지고 있어요. 옆의 직원에게 알려주세요!</td></tr>
     </tbody>
   </table></div>
 </section>
@@ -619,18 +791,43 @@ dialog img { display: block; max-width: 96vw; max-height: 96vh; width: auto; hei
     <h3>보호자 메일</h3>
     <span class="chip chip-b">B모드</span><span class="st st-chg">바뀜</span>
   </header>
-  <p class="desc">보호자가 받는 것은 <b>메일 한 통</b>입니다. P-02a에서 입력한 이메일로, 체험이 끝나 키오스크가 데이터를 보내면 백엔드 서버가 보냅니다 (PDF 첨부 + 본문 + 네컷 이미지). 메일을 언제 어떻게 보낼지는 서버가 정합니다 — 키오스크는 데이터를 보내면 끝입니다. <b>2026-11-24 카카오 로그인을 없애</b> 보호자 폰에서 QR을 찍고 로그인하는 화면은 없습니다.</p>
+  <p class="desc">보호자가 받는 것은 <b>메일 한 통</b>입니다. P-02a에서 입력한 이메일로, 체험이 끝나 <b>키오스크가 리포트 PDF를 만들어</b> 네컷 · 남긴 목소리 녹음 · 데이터와 함께 보내면 백엔드 서버가 저장하고 메일을 보냅니다 (받은 PDF 첨부 + 본문 + 네컷 이미지 · 2026-12-02 — 예전: 데이터만 보내면 서버가 PDF를 만듦). 리포트 PDF 만들기는 아직 구현 전이고 용지는 A4로 정했고 디자인은 아직 없습니다. 메일을 언제 어떻게 보낼지는 서버가 정합니다. 전송이 실패하면 키오스크가 최대 3일 동안 다시 보냅니다 (2026-12-02). <b>2026-11-24 카카오 로그인을 없애</b> 보호자 폰에서 QR을 찍고 로그인하는 화면은 없습니다.</p>
   <div class="figs figs-phone">
     <figure class="fig">
       <button class="shot wf" type="button" data-src="wf/phone-mail.svg" aria-label="메일 도착 크게 보기"><img src="wf/phone-mail.svg" alt="메일 도착" loading="lazy" width="400" height="860"></button>
-      <figcaption>메일 도착. 체험이 끝나 키오스크가 데이터를 보내면 서버가 보냅니다</figcaption>
+      <figcaption>메일 도착. 체험이 끝나 키오스크가 리포트 PDF · 네컷 · 남긴 녹음 · 데이터를 보내면 서버가 저장하고 메일을 보냅니다</figcaption>
     </figure>
   </div>
   <div class="tbl"><table class="wide">
     <thead><tr><th>이런 경우</th><th>보호자가 받는 것</th></tr></thead>
     <tbody>
-      <tr><td>소리를 하나도 살펴보지 못함</td><td>"오늘은 목소리를 살펴보지 못했어요" 안내 리포트가 메일로 갑니다</td></tr>
-      <tr><td>체험이 중간에 끝나 데이터가 안 옴</td><td>서버가 정합니다</td></tr>
+      <tr><td>소리를 하나도 살펴보지 못함</td><td>"오늘은 목소리를 살펴보지 못했어요" 안내 리포트가 메일로 갑니다 (2026-12-02: 이 안내 리포트 PDF도 키오스크가 만듭니다 — 문구는 미정)</td></tr>
+      <tr><td>전송이 실패했다가 다시 보내기로 감</td><td>조금 늦게 같은 리포트가 메일로 갑니다 (다시 보낼 때 리포트 PDF를 어떻게 할지는 미정)</td></tr>
+      <tr><td>체험이 중간에 끝남</td><td>서버로 가는 데이터가 없어 메일이 가지 않습니다</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="scr" id="d-02">
+  <header class="scr-head">
+    <span class="mono code">D-02</span><h3>관리자</h3>
+    <span class="chip chip-common">직원용</span><span class="st st-new">새 화면</span><span class="st st-wait">디자인 전</span>
+  </header>
+  <p class="desc">직원이 기기에 남은 B모드 데이터를 확인하고 관리하는 화면입니다 (2026-12-02). 손님 눈에는 보이지 않는 자리로 들어가고 비밀번호가 있어야 열립니다. <b>관찰 결과와 받아쓴 글자는 이 화면에도 보이지 않습니다.</b></p>
+  <div class="figs figs-1">
+    <figure class="fig">
+      <button class="shot" type="button" data-src="shots/v2-d02-lock.jpg" aria-label="관리자 비밀번호 화면 크게 보기"><img src="shots/v2-d02-lock.jpg" alt="관리자 비밀번호 화면" loading="lazy" width="1920" height="1080"></button>
+      <figcaption><span class="kind">앱 캡처.</span> 비밀번호를 받는 모습 (동작만 되는 임시 모양)</figcaption>
+    </figure>
+  </div>
+  <div class="tbl"><table>
+    <thead><tr><th>이렇게 하면</th><th>이렇게 됩니다</th><th>다음 화면</th></tr></thead>
+    <tbody>
+      <tr><td>비밀번호를 넣고 [확인]</td><td>맞으면 관리 화면이 열립니다. 5번 틀리면 1분 동안 막습니다</td><td><span class="stay">이 화면에 그대로</span></td></tr>
+      <tr><td>보관 일수 바꾸고 [저장]</td><td>1~30일 (기본 3일). 동의 화면의 "최대 ○일"이 이 값으로 바뀝니다. 올려도 이미 남긴 것은 길어지지 않습니다</td><td><span class="stay">이 화면에 그대로</span></td></tr>
+      <tr><td>[폴더 바꾸기]</td><td>저장할 폴더를 고릅니다. 앱을 다시 시작하면 적용됩니다</td><td><span class="stay">이 화면에 그대로</span></td></tr>
+      <tr><td>[지금 다시 보내기] · [지금 모두 지우기]</td><td>못 보낸 것을 바로 다시 보냅니다 (다시 보낼 때 녹음은 처음과 같은 규칙 · 리포트 PDF 처리는 미정 — 2026-12-03) · 확인을 받고 보관한 것을 모두 지웁니다</td><td><span class="stay">이 화면에 그대로</span></td></tr>
+      <tr><td>[닫기] 또는 60초 동안 손대지 않음</td><td>잠그고 나갑니다</td><td><a class="go" href="#p-00"><span class="mono">P-00</span> 대기</a></td></tr>
     </tbody>
   </table></div>
 </section>
@@ -667,18 +864,18 @@ dialog img { display: block; max-width: 96vw; max-height: 96vh; width: auto; hei
   <section id="todo" class="panel">
     <div class="section-head"><h2>디자인에서 정할 것</h2></div>
     <ul class="notes">
-      <li><b>컨셉 문구</b> (P-00 대기). 추천 직업이 빠져 기존 "내 목소리는 어떤 직업에 어울릴까?"는 쓰지 않습니다</li>
-      <li><b>직업별 네컷 프레임 4종</b> (가로) — 직업 선택 화면(P-04)의 카드 그림으로도 씁니다. 규격은 위 <a href="#print">인쇄물</a> 표</li>
-      <li><b>시나리오 장면 그림 · 목소리</b> (P-05 발화) — 직업마다 배경 + 남녀 포즈 그림 · 대사 음성. 우주비행사부터 받는 중이고, 화면 디자인은 입혔습니다. 장면 목록과 그림 규격: <code>docs/P05_SCENARIO.md</code></li>
-      <li><b>보호자 연결 화면</b> (P-02a) — 이메일 입력(시안 있음 · 자주 쓰는 주소와 키보드 모양만 입힘), 주소 확인 창, 연결 실패 화면 (2026-11-24 카카오 QR 선택지는 없앰)</li>
-      <li><b>리포트 미리보기 모양</b> (P-07 B모드) — 관찰 결과를 가리는 방법과 "보호자 메일로 보내 드려요" 안내</li>
+      <li><b>아직 시안이 없는 화면</b> — 분석 및 프린트(P-07) · 완료 창(M-03) · 오류 안내(M-02) · 관리자(D-02). 직업 선택(P-04)은 카드 4장 배치 시안</li>
+      <li><b>아이돌 네컷 프레임</b> (가로) — 직업별 프레임 4종은 모두 앱에 들어갔고 직업 선택 화면(P-04)의 카드 그림으로도 씁니다. 아이돌만 아직 시험 프레임입니다. 규격은 위 <a href="#print">인쇄물</a> 표</li>
+      <li><b>시나리오 목소리</b> (P-05 발화) — 장면 그림은 네 직업 모두 들어갔습니다. 대사 음성은 우주비행사만 있고 나머지 세 직업은 아직입니다: <code>docs/P05_SCENARIO.md</code></li>
+      <li><b>보호자 연결 화면</b> (P-02a) — 이메일 입력(시안 있음 · 자주 쓰는 주소와 키보드 모양만 입힘) · 주소 확인 창 · 연결됐어요 화면의 시안 확인</li>
+      <li><b>리포트 미리보기 모양</b> (P-07 B모드) — 관찰 결과를 가리는 방법과 "보호자 메일로 보내 드려요" 안내. 메일에 붙는 <b>리포트 PDF</b>도 2026-12-02부터 키오스크가 만들므로 그 디자인(A4)이 필요합니다 — 시안 없음</li>
       <li><b>긍정 문구 세트와 SD 캐릭터</b> (P-07 A모드, B모드 분석 중). A모드 문구는 직업 · 사진 칭찬만 — 말하기를 안 했으므로 목소리 칭찬은 B모드에만</li>
       <li><b>촬영 장면 영상</b>의 길이와 구간 (P-06에서 녹화, P-07에서 재생)</li>
       <li><b>진행도 표현</b> (P-07). B모드는 분석 중 → 프린트 중, A모드는 프린트 중</li>
       <li><b>완료 창 문구</b> (M-03)</li>
       <li><b>A 안내 한 줄</b> (P-01) — 2026-11-22 화면에서 뺌. 필요한지 · 필요하면 어디에 둘지 (법무 확인)</li>
-      <li>동의 전문은 법무 검토 뒤 들어갑니다 (P-02). A모드를 동의 없이 안내로 운영해도 되는지와 안내 문구도 법무 확인 (P-01). 이메일 직접 입력 화면의 고지 문구도 법무 확인 (P-02a)</li>
-      <li>P-02a에서 이메일을 치는 동안 · 서버를 기다리는 동안의 무조작 타임아웃 — 전체 타임아웃을 정할 때 같이 정합니다</li>
+      <li>동의 전문은 법무 검토 뒤 들어갑니다 (P-02). 목소리 녹음의 서버 보관 목적 · 기간(문의 대응 · 리포트 내용 확인 · 1달)은 임시로 정해 문구에 넣었고 법무 확인이 필요합니다 (2026-12-02). A모드를 동의 없이 안내로 운영해도 되는지와 안내 문구도 법무 확인 (P-01). 이메일 직접 입력 화면의 고지 문구도 법무 확인 (P-02a)</li>
+      <li>P-02a에서 이메일을 치는 동안의 무조작 타임아웃 — 전체 타임아웃을 정할 때 같이 정합니다</li>
     </ul>
   </section>
 </main>

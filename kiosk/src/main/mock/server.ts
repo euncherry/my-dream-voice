@@ -1,15 +1,15 @@
 /**
- * src/main/mock/server.ts — ⚠️ MOCK 백엔드 서버 (나중에 교체될 자리)
+ * src/main/mock/server.ts — ⚠️ MOCK 백엔드 서버 (개발 실행용 가짜 서버)
  *
- * 백엔드 API가 아직 없다 (SPEC T-14 — 주소 · 인증 · 오류 코드 모두 합의 전).
- * 그래서 서버가 할 대답을 앱 안에서 흉내 낸다. 화면 흐름(P-02a · P-07)만 돌려 보기 위한 것이다.
+ * 서버가 할 대답을 앱 안에서 흉내 낸다. 화면 흐름(P-02a · P-07)만 돌려 보기 위한 것이다.
+ * 진짜 서버로 보내는 길은 main/server.ts sendReportHttp — 개발 실행은 늘 이 가짜 서버로 시작한다 (2026-12-03 · main/config.ts serverTarget).
  *
  *   세션 열기        → 보호자 이메일을 받고 세션 번호를 준다. ⚠️ 주소를 저장하지도 로그에 쓰지도 않는다
  *                      (2026-11-24 카카오 로그인 없앰 — QR · 로그인 확인 없음)
  *   리포트 데이터    → 받았다고만 답한다 (내용은 버린다 — 로그에는 크기만)
  *   연결 끊김 흉내   → DevBar [MOCK 서버: 끊김]이면 모든 요청이 실패한다
  *
- * 실제 서버를 붙일 때는 main/server.ts의 `Backend` 구현을 HTTP로 바꾼다. 이 파일은 지운다.
+ * 설치판은 리포트를 이리로 보내지 않는다 — 서버 주소가 없으면 전송 실패로 남긴다 (main/server.ts sendReport).
  */
 
 import { randomBytes } from 'node:crypto'
@@ -46,9 +46,16 @@ async function reach(): Promise<void> {
   await sleep(LATENCY_MS)
 }
 
+/**
+ * 2026-12-02 (PR #2 · 실제 서버와 같게): 서버는 세션 열기 없이 complete로 처음 그 회차를 본다.
+ * 그래서 처음 보는 번호도 받는다 — 예전에는 openSession으로 연 번호만 받아 개발 모드 전송이 늘 실패했다.
+ */
 function find(sessionToken: string): MockSession {
-  const session = sessions.get(sessionToken)
-  if (!session) throw new Error('MOCK: 없는 세션 번호')
+  let session = sessions.get(sessionToken)
+  if (!session) {
+    session = { reportReceived: false }
+    sessions.set(sessionToken, session)
+  }
   return session
 }
 
@@ -74,7 +81,7 @@ export const mockBackend = {
   },
 
   async closeSession(sessionToken: string): Promise<void> {
-    // 닫힘을 서버에 따로 알릴지는 합의 전이다 (T-14). mock은 기억만 지운다
+    // 서버에 세션 닫기는 없다 (main/server.ts closeSession). mock은 기억만 지운다
     if (sessions.delete(sessionToken)) log('세션 닫힘')
   },
 }

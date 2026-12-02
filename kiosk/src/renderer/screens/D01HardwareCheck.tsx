@@ -280,6 +280,33 @@ export function D01HardwareCheck(): ReactNode {
   return (
     <Screen id="D-01" note="개발 전용">
       <div className="hw">
+        {/* 설정 파일 경고 (2026-12-02 · PAGE_SPEC D-01) — 설치판에서 kiosk.config.json · serverUrl이 없으면 메일이 안 나가는데
+            조용히 kiosk1 · 전송 실패로 돈다 (2026-12-03 — 예전: 가짜 서버). 2번 기계에 파일을 빠뜨려도 바로 보이게 맨 위에 크게 */}
+        {env && env.config.problems.length > 0 && (
+          <section className="panel" role="alert" style={{ background: '#b9770e', color: '#fff', fontSize: 20, lineHeight: 1.5 }}>
+            <strong>⚠️ 설정 파일을 고쳐 주세요</strong> ({env.config.path})
+            {env.config.problems.map((problem) => (
+              <div key={problem}>· {problem}</div>
+            ))}
+          </section>
+        )}
+        {env?.packaged && (!env.config.found || !env.config.serverUrl) && (
+          <section
+            className="panel"
+            role="alert"
+            style={{ background: '#c0392b', color: '#fff', fontSize: 26, fontWeight: 700, lineHeight: 1.4 }}
+          >
+            ⚠️ 설정 파일 없음 — 리포트 메일이 나가지 않아요 ({env.config.kioskId} · 가짜 서버로 동작 중)
+            <div style={{ fontSize: 18, fontWeight: 400 }}>
+              {env.config.found
+                ? '서버 주소(serverUrl)가 비어 있어요'
+                : `파일이 없어요. 찾아본 곳: ${env.config.searched.join(' · ')}`}{' '}
+              — kioskId · serverUrl · adminPassword를 넣어 주세요. 이대로면 리포트는 보내지 않고 기기에 남겨 두었다가, 설정을
+              고친 뒤 다시 보내요 (보관 일수 안에서)
+            </div>
+          </section>
+        )}
+
         {/* ── 1. 장치 ─────────────────────────────── */}
         <section className="panel">
           <div className="panel__head">

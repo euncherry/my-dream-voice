@@ -5,7 +5,10 @@
  *  - 화면 이동: PAGE_SPEC v0.3 화면 번호 전체 (SCREEN_ORDER) · [D-01] 바로 가기
  *  - MOCK 분석 시나리오: 리포트 갈래(전부 잘 인식됨 / 일부 다르게 인식됨 / 전부 판단 보류 / 분석 실패) 확인
  *  - MOCK 받아쓰기: P-05 [발화] 다시 말하기 흐름 (직접 고르기 / 항상 통과 / 항상 실패)
- *  - MOCK 서버: 연결됨 / 끊김 — P-02a [보호자 연결] 실패 경로 · P-07 전송 실패 경로
+ *  - 서버: 가짜 / 진짜 (2026-12-03 · V2_BUILD_CHECKLIST 9-5) — 개발 실행은 늘 가짜로 시작한다. 진짜는 설정 파일
+ *    (kiosk.config.json)의 주소로 보내고 **보호자 메일이 실제로 나간다** — 켜져 있는 동안 접힌 띠에도 빨갛게 보인다.
+ *    설치판에서는 바뀌지 않는다 (늘 설정 파일대로 — 메인이 막는다 · main/config.ts)
+ *  - MOCK 서버: 연결됨 / 끊김 — P-02a [보호자 연결] 실패 경로 · P-07 전송 실패 경로 (가짜 서버일 때만 뜻이 있다)
  *  - 인쇄: 실제 / 가짜 (가짜는 종이를 쓰지 않는다)
  *  - 화면 방향 토글: 가로 확정(SPEC T-2)이지만 세로 오버라이드를 눈으로 확인할 수 있게 남겨 둔다
  *
@@ -14,9 +17,9 @@
 
 import { useEffect, useState, type ReactNode } from 'react'
 import { SCREEN_ORDER, SCREEN_TITLES, useSession, type MockSttMode, type ScreenId } from '../store/session'
-import type { AgeGroup, AnalysisScenario, JobId, MockServerState, Session } from '@shared/types'
+import type { AgeGroup, AnalysisScenario, JobId, MockServerState, ServerTargetState, Session } from '@shared/types'
 
-// ⚠️ MOCK 전용 — 아래 목록은 전부 mock을 고르는 값이다. 실제 분석 · 받아쓰기 · 서버가 붙으면 쓰이지 않는다.
+// ⚠️ 개발용 — 아래 목록 가운데 분석 시나리오는 지금 쓰이지 않는다 (실제 분석 main/analysis.ts는 이 값을 무시한다).
 
 const SCENARIOS: { id: AnalysisScenario; label: string; short: string }[] = [
   { id: 'random', label: '랜덤', short: '랜덤' },
@@ -27,9 +30,8 @@ const SCENARIOS: { id: AnalysisScenario; label: string; short: string }[] = [
 ]
 
 const STT_MODES: { id: MockSttMode; label: string; short: string }[] = [
-  { id: 'manual', label: '직접 고르기', short: '직접' },
-  { id: 'pass', label: '항상 통과', short: '통과' },
-  { id: 'fail', label: '항상 실패', short: '실패' },
+  { id: 'real', label: '실제 (사이드카)', short: '실제' },
+  { id: 'manual', label: '직접 고르기 (버튼으로 지어냄)', short: '직접' },
 ]
 
 type Network = MockServerState['network']
@@ -42,7 +44,7 @@ const DEV_JOB: JobId = 'police'
 const DEV_AGE: AgeGroup = '5'
 
 /** 이 화면들로 갈 때는 세션에 아무것도 채우지 않는다 */
-const NO_FILL: ReadonlySet<ScreenId> = new Set<ScreenId>(['D-01', 'P-00', 'P-01'])
+const NO_FILL: ReadonlySet<ScreenId> = new Set<ScreenId>(['D-01', 'D-02', 'P-00', 'P-01'])
 /** B모드에만 있는 화면 */
 const B_ONLY: ReadonlySet<ScreenId> = new Set<ScreenId>(['P-02', 'P-02a', 'P-03', 'P-05'])
 /** P-03 [연령 선택]을 지난 화면 — B모드면 연령 구간이 있어야 한다 */
@@ -66,6 +68,10 @@ export function DevBar(): ReactNode {
   )
   /** MOCK 서버 연결 상태 — 메인이 갖고 있다. null = 아직 못 읽음 */
   const [network, setNetwork] = useState<Network | null>(null)
+  /** 어느 서버로 보내나 (가짜 / 진짜) — 메인이 갖고 있다. null = 아직 못 읽음 */
+  const [server, setServer] = useState<ServerTargetState | null>(null)
+  /** 다른 화면(D-02 · P-02a)도 지금 어느 서버인지 바로 알게 스토어에도 적는다 */
+  const setServerTarget = useSession((s) => s.setServerTarget)
   const [jumping, setJumping] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -79,10 +85,18 @@ export function DevBar(): ReactNode {
         if (!cancelled) setNetwork(state.network)
       })
       .catch(() => undefined)
+    window.api.server
+      .targetGet()
+      .then((state) => {
+        if (cancelled) return
+        setServer(state)
+        setServerTarget(state.target)
+      })
+      .catch(() => undefined)
     return () => {
       cancelled = true
     }
-  }, [screen, open])
+  }, [screen, open, setServerTarget])
 
   /**
    * 화면 이동. 흐름 중간 화면으로 건너뛰면 앞 화면들이 채웠을 값이 비어 있으므로
@@ -157,18 +171,55 @@ export function DevBar(): ReactNode {
     }
   }
 
+  /**
+   * 서버 스위치 — 가짜 ↔ 진짜. 진짜는 설정 파일의 서버로 보내고 보호자 메일이 실제로 나간다.
+   * 바꾼 뒤의 상태는 메인이 돌려준 것을 그대로 쓴다 (설치판 · 주소 없음이면 메인이 거절한다).
+   */
+  async function toggleServer(): Promise<void> {
+    if (!server?.switchable) return
+    setError(null)
+    try {
+      const next = await window.api.server.targetSet(server.target === 'real' ? 'mock' : 'real')
+      setServer(next)
+      setServerTarget(next.target)
+    } catch (e) {
+      setError(`서버 바꾸기 실패 — ${(e as Error).message}`)
+    }
+  }
+
   const scenario = SCENARIOS.find((s) => s.id === mockScenario)
   const stt = STT_MODES.find((m) => m.id === mockStt)
   const networkLabel = network ? NETWORK_LABEL[network] : '…'
+  const real = server?.target === 'real'
+  /** 빨간 경고는 개발 실행에서만 — 설치판은 늘 진짜라 손님 화면에 경고가 계속 뜨게 된다 */
+  const warnReal = real && !server?.packaged
+  // 접힌 띠의 한 줄 — 가짜일 때만 MOCK 연결 상태를 같이 적는다
+  const serverShort = !server
+    ? '…'
+    : real
+      ? '진짜'
+      : server.packaged
+        ? '주소 없음(전송 안 됨)'
+        : `가짜(${networkLabel})`
+  const serverButton = !server
+    ? '서버: …'
+    : server.packaged
+      ? `서버: ${real ? '진짜' : '주소 없음 — 전송 안 됨'} (설치판 · 설정 파일대로)`
+      : real
+        ? '서버: 진짜 — 누르면 가짜로'
+        : server.url
+          ? '서버: 가짜 — 누르면 진짜로'
+          : '서버: 가짜 (설정 파일에 주소 없음)'
   const printLabel = printMode === 'real' ? '실제' : '가짜'
 
   if (!open) {
     return (
       <div className="devbar devbar--closed">
         <span className="devbar__summary">
-          DEV · {screen} · 분석 {scenario?.short} · 받아쓰기 {stt?.short} · 서버 {networkLabel} · 인쇄{' '}
+          DEV · {screen} · 분석 {scenario?.short} · 받아쓰기 {stt?.short} · 서버 {serverShort} · 인쇄{' '}
           {printLabel}
         </span>
+        {warnReal && <span className="devbar__real">진짜 서버 — 메일이 실제로 나가요</span>}
         <button onClick={() => void jump('D-01')}>← 점검 화면 (D-01)</button>
         <button onClick={() => setOpen(true)}>펼치기 ▲</button>
       </div>
@@ -204,8 +255,23 @@ export function DevBar(): ReactNode {
       </div>
 
       <div className="devbar__row">
-        <button onClick={() => void toggleNetwork()} disabled={network === null}>
-          MOCK 서버: {networkLabel}
+        {warnReal && (
+          <span className="devbar__real">
+            진짜 서버로 보내요 — P-07에서 보호자 메일이 실제로 나가요 · {server?.url}
+          </span>
+        )}
+        <button
+          className={warnReal ? 'devbar__real-button' : undefined}
+          onClick={() => void toggleServer()}
+          disabled={!server?.switchable}
+        >
+          {serverButton}
+        </button>
+      </div>
+
+      <div className="devbar__row">
+        <button onClick={() => void toggleNetwork()} disabled={network === null || real || Boolean(server?.packaged)}>
+          MOCK 서버: {server?.packaged ? '안 씀 (설치판)' : real ? '안 씀 (진짜 서버)' : networkLabel}
         </button>
         <button onClick={() => setPrintMode(printMode === 'real' ? 'fake' : 'real')}>
           인쇄: {printMode === 'real' ? '실제 (종이 씀)' : '가짜 (종이 안 씀)'}

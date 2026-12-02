@@ -1,0 +1,5 @@
+{
+  "kioskId": "kiosk1",
+  "serverUrl": "https://백엔드-서버-주소",
+  "adminPassword": "숫자-4자리-이상"
+}

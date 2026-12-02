@@ -5,49 +5,28 @@
  *   (AnalysisInput) => Promise<AnalysisOutput>
  *
  * 음향 측정(measureWavFile)은 그대로 Node에서 실측하고,
- * 음소 판정(ㅅ·ㅆ·ㄹ 인식 여부)은 sidecar.py의 analyze 명령으로 처리한다.
- */
-
-import { measureWavFile } from './acoustic'
-import { sendAnalyze, type PhonemeCount } from './stt'
-import { scenarioFor, targetSoundsFor } from '../shared/jobs'
-import type {
-  AnalysisInput,
-  AnalysisOutput,
-  ObservationResult,
-  SoundObservation,
-  SoundResult,
-  TargetSound,
-} from '../shared/types'
-
-/** 시나리오에서 해당 소리가 든 낱말을 찾는다 (mock/analysis.ts의 wordFor와 동일) */
-function wordFor(input: AnalysisInput, sound: TargetSound): string | undefined {
-  const turns = scenarioFor(input.job, input.ageGroup).turns
-  for (let i = 0; i < turns.length; i++) {
-    const recorded = input.speech[i]?.parts.some((p) => p.wav)
-    if (!recorded) continue
-    const hit = turns[i]!.line.targets.find((t) => t.sound === sound)
-    if (hit) return hit.word
-  }
-  return undefined
-}
-
-/**
- * sidecar phonemes → TargetSound 판정
- *   ㄹ: 모음사이ㄹ / 받침ㄹ
- *   ㅅ·ㅆ: 다른모음앞ㅅㅆ / ㅣ앞ㅅㅆ
+ * 음소 판정(ㅅ·ㅆ·ㄹ 인식 여부)은 sidecar.py의 analyze_line 명령으로 처리한다.
  *
- * detected / expected >= 0.67 → well, 미만 → different, expected=0 → skipped
+ * 2026-12-02 — **문장마다 따로 사이드카에 보낸다.** 전에는 받아쓴 글자를 다 이어 두 문장 전체와 비교했다. 그러면 한 문장만
+ * 받아써진 회차(다른 문장은 무음 · 받아쓰기 시간 초과)는 CER이 0.5 안팎이 되어 문장 게이트에 걸리고,
+ * 잘 말한 문장의 소리까지 '다르게 인식됨'으로 보호자 리포트에 나갔다. 지금은:
+ *   · 받아쓰기가 있는 문장만 사이드카에 보낸다 (그 문장 하나와 비교)
+ *   · 받아쓰기가 하나도 없으면 사이드카를 부르지도 않는다 — 전부 '살펴보지 못함'(skipped)
+ *
+ * 2026-12-03 — **판정은 개수 비율** (PR #5 · 백엔드 담당 — main에 합쳐짐). 사이드카가 문장마다 "나온 개수 · 그 문장에
+ *   나와야 할 개수"를 주고, 소리마다 말한 문장들의 개수를 더해 비율을 낸다 (phoneme.ts `observeSounds` · `judgeSound`).
+ *   글자를 세는 규칙과 "비율로 본다"는 PR #5 그대로다. 달라진 것 — 세는 범위(받아쓰기가 있는 문장 · 목표 낱말이 든 문장만 —
+ *   말하지 않은 문장은 분모에 넣지 않는다) · 게이트에 걸린 문장은 0개 · 문장별 상한 · 보조 소리 빼기 · 기준값(0.67 → 2/3)
+ *   (phoneme.ts 머리말).
+ *   개수는 판정에만 쓴다 — 서버로 보내지 않고 리포트에도 넣지 않는다 (CLAUDE.md 금지사항 9). 살펴볼 소리는 그대로다.
  */
-function phonemeResult(phonemes: Record<string, PhonemeCount>, sound: TargetSound): SoundResult {
-  const keys = sound === 'ㄹ' ? ['모음사이ㄹ', '받침ㄹ'] : ['다른모음앞ㅅㅆ', 'ㅣ앞ㅅㅆ']
-  const present = keys.filter((k) => k in phonemes)
-  if (present.length === 0) return 'skipped'
-  const expected = present.reduce((s, k) => s + phonemes[k]!.expected, 0)
-  if (expected === 0) return 'skipped'
-  const detected = present.reduce((s, k) => s + phonemes[k]!.detected, 0)
-  return detected / expected >= 0.67 ? 'well' : 'different'
-}
+
+import { app } from 'electron'
+import { measureWavFile } from './acoustic'
+import { observeSounds } from './phoneme'
+import { sendAnalyzeLine, type AnalyzeResult } from './stt'
+import { scenarioFor, targetSoundsFor } from '../shared/jobs'
+import type { AnalysisInput, AnalysisOutput, ObservationResult } from '../shared/types'
 
 export async function runAnalysis(input: AnalysisInput): Promise<AnalysisOutput> {
   const startedAt = Date.now()
@@ -55,39 +34,29 @@ export async function runAnalysis(input: AnalysisInput): Promise<AnalysisOutput>
   const wavs = input.speech.flatMap((line) => line.parts.flatMap((p) => (p.wav ? [p.wav] : [])))
   const speechFeatures = await Promise.all(wavs.map((path, i) => measureWavFile(path, i)))
 
-  const anyRecording = input.speech.some((line) => line.parts.some((p) => p.wav))
+  const turns = scenarioFor(input.job, input.ageGroup).turns
   const sounds = targetSoundsFor(input.ageGroup)
 
-  let observations: SoundObservation[]
-
-  if (!anyRecording) {
-    observations = sounds.map((sound) => ({ sound, result: 'skipped' as SoundResult }))
-  } else {
-    const transcript = input.speech
-      .flatMap((line) => line.parts)
-      .map((p) => p.transcript)
+  // 문장마다 — 받아쓰기가 있는 것만 판정한다
+  const judgedByTurn = new Map<number, AnalyzeResult>()
+  for (let i = 0; i < turns.length; i++) {
+    const transcript = (input.speech[i]?.parts ?? [])
+      .map((p) => p.transcript?.trim())
       .filter(Boolean)
       .join(' ')
-
-    const { retry, cer, phonemes } = await sendAnalyze(transcript, input.job, input.ageGroup)
-    console.log(`[analysis] transcript="${transcript}" retry=${retry} CER=${cer} phonemes=${JSON.stringify(phonemes)}`)
-
-    observations = sounds.map((sound) => {
-      const word = wordFor(input, sound)
-      let result: SoundResult
-      if (!retry) {
-        // 문장 게이트 통과 — 자모 분해 결과 그대로 사용
-        result = phonemeResult(phonemes, sound)
-      } else {
-        // 문장 게이트 실패 (CER 초과) — 개선 8:
-        // 자모에서 음소 신호가 있으면 different (skipped보다 정보 있음),
-        // 없으면 skipped (판단 불가)
-        const jamo = phonemeResult(phonemes, sound)
-        result = jamo === 'well' || jamo === 'different' ? 'different' : 'skipped'
-      }
-      return { sound, ...(word ? { word } : {}), result }
-    })
+    if (!transcript) continue
+    const judged = await sendAnalyzeLine(i, transcript, input.job, input.ageGroup)
+    judgedByTurn.set(i, judged)
+    // ⚠️ 받아쓴 글자는 설치판 로그에 쓰지 않는다 (아이 말 — 보관 · 삭제 규칙 밖에 남는다)
+    console.log(
+      `[analysis] 문장 ${i + 1} retry=${judged.retry} CER=${judged.cer} phonemes=${JSON.stringify(judged.phonemes)}` +
+        (app.isPackaged ? '' : ` transcript="${transcript}"`),
+    )
   }
+  if (judgedByTurn.size === 0) console.log('[analysis] 받아쓰기가 없다 — 전부 살펴보지 못함')
+
+  // 소리마다 — 그 소리의 목표 낱말이 든 문장 가운데 받아쓰기가 있는 것의 개수를 더해 비율로 본다 (phoneme.ts)
+  const observations = observeSounds(turns, sounds, judgedByTurn)
 
   const observation: ObservationResult = {
     type: 'reference',

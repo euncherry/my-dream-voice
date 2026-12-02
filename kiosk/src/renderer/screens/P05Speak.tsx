@@ -25,7 +25,8 @@
  *   7 · 8 — 인식률 · 받아쓴 글자 · 목소리 크기 숫자는 화면 어디에도 내보내지 않는다 (개발용 띠 포함).
  *           아이에게는 응원 · "한 번 더 듣고 싶대"만 들린다
  *
- * ⚠️ MOCK — 받아쓰기는 아직 src/main/mock/stt.ts 다 (스토어의 mockStt · 개발용 띠의 통과/실패/무음).
+ * 받아쓰기는 실제다 (2026-12-02 — src/main/stt.ts → 사이드카 faster-whisper). 개발용 띠에서 '직접 고르기'로 바꾸면
+ *    통과/실패/무음 버튼으로 결과를 지어낸다 (스토어의 mockStt — 사이드카 없이 다시 말하기 흐름을 볼 때).
  * ⚠️ 그림 · 목소리 파일이 없으면 임시 판(장면 번호 + 설명)과 자막만 — 파일을 넣으면 바뀐다 (assets/p05/README.md).
  */
 
@@ -52,7 +53,7 @@ import {
   VOICE_START_DB,
 } from '@shared/constants'
 import { jobLabel, scenarioFor } from '@shared/jobs'
-import type { AgeGroup, JobId, MockSttOutcome, SpeechLine, SpeechPart, SttRequest } from '@shared/types'
+import type { AgeGroup, JobId, MockSttOutcome, SpeechLine, SpeechPart } from '@shared/types'
 import { COMMON, SCRIPTS, lineScene, partnerOf, sceneId, type Kid, type LayeredScene, type SceneProp, type Who } from '../p05/script'
 import {
   DING_URL,
@@ -607,12 +608,11 @@ function SpeakFlow({
         timersRef.current.add(deadlineId)
       })
       try {
-        // MOCK: 받아쓰기 프로그램(faster-whisper)이 붙기 전까지 결과를 스토어의 mockStt로 정한다.
-        //       실제 프로그램은 mock 필드를 무시한다 — 붙으면 이 갈래(manual 버튼 포함)를 걷어 낸다.
-        const mode = useSession.getState().mockStt
-        let mock: NonNullable<SttRequest['mock']>
-        if (mode === 'manual') {
-          // 개발용 버튼(통과 / 실패 / 무음)을 누를 때까지 기다린다
+        // 기본은 **실제 받아쓰기** (스토어 mockStt 'real' — 2026-12-02). 메인이 무음 검사 → 사이드카(faster-whisper)로 받아쓴다.
+        // 'manual'은 개발용 — 사이드카 없이 다시 말하기 흐름을 보려고, 버튼(통과 / 실패 / 무음)으로 결과를 지어낸다.
+        //   (전에는 'manual'이 기본이라, 버튼을 안 누르면 8초 뒤 받아쓰기 없이 넘어가 P-07 분석에 빈 글자가 들어갔다)
+        const text = scenario.turns[at.turn].line.parts[at.part]?.text ?? ''
+        if (useSession.getState().mockStt === 'manual') {
           const picked = await Promise.race([
             new Promise<MockSttOutcome>((resolve) => {
               pickRef.current = resolve
@@ -621,15 +621,15 @@ function SpeakFlow({
             timeout,
           ])
           if (picked === 'timeout') return { wav, silent: false }
-          mock = { outcome: picked, skipSilenceCheck: true }
-        } else {
-          // 무음 검사는 메인이 실제로 한다
-          mock = { outcome: mode }
+          if (picked === 'silent') return { wav, silent: true }
+          // 지어낸 결과 — 통과: 목표 글자 그대로 / 실패: 받아쓴 글자 없음
+          return picked === 'pass'
+            ? { wav, silent: false, transcript: text, cer: 0 }
+            : { wav, silent: false, transcript: '', cer: 1 }
         }
 
-        const text = scenario.turns[at.turn].line.parts[at.part]?.text ?? ''
         const answer = await Promise.race([
-          window.api.stt.transcribe({ wavPath: wav, targetText: text, mock }).catch((e: unknown) => {
+          window.api.stt.transcribe({ wavPath: wav, targetText: text }).catch((e: unknown) => {
             console.error('[P-05] 받아쓰기 실패', e)
             return 'failed' as const
           }),
@@ -844,6 +844,11 @@ function SpeakFlow({
   useEffect(() => {
     const run = { alive: true }
     runRef.current = run
+    // 이 화면은 늘 빈 기록에서 시작한다 — 손님 흐름에서는 들어올 때 speech가 비어 있다 ([뒤로]는 leave()가 지운다).
+    // 개발용 띠로 P-05에 다시 들어오면 지난번 speech가 남아 있는데, 새 녹음이 같은 파일 이름을 덮어쓴다. 그대로면
+    // 문장을 다 고르기 전에 넘어갔을 때 "지난번 기록 + 고르기 전의 새 녹음"이 남긴 녹음으로 서버에 나간다 (2026-12-03 —
+    // 서버로는 회차 기록에 적힌 녹음만 보낸다 · main/reportAudio.ts). 비워 두면 고르지 않은 문장은 녹음이 안 나간다
+    if (useSession.getState().session.speech) patch({ speech: undefined })
     preloadScenes(job)
     flow(run).catch((e: unknown) => {
       if (!(e instanceof Stopped)) console.error('[P-05] 흐름 오류', e)
