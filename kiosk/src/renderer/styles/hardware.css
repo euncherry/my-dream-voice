@@ -308,6 +308,12 @@
 .devbar.devbar--closed {
   flex-wrap: nowrap;
   align-items: center;
+  /* 진짜 서버 경고가 뜨면 띠가 길어져 가운데 버튼 모서리까지 닿는다 — 띠의 버튼 말고는 터치가 아래 화면으로 지나가게 */
+  pointer-events: none;
+}
+
+.devbar.devbar--closed button {
+  pointer-events: auto;
 }
 
 .devbar .devbar__summary {
@@ -353,6 +359,22 @@
   font-size: 12px;
   color: var(--c-danger);
   text-align: right;
+}
+
+/* 진짜 서버로 보내는 중 — 보호자 메일이 실제로 나간다. 접힌 띠에서도 늘 보인다 (2026-12-03) */
+.devbar .devbar__real {
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--c-danger);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.devbar .devbar__real-button {
+  border: 1px solid var(--c-danger);
+  color: var(--c-danger);
 }
 
 .devbar button:disabled,

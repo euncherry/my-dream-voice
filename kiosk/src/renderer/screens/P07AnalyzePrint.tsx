@@ -27,7 +27,7 @@
  * ⚠️ 아이 화면에 관찰 결과 · 인식률 · 받아쓴 글자를 내보내지 않는다 (CLAUDE.md 금지사항 7).
  *    분석 실패 · 전송 실패도 화면에 쓰지 않는다 (아이가 할 수 있는 일이 없다 — SPEC §6-1).
  * ⚠️ 분석 · PDF · 인쇄 · 서버 통신 · 파일 읽기는 전부 메인(window.api)이 한다 (CLAUDE.md 금지사항 2).
- * ⚠️ MOCK: 정밀 분석(main/mock/analysis.ts) · 서버(main/mock/server.ts)는 아직 mock이다.
+ * 분석은 실제(main/analysis.ts — 사이드카)이고, 서버는 설치판이면 설정 파일의 진짜 서버 · 개발 실행이면 가짜 서버(mock)로 시작한다 (2026-12-03).
  * ⚠️ 색 · 글꼴 · 배치는 임시 — 피그마 디자인이 오면 입힌다. 문구 · 아트 미확정 자리는 PLACEHOLDER.
  */
 
@@ -152,7 +152,7 @@ async function runPrint(
 
 /**
  * 서버 전송 (B · 분석 성공 시) — 인쇄와 나란히 돈다. 기다리지 않는다.
- * 실패해도 화면에 아무것도 띄우지 않고, 다시 보내려고 남기지도 않는다 (SPEC §6-1).
+ * 실패해도 화면에 아무것도 띄우지 않는다. 2026-12-02: 실패분은 메인이 result.json으로 하루 간격으로 다시 보낸다 (SPEC §6-1).
  * 네컷 이미지는 메인이 세션 폴더의 합성본을 직접 읽어 붙인다 — 여기서는 파일 경로를 넘기지 않는다.
  */
 async function sendReport(w: SessionWriter, request: SendReportRequest | null): Promise<void> {
@@ -163,7 +163,8 @@ async function sendReport(w: SessionWriter, request: SendReportRequest | null): 
   }
   w.patch({ reportSend: { status: 'sending' } })
   try {
-    // MOCK: main/server.ts가 지금은 mock 서버로 보낸다 (API 합의 전 — SPEC T-14)
+    // main/server.ts sendReport — 설치판은 설정 파일(kiosk.config.json)의 serverUrl로 보낸다 (없으면 실패로 남긴다 — 다시 보내기 대상).
+    // 개발 실행은 가짜 서버(mock)로 가고, 개발용 띠의 서버 스위치를 켰을 때만 진짜 서버로 간다 (2026-12-03 · config.ts serverTarget)
     const result = await window.api.server.sendReport(request)
     w.patch({ reportSend: { status: result.ok ? 'sent' : 'failed' } })
   } catch {
@@ -187,7 +188,7 @@ async function runPipeline(sessionId: string): Promise<void> {
     let observation: ObservationResult | null = null
     let reportText: ReportText | null = null
     try {
-      // MOCK: main/mock/analysis.ts — 파이썬 분석 프로그램으로 교체 예정 (scenario는 mock 전용 토글)
+      // main/analysis.ts — 사이드카 음소 판정 (scenario는 mock 전용 토글 — 실제 분석은 무시한다)
       const output = await window.api.analysis.run({
         sessionId,
         ageGroup,
@@ -204,12 +205,37 @@ async function runPipeline(sessionId: string): Promise<void> {
     }
     if (!w.alive()) return
 
+    const link = session.guardianLink
+    const lines = spoken ?? targetLinesFor(job, ageGroup)
+    const positiveMessage = positiveMessageFor('B', job).text
+    // 2026-12-02 — 분석 결과를 회차 폴더 result.json에 남긴다 (기기 안에만 · 보관 일수까지 · 실패분 다시 보내기용).
+    // 전송보다 먼저 — 전송 결과를 메인이 여기에 적는다. 남기기가 실패해도 전송 · 인쇄는 그대로 간다
+    await window.api.result
+      .save({
+        sessionId,
+        createdAt: session.createdAt ?? new Date().toISOString(),
+        ageGroup,
+        job,
+        lines,
+        speech: session.speech ?? [],
+        analysis: observation && reportText ? 'done' : 'failed',
+        ...(observation ? { observation } : {}),
+        ...(reportText ? { reportText } : {}),
+        positiveMessage,
+        ...(link?.email ? { email: link.email } : {}),
+      })
+      .catch((e: unknown) => console.warn('[P-07] 분석 결과 남기기 실패', e))
+    if (!w.alive()) return
+
     if (observation && reportText) {
-      const positiveMessage = positiveMessageFor('B', job).text
       w.patch({ analysis: { status: 'done', observation, reportText, positiveMessage } })
 
-      // ⚠️ 보내는 것은 아래 필드뿐이다 — 영상 · 받아쓰기 · cer · 파일 경로를 넣지 않는다 (CLAUDE.md 금지사항 4)
-      const link = session.guardianLink
+      // ⚠️ 여기서 넘기는 것은 아래 필드뿐이다 — 영상 · 받아쓰기 · cer · 파일 경로를 넣지 않는다 (CLAUDE.md 금지사항 4)
+      // 2026-12-02 결정: 남긴 녹음(최대 2개)과 키오스크가 만든 리포트 PDF도 같은 요청으로 보낸다.
+      //   · 녹음 — 메인이 위에서 남긴 result.json의 "남긴 녹음"만 직접 읽어 붙인다 (2026-12-03 · 여기서 경로를 넘기지 않는다).
+      //     그래서 result.json 남기기가 실패한 회차는 녹음 없이 나간다
+      //   · PDF — ⏳ 아직 빈 자리 표시 (V2_BUILD_CHECKLIST 10단계). reportText는 그 재료로 넘길 뿐 서버로는 보내지 않는다
+      //   영상 · 받아쓰기 · cer는 보내지 않는다
       const request: SendReportRequest | null = link
         ? {
             sessionId,
@@ -218,7 +244,7 @@ async function runPipeline(sessionId: string): Promise<void> {
             createdAt: session.createdAt ?? new Date().toISOString(),
             ageGroup,
             job,
-            lines: spoken ?? targetLinesFor(job, ageGroup),
+            lines,
             observation,
             positiveMessage,
             reportText,

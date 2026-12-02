@@ -9,11 +9,24 @@
  *     photo/   cut_01.jpg ... cut_04.jpg        ← 카메라 원본
  *     video/   capture.webm                     ← 촬영 장면 영상 (P-07 재생용 · 서버로 보내지 않는다)
  *     output/  fourcut.png · photo_4x6.pdf
+ *     result.json                               ← B · P-07 분석 결과 · 이메일 · 전송 상태 (2026-12-02 — retention.ts)
  *
- *   sessionId = YYYYMMDD-HHmmss-xxxx
+ *   sessionId = <kioskId>-YYYYMMDD-HHmmss-xxxx   (예: kiosk1-20261202-143005-a1b2 · PR #2부터 기계 이름 앞머리)
+ *               dev-YYYYMMDD-HHmmss-xxxx          (D-01 점검용 — 손님 회차가 아니다)
  *
- * ⚠️ 체험이 끝나면(M-03) 폴더 전체를 삭제한다 — PAGE_SPEC M-03 "세션 데이터 폐기"
+ * ⚠️ 회차 정리 (2026-12-02 — SPEC §10-2 · PAGE_SPEC M-03)
+ *    M-03 · 새 손님: result.json이 있는 B 회차는 photo/ · video/ · PDF만 지우고 목소리 · 네컷 · result.json은
+ *    보관 일수까지 남긴다 (finishSession). 그 밖(A · P-07 전에 끝난 B)은 폴더째 지운다.
+ *    보관 일수가 지난 회차 · 끝까지 못 간 회차는 retention.ts가 앱을 켤 때 · 새 손님 · 1시간 간격으로 지운다.
  *    D-01에서 만든 dev- 세션은 WAV 샘플 채집용이라 지우지 않는다.
+ *
+ * 2026-12-02 결정 (목소리 서버 전송 · 리포트 PDF는 키오스크가) — 녹음 전송은 2026-12-03 넣음 · PDF는 ⏳ 구현 전 (V2_BUILD_CHECKLIST 10단계)
+ *    · audio/ 의 남긴 녹음(문장마다 1개 · 최대 2개)은 B모드 P-07에서 서버로도 보낸다 (예전: 목소리는 기기 밖으로 나가지 않는다).
+ *      보내는 것은 result.json에 적힌 파일뿐이다 — audio/ 에 다른 .wav가 남아 있어도 보내지 않는다 (reportAudio.ts).
+ *      서버로 보낼 때의 파일 이름은 line_1.wav · line_2.wav (서버 API 설명) — 기기 안의 이름(01_police.wav …)은 그대로다.
+ *      기기 보관(최대 3일 뒤 자동 삭제)은 바뀌지 않는다. 버린 녹음(안 쓰는 쪽)은 보내지 않는다.
+ *    · 보호자 리포트 PDF를 키오스크가 만든다 — 둘 곳 · 파일 이름은 미정. ⚠️ 지금 stripTransient는 output/ 에서 fourcut.png 말고
+ *      전부 지운다 — 다시 보내기(3일 보관분) 때 PDF를 보관할지 다시 만들지는 미정.
  */
 
 import { app } from 'electron'
@@ -39,17 +52,31 @@ export function getDataRoot(): string {
   return dataRoot
 }
 
-export async function ensureDataRoot(): Promise<string> {
-  // 스파이크 동안에는 프로젝트 옆에 두어 WAV 샘플을 꺼내기 쉽게 한다.
-  // 운영 빌드에서는 userData 아래로 간다.
-  dataRoot =
-    process.env['MDV_DATA_DIR'] ??
-    (app.isPackaged
-      ? join(app.getPath('userData'), 'sessions')
-      : join(app.getAppPath(), 'sessions'))
+/** 기본 저장 위치 — 개발 실행은 프로젝트 옆(WAV 샘플을 꺼내기 쉽게), 설치판은 userData(숨김 폴더 AppData) 아래 */
+export function defaultDataRoot(): string {
+  return app.isPackaged
+    ? join(app.getPath('userData'), 'sessions')
+    : join(app.getAppPath(), 'sessions')
+}
 
-  await mkdir(dataRoot, { recursive: true })
-  return dataRoot
+/**
+ * 앱 시작 때 한 번 — 저장 폴더를 정한다. 순서: MDV_DATA_DIR → 관리자 화면에서 고른 폴더(settings.json) → 기본 위치.
+ * 고른 폴더를 쓸 수 없으면(디스크가 빠짐 등) 기본 위치로 돌아간다 — 손님을 막지 않는다.
+ */
+export async function ensureDataRoot(chosen?: string): Promise<string> {
+  const candidates = [process.env['MDV_DATA_DIR'], chosen, defaultDataRoot()].filter(
+    (d): d is string => typeof d === 'string' && d.trim() !== '',
+  )
+  for (const dir of candidates) {
+    try {
+      await mkdir(dir, { recursive: true })
+      dataRoot = resolve(dir)
+      return dataRoot
+    } catch (e) {
+      console.warn(`[storage] 저장 폴더를 쓸 수 없음 — ${dir} · ${(e as Error).message}`)
+    }
+  }
+  throw new Error('저장 폴더를 만들 수 없습니다')
 }
 
 function pad(n: number, width = 2): string {
@@ -77,16 +104,63 @@ export function pathsFor(sessionId: string): SessionPaths {
   }
 }
 
-export async function beginSession(prefix?: string): Promise<SessionPaths> {
-  // 손님 세션은 한 번에 하나뿐이다 — 새로 시작하기 전에 남은 것을 치운다 (D-01의 dev- 세션은 건드리지 않는다)
-  if (!prefix) await purgeLeftoverSessions()
+/** D-01 점검 세션의 앞머리 — 손님 회차가 아니다 (지우지 않는다 · 보관 목록에 없다) */
+export const DEV_PREFIX = 'dev'
 
+/** 진행 중인 손님 회차 — 정리 · 다시 보내기가 건드리지 않는다 */
+let activeSessionId: string | null = null
+
+export function getActiveSessionId(): string | null {
+  return activeSessionId
+}
+
+/**
+ * 새 손님을 받기 직전에 부른다 — 손님 회차는 한 번에 하나뿐이라, 그때까지 "진행 중"으로 남아 있던 회차는 끝난 것이다
+ * (화면이 정리를 못 부르고 넘어온 경우 — 새로 고침 등). 그래야 바로 뒤의 정리가 그 회차도 살펴본다.
+ */
+export function clearActiveSession(): void {
+  activeSessionId = null
+}
+
+/**
+ * 새 회차 폴더. 손님 회차는 한 번에 하나뿐이다.
+ * 이전 회차 정리 · 남은 폴더 정리는 부르는 쪽(ipc → retention.runCleanup)이 먼저 한다.
+ */
+export async function beginSession(prefix?: string): Promise<SessionPaths> {
   const paths = pathsFor(makeSessionId(prefix))
+  // 폴더를 만들기 **전에** 진행 중으로 올린다 — 그 사이에 도는 정리가 갓 만든 빈 폴더를 "끝까지 못 간 회차"로 지우지 않게
+  if (prefix !== DEV_PREFIX) activeSessionId = paths.sessionId
   await mkdir(paths.audioDir, { recursive: true })
   await mkdir(paths.photoDir, { recursive: true })
   await mkdir(paths.videoDir, { recursive: true })
   await mkdir(paths.outputDir, { recursive: true })
   return paths
+}
+
+/** 회차 폴더 이름에서 날짜를 읽는다 — 손님 회차가 아니면(dev- · 다른 폴더) null */
+const GUEST_DIR = /^(?:([a-z0-9]{1,8})-)?(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})-[0-9a-f]{4}$/i
+
+export function parseGuestDir(name: string): { startedAt: Date } | null {
+  const m = GUEST_DIR.exec(name)
+  if (!m || m[1]?.toLowerCase() === DEV_PREFIX) return null
+  const [y, mo, d, h, mi, s] = m.slice(2).map(Number) as [number, number, number, number, number, number]
+  return { startedAt: new Date(y, mo - 1, d, h, mi, s) }
+}
+
+/** B 회차의 분석 결과 파일 — 있으면 보관 대상 (retention.ts) */
+export const RESULT_FILE = 'result.json'
+
+export function resultPathFor(sessionId: string, root = dataRoot): string {
+  return join(root, sessionId, RESULT_FILE)
+}
+
+async function exists(path: string): Promise<boolean> {
+  try {
+    await stat(path)
+    return true
+  } catch {
+    return false
+  }
 }
 
 /** 렌더러가 넘긴 sessionId 가 폴더 이름 하나인지 확인한다 ('.' · '..' · 경로 구분자 · 빈 값 거부) */
@@ -108,41 +182,76 @@ export function insideDataRoot(path: string, what: string): string {
 /** Windows는 백신 · 색인이 파일을 잠깐 잡고 있으면 삭제가 실패한다 — 몇 번 다시 해 본다 */
 const RM_OPTIONS = { recursive: true, force: true, maxRetries: 5, retryDelay: 200 } as const
 
-/** M-03 — 로컬 WAV · 사진 · 영상 · PDF 삭제 */
+/** 폴더 하나를 통째로 지운다 (D-01 등) */
 export async function purgeSession(sessionId: string): Promise<void> {
   assertSessionId(sessionId, 'purgeSession')
   await rm(join(dataRoot, sessionId), RM_OPTIONS)
+  if (activeSessionId === sessionId) activeSessionId = null
 }
 
-/** 손님 세션 폴더 이름 (접두어 없는 것). dev- 로 시작하는 D-01 세션은 맞지 않는다 */
-const GUEST_SESSION_DIR = /^\d{8}-\d{6}-[0-9a-f]{4}$/
+/** 폴더를 지운다 (root는 지금 저장 폴더 또는 예전 저장 폴더) — retention.ts가 쓴다 */
+export async function removeSessionDir(root: string, sessionId: string): Promise<void> {
+  assertSessionId(sessionId, 'removeSessionDir')
+  await rm(join(root, sessionId), RM_OPTIONS)
+}
 
 /**
- * 끝까지 못 간 세션의 폴더(녹음 · 사진 · 영상)를 치운다.
- *
- * 세션 폴더는 M-03에서 지우지만, 체험 도중 앱이 꺼지거나(정전 · 종료 · 오류) 삭제가 실패하면
- * 그 폴더를 기억하는 곳이 없어 아이 데이터가 기기에 계속 남는다 (SPEC §6-1 · §10-2).
- * 그래서 앱을 시작할 때와 새 세션을 시작할 때(P-00) 남은 손님 세션 폴더를 지운다.
- *
- * **설치판에서만 지운다.** 개발 실행(kiosk/sessions)은 뽑아 본 네컷 · 점검용 파일을 남겨 두려고 건드리지 않는다.
- * 실패해도 앱 시작 · 다음 손님을 막지 않는다.
+ * M-03 · 새 손님 — 회차 정리 (2026-12-02 · SPEC §10-2)
+ *   result.json 있음 (B · P-07까지 감) → 개별 사진(photo/) · 촬영 영상(video/) · 인쇄용 PDF만 지운다.
+ *                                        목소리(audio/) · 네컷(output/fourcut.png) · result.json은 보관 일수까지.
+ *   없음 (A · P-07 전에 끝난 B)         → 폴더째 지운다.
  */
-export async function purgeLeftoverSessions(): Promise<void> {
-  if (!app.isPackaged) return
-  try {
-    const entries = await readdir(dataRoot, { withFileTypes: true })
-    for (const entry of entries) {
-      if (!entry.isDirectory() || !GUEST_SESSION_DIR.test(entry.name)) continue
-      try {
-        await rm(join(dataRoot, entry.name), RM_OPTIONS)
-        console.log(`[storage] 남은 세션 폴더 삭제: ${entry.name}`)
-      } catch (e) {
-        console.warn(`[storage] 남은 세션 폴더 삭제 실패: ${entry.name} — ${(e as Error).message}`)
-      }
-    }
-  } catch (e) {
-    console.warn(`[storage] 남은 세션 폴더 확인 실패 — ${(e as Error).message}`)
+export async function finishSession(sessionId: string): Promise<void> {
+  assertSessionId(sessionId, 'finishSession')
+  if (activeSessionId === sessionId) activeSessionId = null
+  const paths = pathsFor(sessionId)
+  if (!(await exists(paths.root))) return
+
+  if (!(await exists(resultPathFor(sessionId)))) {
+    await rm(paths.root, RM_OPTIONS)
+    return
   }
+  await stripTransient(dataRoot, sessionId)
+}
+
+/** 보관 회차의 네컷 — output/ 에서 이것만 남긴다 */
+const KEPT_OUTPUT_FILE = 'fourcut.png'
+
+/**
+ * 보관 회차에 남기지 않는 것을 지운다 — 개별 사진(photo/) · 촬영 영상(video/) · output/ 의 네컷 말고 전부(인쇄용 PDF 등).
+ * 여러 번 불러도 된다. 하나가 실패해도 나머지를 계속 지운다 (Windows — 백신 · 색인이 잠깐 잡고 있을 수 있다).
+ * M-03(finishSession)과 retention.runCleanup이 부른다 — P-07 직후 앱이 꺼져 M-03 정리를 못 한 회차도
+ * 다음 정리 때 여기서 지워진다 (그대로면 개별 사진 · 영상이 보관 일수 내내 남는다).
+ * @returns 지우지 못한 것이 있으면 false
+ */
+export async function stripTransient(root: string, sessionId: string): Promise<boolean> {
+  assertSessionId(sessionId, 'stripTransient')
+  const dir = join(root, sessionId)
+  let clean = true
+  for (const sub of ['photo', 'video']) {
+    try {
+      await rm(join(dir, sub), RM_OPTIONS)
+    } catch (e) {
+      clean = false
+      console.warn(`[storage] ${sessionId}/${sub} 삭제 실패 — ${(e as Error).message}`)
+    }
+  }
+  let names: string[] = []
+  try {
+    names = await readdir(join(dir, 'output'))
+  } catch {
+    /* output/ 이 없으면 지울 것도 없다 */
+  }
+  for (const name of names) {
+    if (name.toLowerCase() === KEPT_OUTPUT_FILE) continue
+    try {
+      await rm(join(dir, 'output', name), RM_OPTIONS)
+    } catch (e) {
+      clean = false
+      console.warn(`[storage] ${sessionId}/output/${name} 삭제 실패 — ${(e as Error).message}`)
+    }
+  }
+  return clean
 }
 
 // ────────────────────────────────────────────────────────────
@@ -317,7 +426,10 @@ export async function readVideo(path: string): Promise<ArrayBuffer> {
   return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer
 }
 
-/** 네컷 합성본의 고정 경로 — 서버 전송은 이 파일만 읽는다 (main/server.ts) */
+/**
+ * 네컷 합성본의 고정 경로 — 서버 전송이 읽는다 (main/server.ts)
+ * 2026-12-02 결정: 남긴 녹음도 읽어 보낸다 (2026-12-03 넣음 — server.ts readKeptAudios) · 키오스크가 만든 리포트 PDF는 ⏳ 구현 전
+ */
 export function composedPhotoPath(sessionId: string): string {
   assertSessionId(sessionId, 'composedPhotoPath')
   return join(pathsFor(sessionId).outputDir, 'fourcut.png')

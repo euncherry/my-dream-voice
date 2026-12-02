@@ -6,6 +6,7 @@
 import { useEffect, type ReactNode } from 'react'
 import { useSession, type ScreenId } from './store/session'
 import { D01HardwareCheck } from './screens/D01HardwareCheck'
+import { D02Admin } from './screens/D02Admin'
 import { P00Attract } from './screens/P00Attract'
 import { P01ModeSelect } from './screens/P01ModeSelect'
 import { P02Consent } from './screens/P02Consent'
@@ -21,6 +22,7 @@ import { DevBar } from './components/DevBar'
 
 const SCREENS: Record<ScreenId, () => ReactNode> = {
   'D-01': D01HardwareCheck,
+  'D-02': D02Admin,
   'P-00': P00Attract,
   'P-01': P01ModeSelect,
   'P-02': P02Consent,

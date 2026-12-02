@@ -1177,9 +1177,9 @@ export const SCRIPTS: Record<JobId, JobScript> = {
       '10-a': '같은 스튜디오. 두 아이가 신나서 박수를 친다 (소개 대사 "첫 번째 신호! …")',
       '11': '같은 스튜디오. 여자아이가 손가락 하나를 세우고 "한 번 더!" 웃고, 남자아이는 두 손을 모으고 기대하며 기다린다',
       '12': '같은 스튜디오. 두 아이가 얼굴 옆에 브이를 대고 화면(카메라)을 보며 귀여운 포즈',
-      '13': '같은 스튜디오. 남자아이가 한 손을 번쩍 들고 신나게 외치고, 여자아이는 두 아이 영상이 나오는 태블릿을 들어 보인다. 하트(좋아요)가 판 여기저기서 톡톡 뜬다 (하트는 앱) · 만 4 · 5세 문장 ②',
+      '13': '같은 스튜디오. 두 아이가 얼굴 옆에 브이를 대고 화면(카메라)을 보며 귀여운 포즈 (C-12와 같은 그림). 하트(좋아요)가 판 여기저기서 톡톡 뜬다 (하트는 앱) · 만 4 · 5세 문장 ②',
       '13b': '같은 스튜디오. 두 아이가 화면(카메라)을 향해 두 손 엄지 척, 하트(좋아요)가 판 여기저기서 톡톡 뜬다 (하트는 앱 — C-13과 같은 효과) · 만 6세 이상 문장 ② "구독이랑 좋아요, 부탁해요!"',
-      '14': '같은 스튜디오. 두 아이가 함께 브이, 꽃가루가 쏟아진다 (꽃가루는 앱 — 아이돌 S-14와 같은 효과)',
+      '14': '같은 스튜디오. 남자아이가 한 손을 번쩍 들고 신나게 외치고, 여자아이는 두 아이 영상이 나오는 태블릿을 들어 보인다. 꽃가루가 쏟아진다 (꽃가루는 앱 — 아이돌 S-14와 같은 효과)',
     },
     // 레이어 장면 (2026-12-01 C-01부터 — 다른 직업과 같은 방식: 배경 판 + 두 아이). 없는 장면은 임시 판.
     // 배경 bg-studio는 분홍 촬영 스튜디오 한 장 (링 조명 · 책장 · 흡음판 · 네온 헤드폰 · 모니터와 마이크가 있는 책상 · 가운데 둥근 러그 · 받은 그대로).
@@ -1189,7 +1189,7 @@ export const SCRIPTS: Record<JobId, JobScript> = {
       // (2026-12-01 그림 · 받은 그대로 — 초안의 "링 조명 · 삼각대 카메라"는 배경에 링 조명만 있다). 두 아이는 가운데 러그 위에 다른 직업처럼 크게 서고 머리가 판 위로 튀어나온다
       // 여자아이는 똥머리까지 있어 남자아이보다 커 보여 줄인다 — C-03 0.9배에 C-01 · C-10 0.96배 · C-02 0.92배로 화면에서 같은 크기로 보이게 (사용자 지정)
       '01': { bg: 'bg-studio', boy: 'boy-wave', girl: 'girl-wave', cast: CREATOR_CAST, scale: { girl: 0.96 } },
-      // 남자아이는 그림을 받을 때까지 C-01 손 흔들기(boy-wave) 그대로 (사용자 지정 — 여자아이 그림부터 받는다 · 받은 것: C-03 · C-03-2 · C-04 · C-04-2 두 손 모으고 게이지 쪽 boy-hope · C-05 · 09-b 두 주먹 응원 boy-cheer · C-06 손을 귀에 대고 마이크 쪽 boy-listen · C-08 · C-09 머리 긁적 boy-awkward · C-10 두 손 인사 boy-hello · C-13 한 손 번쩍 boy-raise · C-12 얼굴 옆 브이 boy-v · C-02 한 손 내밀기 boy-offer · C-11 두 손 모아 기다림 boy-wait)
+      // 남자아이는 그림을 받을 때까지 C-01 손 흔들기(boy-wave) 그대로 (사용자 지정 — 여자아이 그림부터 받는다 · 받은 것: C-03 · C-03-2 · C-04 · C-04-2 두 손 모으고 게이지 쪽 boy-hope · C-05 · 09-b 두 주먹 응원 boy-cheer · C-06 손을 귀에 대고 마이크 쪽 boy-listen · C-08 · C-09 머리 긁적 boy-awkward · C-10 두 손 인사 boy-hello · C-14 한 손 번쩍 boy-raise · C-12 얼굴 옆 브이 boy-v · C-02 한 손 내밀기 boy-offer · C-11 두 손 모아 기다림 boy-wait)
       // 여자아이가 한 손을 화면 밖 아이 쪽으로 내밀며 '너!' 하고 웃는다 (girl-offer) · 남자아이도 한 손을 펴서 화면 쪽으로 내민다 (boy-offer · 다른 손은 주머니)
       '02': { bg: 'bg-studio', boy: 'boy-offer', girl: 'girl-offer', cast: CREATOR_CAST, scale: { girl: 0.92 } },
       // 남자아이가 두 팔을 활짝 벌리고 신나서 (boy-open) · 여자아이가 검지 하나를 세우고 다른 손은 허리에 — '꼭!' 하고 설명하는 얼굴 (girl-point · 손가락 옆 노란 표시는 지움)
@@ -1229,9 +1229,8 @@ export const SCRIPTS: Record<JobId, JobScript> = {
       '10': { bg: 'bg-studio', boy: 'boy-hello', girl: 'girl-wave', cast: CREATOR_CAST, scale: { girl: 0.96 }, props: [CREATOR_CAMERA] },
       // 연결 대사 '와! 친구들이 우리 영상을 보러 왔어!' — 두 아이가 얼굴 옆에 브이를 대고 화면(카메라)을 보며 귀여운 포즈 (boy-v · girl-v)
       '12': { bg: 'bg-studio', boy: 'boy-v', girl: 'girl-v', cast: CREATOR_CAST, scale: { girl: 0.96 } },
-      // 문장 ② (만 4 · 5세) — 남자아이가 한 손을 번쩍 들고 자신 있게 "저요!" 하듯 외친다 (boy-raise) · 둘레에 하트(좋아요)가 둥실둥실 (hearts — 아이돌 S-10과 같은 효과).
-      // 여자아이는 두 아이 영상이 나오는 태블릿을 두 손으로 들어 보인다 (girl-tablet — '새로운 영상이 나왔어요!' · 초안의 '모니터 가리키기' 대신)
-      '13': { bg: 'bg-studio', boy: 'boy-raise', girl: 'girl-tablet', cast: CREATOR_CAST, scale: { girl: 0.96 }, hearts: { y: 0.4, scatter: true } },
+      // 문장 ② (만 4 · 5세) — C-12 브이 그림 그대로 (boy-v · girl-v · 2026-12-02 사용자 지정으로 C-14와 그림을 맞바꿈) · 둘레에 하트(좋아요)가 둥실둥실 (hearts — 아이돌 S-10과 같은 효과).
+      '13': { bg: 'bg-studio', boy: 'boy-v', girl: 'girl-v', cast: CREATOR_CAST, scale: { girl: 0.96 }, hearts: { y: 0.4, scatter: true } },
       // 문장 ② (만 6세 이상 '구독이랑 좋아요, 부탁해요!') — 두 아이가 화면(카메라)을 향해 두 손 엄지 척 (boy-thumbs · girl-thumbs) · 하트는 C-13과 같이 판 여기저기서 톡톡
       '13b': { bg: 'bg-studio', boy: 'boy-thumbs', girl: 'girl-thumbs', cast: CREATOR_CAST, scale: { girl: 0.96 }, hearts: { y: 0.4, scatter: true } },
       // 다시 말하기 '멋진 목소리!' → '마이크가 한 번 더 듣고 싶대.' — 여자아이가 검지 하나를 세우고 웃으며 "한 번 더!" (girl-again · 분홍 표시는 그림 그대로) · 남자아이는 두 손을 모으고 기대하며 기다린다 (boy-wait) · 게이지는 아이가 낸 만큼 찬 채
@@ -1239,8 +1238,8 @@ export const SCRIPTS: Record<JobId, JobScript> = {
       // 하이파이브 (C-07) — 크게 말했을 때 '좋아! 목소리가 마이크에 쏙 들어갔어!' · 통과 반응 '좋아!' · '멋져!'도 이 그림. 두 아이가 손을 맞댄 한 장 (pair-highfive · 받은 그림 그대로).
       // 마이크는 하이파이브 자리라 빠지고 게이지는 꽉 찬 채 반짝 (아이돌 · 경찰관과 같다) — 게이지는 여자아이 오른쪽 (CREATOR_GAUGE_HIGHFIVE). cast.boy · cast.girl은 말풍선 꼬리가 가리킬 두 머리 자리
       '07': { bg: 'bg-studio', pair: 'pair-highfive', cast: { pair: 0.5, boy: 0.37, girl: 0.61 }, gauge: 1, gaugeBox: CREATOR_GAUGE_HIGHFIVE, gaugeShine: true },
-      // 마무리 '영상 완성! 이제 크리에이터 사진을 찍으러 가자!' — C-12 브이 그림 그대로 (boy-v · girl-v) · 꽃가루가 쏟아진다 (confetti — 아이돌 S-14와 같은 그림 · 인물 뒤)
-      '14': { bg: 'bg-studio', boy: 'boy-v', girl: 'girl-v', cast: CREATOR_CAST, scale: { girl: 0.96 }, confetti: true },
+      // 마무리 '영상 완성! 이제 크리에이터 사진을 찍으러 가자!' — 남자아이가 한 손을 번쩍 들고 신나게 외치고 (boy-raise) 여자아이는 두 아이 영상이 나오는 태블릿을 두 손으로 들어 보인다 (girl-tablet — 완성된 영상 · 2026-12-02 사용자 지정으로 C-13과 그림을 맞바꿈) · 꽃가루가 쏟아진다 (confetti — 아이돌 S-14와 같은 그림 · 인물 뒤)
+      '14': { bg: 'bg-studio', boy: 'boy-raise', girl: 'girl-tablet', cast: CREATOR_CAST, scale: { girl: 0.96 }, confetti: true },
     },
   },
 }

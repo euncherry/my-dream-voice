@@ -259,3 +259,15 @@
   background: rgba(16, 18, 22, 0.85);
   border-radius: 10px;
 }
+
+/* D-02 [관리자] 들어가는 자리 — 왼쪽 위 모서리, 보이지 않음 (2026-12-02 · PAGE_SPEC P-00) */
+.p00-admin-corner {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 200px;
+  height: 200px;
+  z-index: 50;
+  background: transparent;
+  -webkit-tap-highlight-color: transparent;
+}

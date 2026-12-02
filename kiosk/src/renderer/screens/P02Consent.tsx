@@ -28,7 +28,7 @@
  *    [자세히] · [전문 보기] 창 안은 PLACEHOLDER다. 임의로 약관 문구를 써 넣지 않는다.
  */
 
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { TAP_GUARD_MS } from '@shared/constants'
 import type { Consents } from '@shared/types'
 import { BackButton } from '../components/BackButton'
@@ -49,13 +49,27 @@ interface ConsentItem {
   key: ConsentKey
   /** 체크 항목 문구 — 시안 문구 (PAGE_SPEC P-02의 세 항목) */
   label: string
-  /** 덧붙임 말 — 줄에는 없고 [자세히] 창에 보인다 */
-  desc?: string
+  /** 덧붙임 말 — 줄에는 없고 [자세히] 창에 보인다. 보관 일수가 들어가는 문구는 함수 (관리자 화면에서 바꾼 값을 그대로 쓴다) */
+  desc?: string | ((retentionDays: number) => string)
 }
+
+/** 보관 일수를 아직 못 읽었을 때 — 기본값 (main/settings.ts RETENTION_DAYS_DEFAULT) */
+const RETENTION_DAYS_FALLBACK = 3
 
 const ITEMS: ConsentItem[] = [
   { key: 'guardian', label: '보호자와 함께 체험합니다.' },
-  { key: 'voice', label: '목소리 녹음·분석에 동의합니다.' },
+  {
+    key: 'voice',
+    label: '목소리 녹음·분석에 동의합니다.',
+    // 2026-12-02 필수 동의에 기기 보관을 넣었다 (SPEC §10-2 · PAGE_SPEC P-02 "3일 보관") — ⚠️ 임시 문구 · 법무 확인 (T-7)
+    // 2026-12-02 목소리 서버 전송을 필수 동의에 넣었다 — 남긴 녹음(문장마다 1개 · 최대 2개)을 리포트 · 네컷 사진과 함께 서버로 보내 보관한다
+    //   (예전: 목소리는 기기 밖으로 나가지 않는다). 서버 보관 목적 · 기간 = 리포트 내용 확인 · 문의 대응 · 최대 1달 (2026-12-02 사용자 — 임시 · 서버가 실제로 1달 뒤 지우는지는 백엔드 확인 필요 · SPEC §10 · T-7) · 임시 문구 · 법무 확인
+    //   2026-12-03 녹음을 보내는 코드를 넣었다 — 회차 기록에 "남긴 녹음"으로 적힌 것만 · line_1.wav · line_2.wav (main/reportAudio.ts)
+    // 일수는 관리자 화면(D-02)에서 바꾼 값을 그대로 넣는다 — 화면에 적힌 기간과 실제 보관 기간이 어긋나지 않게.
+    // 이미 남긴 회차는 그때 동의한 일수를 넘기지 않는다 (main/retention.ts expiresAtOf)
+    desc: (days) =>
+      `[임시 문구 · 법무 확인 전] 목소리 녹음(문장마다 1개 · 최대 2개)은 리포트 · 네컷 사진과 함께 서버로 보내, 리포트 내용 확인 · 문의 대응을 위해 최대 1달 보관한 뒤 지워요. 또 리포트 전송이 실패했을 때 다시 보내기 위해, 목소리 녹음 · 분석 결과(받아쓴 글자 포함) · 보호자 이메일 · 네컷 사진을 이 기기에 최대 ${days}일 보관한 뒤 자동으로 지워요. 동의하지 않으면 목소리 리포트 체험은 할 수 없어요 (사진만 찍기는 할 수 있어요).`,
+  },
   {
     key: 'photo',
     label: '사진 촬영·촬영 영상에 동의합니다.',
@@ -115,6 +129,21 @@ export function P02Consent(): ReactNode {
   const docJustChanged = (): boolean => performance.now() - docChangedAt.current < TAP_GUARD_MS
 
   const allChecked = ITEMS.every((item) => checked[item.key])
+
+  // 보관 일수 — 관리자 화면에서 바꾼 값 (메인이 알려 준다)
+  const [retentionDays, setRetentionDays] = useState(RETENTION_DAYS_FALLBACK)
+  useEffect(() => {
+    let alive = true
+    void window.api.system.envInfo().then(
+      (env) => {
+        if (alive) setRetentionDays(env.retentionDays)
+      },
+      () => undefined,
+    )
+    return () => {
+      alive = false
+    }
+  }, [])
   const showWarn = warnCount > 0 && !allChecked
 
   function showDoc(next: DocId | null): void {
@@ -241,7 +270,11 @@ export function P02Consent(): ReactNode {
             >
               <div className="p02-doc__panel">
                 <strong className="p02-doc__title">{openItem?.label ?? FULL_DOC_TITLE}</strong>
-                {openItem?.desc && <p className="p02-doc__desc">{openItem.desc}</p>}
+                {openItem?.desc && (
+                  <p className="p02-doc__desc">
+                    {typeof openItem.desc === 'function' ? openItem.desc(retentionDays) : openItem.desc}
+                  </p>
+                )}
                 <div className="p02-doc__body">
                   <Placeholder
                     label="동의 문구 전문 미확정 — 법무 검토 (SPEC T-7)"

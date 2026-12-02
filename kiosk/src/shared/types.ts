@@ -4,8 +4,8 @@
  * 메인 · preload · 렌더러가 함께 쓰는 단일 정의.
  * 기준: PAGE_SPEC.md §5(세션 데이터 모델) · SPEC.md §6-2(서버로 보내는 데이터) · V2_PLAN.md §1
  *
- * 분석(파이썬 별도 프로그램 — faster-whisper 받아쓰기 · 정밀 분석)은 아직 mock이다.
- * 나중에 붙는 프로그램은 여기의 SttRequest/SttResult · AnalysisInput/AnalysisOutput을 그대로 채운다.
+ * 받아쓰기 · 음소 판정은 파이썬 사이드카(faster-whisper)가 한다 — 정밀 분석(스펙트로그램 · 피치)은 아직 없다 (SPEC T-4).
+ * 여기의 SttRequest/SttResult · AnalysisInput/AnalysisOutput을 그대로 채운다.
  */
 
 // ────────────────────────────────────────────────────────────
@@ -113,7 +113,10 @@ export interface ObservationResult {
   sounds: SoundObservation[]
   /** 하나라도 different면 리포트에 '가능한 이유 + 연습 문장' 섹션이 붙는다 */
   hasDifferent: boolean
-  /** 모든 소리가 판단 보류 — 표시해서 보내면 서버가 안내 리포트를 보낸다 (SPEC §6-5) */
+  /**
+   * 모든 소리가 판단 보류 — 표시해서(allSkipped) 보낸다 (SPEC §6-5 · 예전: 표시해서 보내면 서버가 안내 리포트를 보낸다)
+   * 2026-12-02 결정: 리포트 PDF를 키오스크가 만들게 되어, 이때의 안내 리포트 문구도 키오스크가 정해야 한다 — 문구 미정 · ⏳ 구현 전
+   */
   allSkipped: boolean
 }
 
@@ -146,7 +149,7 @@ export interface SpeechFeature {
  */
 
 // ────────────────────────────────────────────────────────────
-// 5. 리포트 문구 완성본 (키오스크가 완성해서 보낸다 — SPEC §4-2 · §6-2)
+// 5. 리포트 문구 완성본 (키오스크가 완성한다 — P-07 미리보기 · 리포트 PDF 재료. 문구 자체는 서버로 보내지 않는다 (2026-12-03) — SPEC §4-2 · §6-2)
 // ────────────────────────────────────────────────────────────
 
 export interface ReportSection {
@@ -157,6 +160,7 @@ export interface ReportSection {
 
 /**
  * 메일 리포트와 P-07 미리보기에 **똑같이** 쓰이는 문구.
+ * 2026-12-02 결정: 리포트 PDF도 키오스크가 이 문구로 직접 만든다 (예전: 서버가 만든다) — ⏳ 구현 전 (V2_BUILD_CHECKLIST 10단계)
  * 1~5(header · job · spoken · sounds · why)는 미리보기에도 나오고,
  * observation 이하는 아이 화면에서 가린다 (CLAUDE.md 금지사항 7 · SPEC T-16).
  */
@@ -203,11 +207,11 @@ export interface Consents {
   photo: true
 }
 
-/** P-02a — 보호자 이메일 확인 후 로컬에 저장. P-07 complete 때 같이 전송하고 버린다. */
+/** P-02a — 보호자 이메일 확인 후 로컬에 저장. P-07 complete 때 같이 전송하고, 기기 result.json에 보관 일수까지 둔다 (2026-12-02). */
 export interface GuardianLink {
   /** P-07 complete URL에 쓰는 세션 번호 (카카오 로그인 돌아오면 서버 발급 토큰으로 교체) */
   sessionToken: string
-  /** P-07 complete data에 포함 — 서버 전송 후 버린다. 파일·로그에 쓰지 않는다 */
+  /** P-07 complete data에 포함 — 기기에는 result.json에만 보관 일수까지 (2026-12-02 — 예전: 서버 전송 후 버린다). 로그에 쓰지 않는다 */
   email: string
   linkedAt: string
 }
@@ -216,7 +220,11 @@ export interface GuardianLink {
 export interface SpeechPart {
   /** 이 구간의 목표 글자 */
   text: string
-  /** 남긴 녹음 (다시 말했으면 인식률이 높은 쪽) · 둘 다 무음이면 없음 */
+  /**
+   * 남긴 녹음 (다시 말했으면 인식률이 높은 쪽) · 둘 다 무음이면 없음
+   * 2026-12-02 결정: 이 녹음(문장마다 1개 · 최대 2개)을 서버로도 보낸다 — 2026-12-03 넣음 (main/reportAudio.ts ·
+   *   메인이 회차 기록 result.json에 적힌 파일만 읽는다). 버린 쪽은 보내지 않는다
+   */
   wav?: string
   /** 받아쓰기 — P-07 정밀 분석에도 쓴다. 서버로 보내지 않는다 */
   transcript?: string
@@ -236,7 +244,7 @@ export interface AnalysisState {
   status: 'running' | 'done' | 'failed'
   /** 전부 판단 보류일 수 있다 */
   observation?: ObservationResult
-  /** 서버로 보내고, P-07 미리보기에도 쓴다 */
+  /** P-07 미리보기 · 리포트 PDF 재료 — 서버로는 보내지 않는다 (2026-12-03 — 서버 필드 표에 없다) */
   reportText?: ReportText
   positiveMessage?: string
 }
@@ -269,7 +277,7 @@ export interface Session {
 }
 
 // ────────────────────────────────────────────────────────────
-// 7. 받아쓰기 (STT) — P-05에서 녹음마다 (⚠️ 지금은 mock)
+// 7. 받아쓰기 (STT) — P-05에서 녹음마다 (main/stt.ts — 사이드카)
 // ────────────────────────────────────────────────────────────
 
 /** ⚠️ MOCK 전용 — 실제 받아쓰기 프로그램은 이 값을 무시한다 */
@@ -301,7 +309,7 @@ export interface SttResult {
 }
 
 // ────────────────────────────────────────────────────────────
-// 8. 정밀 분석 — P-07에서 촬영 뒤 (⚠️ 지금은 mock)
+// 8. 정밀 분석 — P-07에서 촬영 뒤 (main/analysis.ts — 사이드카 음소 판정)
 // ────────────────────────────────────────────────────────────
 
 /** ⚠️ MOCK 전용 — 리포트 갈래를 모두 확인하기 위한 시나리오 토글 */
@@ -309,7 +317,7 @@ export type AnalysisScenario =
   | 'random'
   | 'all-well'
   | 'some-different'
-  /** 전부 판단 보류 → 서버 안내 리포트 경로 */
+  /** 전부 판단 보류 → 안내 리포트 경로 */
   | 'all-skipped'
   /** 분석 실패 → 미리보기 없이 인쇄 경로 */
   | 'fail'
@@ -348,6 +356,29 @@ export interface EnvInfo {
   packaged: boolean
   /** P-07 인쇄 기본값 — 설치판은 real, 개발 실행은 fake (MDV_PRINT로 덮어쓴다) */
   printMode: PrintMode
+  /** B 회차를 기기에 두는 일수 — P-02 동의 문구에 그대로 쓴다 (관리자 화면에서 바꾼 값) */
+  retentionDays: number
+  /** exe 옆 kiosk.config.json 상태 — D-01 · D-02 경고용 (2026-12-02) */
+  config: ConfigStatus
+}
+
+/** kiosk.config.json 상태 — 값 자체(비밀번호)는 렌더러로 보내지 않는다 */
+export interface ConfigStatus {
+  /** 파일을 찾았는가 */
+  found: boolean
+  /** 읽은 파일 (못 찾았으면 첫 번째로 찾아본 자리) */
+  path: string
+  /** 찾아본 자리 전부 — 설치 폴더(exe 옆) · 앱 데이터 폴더 */
+  searched: string[]
+  /** 고쳐야 할 것 — 파일은 있는데 못 읽음 · 쓸 수 없는 kioskId · 화면 숫자판으로 못 치는 비밀번호 등 (D-01 · D-02에 띄운다) */
+  problems: string[]
+  kioskId: string
+  /** 설정 파일에 적힌 서버 주소 — 없으면 가짜 서버(mock). 설치판은 주소가 없으면 전송이 실패로 남는다 */
+  serverUrl?: string
+  /** 지금 어느 서버로 보내나 — 개발 실행은 주소가 있어도 가짜로 시작한다 (개발용 띠의 서버 스위치 · 2026-12-03) */
+  serverTarget: ServerTarget
+  /** 관리자 비밀번호가 들어 있는가 (D-02를 열 수 있는가) */
+  hasAdminPassword: boolean
 }
 
 /** fake = 종이를 쓰지 않고 인쇄 시간만 흉내 낸다. 화면에 반드시 표시한다 */
@@ -535,8 +566,9 @@ export interface PrintResult {
 }
 
 // ────────────────────────────────────────────────────────────
-// 12. 백엔드 서버 (SPEC §6 — ⚠️ API 합의 전(T-14)이라 지금은 mock 응답)
-//     키오스크 몫: 세션 열기 → 데이터 보내기 → 세션 닫기
+// 12. 백엔드 서버 (SPEC §6 — 2026-12-02 PR #2: 실제 서버의 complete 하나 · 개발 실행은 가짜 서버(mock)로 시작하고 개발용 띠의 서버 스위치를 켜야 진짜 (2026-12-03 · main/config.ts serverTarget) — 예전: API 합의 전(T-14)이라 mock)
+//     키오스크 몫: 회차 만들기 → 리포트 PDF 만들기(⏳ 구현 전) → 네컷 · PDF · 데이터 · 남긴 녹음 보내기 (SPEC §6-1)
+//     (2026-12-02 — 예전: 세션 열기 → 데이터 보내기 → 세션 닫기. 서버 세션 열기 · 닫기는 없다)
 // ────────────────────────────────────────────────────────────
 
 /** 서버 요청이 실패한 까닭 — 개발자용. 아이 화면에는 그대로 내보내지 않는다 */
@@ -547,14 +579,15 @@ export type ServerResult<T = unknown> =
   | { ok: false; reason: ServerFailReason; error?: string }
 
 /**
- * P-02a 주소 확인 창의 [맞아요] — 보호자 이메일과 함께 세션을 연다 (SPEC §6-4 · 2026-11-24 이메일만).
- * 이메일은 보낸 뒤 기기에 남기지 않는다 (로그에도 쓰지 않는다)
+ * P-02a 주소 확인 창의 [맞아요] — 이메일 형식만 확인하고 이 회차에 붙여 둔다. 서버를 부르지 않는다 (SPEC §6-4 · 2026-12-02 PR #2 —
+ *   예전: 보호자 이메일과 함께 서버 세션을 연다). 가짜 서버로 보내는 개발 실행에서만 가짜 서버가 세션을 여는 흉내를 낸다.
+ * 이메일은 P-07 complete의 data에 실어 보내고, B모드는 기기 result.json에 최대 3일 둔다 (2026-12-02 — 예전: 보낸 뒤 기기에 남기지 않는다). 로그에는 쓰지 않는다
  */
 export interface OpenSessionRequest {
   email: string
 }
 
-/** 세션 열기 — 서버가 세션 번호를 준다 */
+/** P-02a 결과 — 실제 서버 경로는 서버를 부르지 않고 'local'을 돌려준다 (회차 번호는 키오스크의 sessionId · 2026-12-02 PR #2 — 예전: 서버가 세션 번호를 준다). mock 경로만 가짜 번호를 준다 */
 export type OpenSessionResult = ServerResult<{
   sessionToken: string
 }>
@@ -566,7 +599,7 @@ export type OpenSessionResult = ServerResult<{
 export interface SendReportRequest {
   sessionId: string
   sessionToken: string
-  /** P-07 complete data에 포함 — 서버 전송 후 버린다 */
+  /** P-07 complete data에 포함 — 기기에는 result.json에만 보관 일수까지 (2026-12-02 — 예전: 서버 전송 후 버린다) */
   email: string
   createdAt: string
   ageGroup: AgeGroup
@@ -575,13 +608,27 @@ export interface SendReportRequest {
   lines: string[]
   observation: ObservationResult
   positiveMessage: string
+  /**
+   * 리포트 문구 — ⚠️ 서버로 보내지 않는다 (2026-12-02 사용자 — 서버 필드 표에 없다 · 2026-12-03 전송에서 뺌).
+   * 메인이 리포트 PDF를 만들 때 쓸 재료라 요청에는 남겨 둔다 (V2_BUILD_CHECKLIST 10단계 — 아직 쓰는 곳이 없다)
+   */
   reportText: ReportText
 }
 
 /**
  * 메인 → 서버: 실제로 나가는 데이터 (SPEC §6-2).
- * ⚠️ 여기에 없는 것은 나가지 않는다 — 원본 WAV · 개별 사진 · 촬영 영상 · 인식된 글자 · 점수 금지
+ * ⚠️ 이 표(JSON)에 없는 것은 data로 나가지 않는다 — 개별 사진 · 촬영 영상 · 인식된 글자 · 점수를 보내지 않는다
  *    (CLAUDE.md 금지사항 4 · 9). 보호자 이메일도 넣지 않는다.
+ *    이 표는 가짜 서버(mock)로 가는 JSON이다. 실제 서버 길(server.ts sendReportHttp)은 같은 필드를 multipart `data`로 싣고
+ *    (이메일 포함 · kioskId · sessionToken · fourcut은 빼고 · sessionId는 data가 아니라 주소에), 네컷은 `photo` 파일로 보낸다.
+ * 2026-12-02 결정 (목소리 서버 전송 · 리포트 PDF는 키오스크가): 실제 서버 길은 남긴 녹음(문장마다 1개 · 최대 2개 — multipart `audios` ·
+ *    파일 이름 line_1.wav · line_2.wav)과 키오스크가 만든 리포트 PDF(multipart `pdf` · 서버 필수)도 같은 P-07 요청으로 보낸다
+ *    (예전: 원본 WAV 전송 금지 · PDF는 서버가 만든다).
+ *    · 녹음 — 2026-12-03 넣음: 회차 기록(result.json)에 "남긴 녹음"으로 적힌 것만 (main/reportAudio.ts)
+ *    · PDF — ⏳ 아직 빈 자리 표시만 보낸다 (V2_BUILD_CHECKLIST 10단계)
+ *    · 리포트 문구(reportText)는 어느 길로도 보내지 않는다 (2026-12-03 뺌 — 서버 필드 표에 없다)
+ *    여전히 보내지 않는 것: 개별 사진 4장 · 촬영 영상 · 인식된 글자 · 점수 · 버린 녹음
+ *    (2026-12-02 사용자 확인 — 점수는 보내지 않는다).
  */
 export interface ReportPayload {
   sessionToken: string
@@ -592,15 +639,144 @@ export interface ReportPayload {
   job: JobId
   lines: string[]
   observations: SoundObservation[]
-  /** 모든 소리가 판단 보류 — 서버가 안내 리포트를 보낸다 (SPEC §6-5) */
+  /** 모든 소리가 판단 보류 (SPEC §6-5) — 2026-12-02 결정: 안내 리포트 PDF도 키오스크가 만든다 · 문구 미정 · ⏳ 구현 전 (예전: 서버가 안내 리포트를 보낸다) */
   allSkipped: boolean
   positiveMessage: string
-  reportText: ReportText
   /** 네컷 이미지 (JPEG) base64 */
   fourcut: string
 }
 
-export type SendReportResult = ServerResult
+/** target — 이번에 실제로 어느 쪽으로 보냈나 (회차 기록에 적어 다시 보내기가 섞이지 않게 한다 · 2026-12-03) */
+export type SendReportResult = ServerResult & { target?: ServerTarget }
+
+// ────────────────────────────────────────────────────────────
+// B모드 기기 보관 · 다시 보내기 · 관리자 화면 (2026-12-02 — SPEC §6-1 · §10-2 · PAGE_SPEC D-02)
+// ────────────────────────────────────────────────────────────
+
+/** 보관 회차의 전송 상태 — none: 보낼 것이 없다(분석 실패 · 이메일 없음) */
+export type RetainedSendStatus = 'pending' | 'sent' | 'failed' | 'none'
+
+/**
+ * 렌더러 → 메인: P-07 분석이 끝나면(성공 · 실패 모두) 회차 폴더에 result.json을 남긴다.
+ * ⚠️ 기기 안에만 남는다 — 서버로 보내는 길(SendReportRequest)과 따로 둔다 (받아쓰기 · cer는 서버로 가지 않는다)
+ *    2026-12-02 결정: result.json은 그대로 기기 안에만 남지만, 남긴 녹음 파일(최대 2개)은 서버로도 보낸다 — 2026-12-03 넣음.
+ *    ⚠️ 여기에 적힌 녹음(speech의 wav)이 곧 "서버로 보낼 녹음"이다 — 메인이 result.json의 이 목록만 보고 고른다 (main/reportAudio.ts)
+ */
+export interface SaveResultRequest {
+  sessionId: string
+  createdAt: string
+  ageGroup: AgeGroup
+  job: JobId
+  /** 타깃 문장 2개 */
+  lines: string[]
+  /** P-05 결과 — 받아쓰기 · cer · 다시 말했는지 · 남긴 녹음 (메인이 파일 이름만 남긴다) */
+  speech: SpeechLine[]
+  analysis: 'done' | 'failed'
+  observation?: ObservationResult
+  reportText?: ReportText
+  positiveMessage?: string
+  /** P-02a 보호자 이메일 — 다시 보내기에 쓴다 (보관 일수까지) */
+  email?: string
+}
+
+/** 회차 폴더의 result.json — 보관 일수가 지나면 폴더째 지운다 */
+export interface SessionResultRecord {
+  version: 1
+  sessionId: string
+  /** 남긴 시각 — 보관 일수를 여기서 센다 */
+  savedAt: string
+  /** 남길 때의 보관 일수 (그 보호자가 동의한 기간) — 설정을 올려도 이 회차는 이 일수를 넘기지 않는다 */
+  retentionDays?: number
+  createdAt: string
+  ageGroup: AgeGroup
+  job: JobId
+  lines: string[]
+  speech: {
+    line: string
+    text: string
+    transcript?: string
+    cer?: number
+    retried: boolean
+    /** 회차 폴더 audio/ 안의 파일 이름 */
+    wav?: string
+  }[]
+  analysis: 'done' | 'failed'
+  observation?: ObservationResult
+  reportText?: ReportText
+  positiveMessage?: string
+  email?: string
+  send: {
+    status: RetainedSendStatus
+    attempts: number
+    lastAttemptAt?: string
+    lastReason?: ServerFailReason
+    sentAt?: string
+    /**
+     * 이 회차가 어느 서버의 것인가 (2026-12-03) — 남길 때의 서버, 보낸 뒤에는 마지막으로 보낸 서버. 설치판은 늘 'real'.
+     * 개발 실행의 다시 보내기는 지금 서버와 같은 것만 보낸다 (retention.ts) — 없으면(예전 기록) 개발 실행에서는 다시 보내지 않는다
+     */
+    target?: ServerTarget
+  }
+}
+
+/** D-02 보관 목록 한 줄 — 관찰 결과 · 받아쓰기는 넣지 않는다 (PAGE_SPEC D-02 주의) */
+export interface RetainedItem {
+  sessionId: string
+  savedAt: string
+  /** 이 시각이 지나면 지운다 */
+  expiresAt: string
+  ageGroup: AgeGroup
+  job: JobId
+  analysis: 'done' | 'failed'
+  send: RetainedSendStatus
+  attempts: number
+  lastAttemptAt?: string
+  /** 가린 이메일 (pa***@gmail.com) */
+  emailMasked?: string
+  /** 지금 저장 폴더가 아닌 곳(예전 폴더 · 기본 위치)에 남은 것 — 보관 일수대로 지우고, 못 보낸 것은 거기서도 다시 보낸다 */
+  inPastFolder: boolean
+}
+
+export interface AdminStatus {
+  config: ConfigStatus
+  retentionDays: number
+  /** 지금 쓰는 저장 폴더 */
+  dataDir: string
+  /** 바꿔 둔 폴더 — 다시 시작하면 적용 (없으면 undefined) */
+  pendingDataDir?: string
+  /** 다음 자동 지우기 (1시간 간격) · 다음 자동 다시 보내기 (하루 간격) */
+  nextCleanupAt?: string
+  nextResendAt?: string
+  items: RetainedItem[]
+}
+
+export type AdminUnlockResult = { ok: true } | { ok: false; waitSeconds?: number }
+
+export interface AdminResendSummary {
+  tried: number
+  sent: number
+  failed: number
+  /** 개발 실행에서만 — 지금 서버(가짜/진짜)의 것이 아니라서 건너뛴 회차 */
+  otherServer?: number
+}
+
+export type AdminChooseDirResult =
+  | { ok: true; dataDir: string; restartNeeded: true }
+  | { ok: false; canceled?: true; error?: string }
+
+/** 어느 서버로 보내나 — mock: 앱 안의 가짜 서버(메일이 나가지 않는다) · real: 설정 파일의 진짜 서버 */
+export type ServerTarget = 'mock' | 'real'
+
+/** 개발용 띠의 서버 스위치 상태 (2026-12-03 · main/config.ts) */
+export interface ServerTargetState {
+  target: ServerTarget
+  /** 설치판인가 — 설치판은 늘 설정 파일대로이고 스위치를 듣지 않는다 */
+  packaged: boolean
+  /** 바꿀 수 있는가 — 개발 실행이고 설정 파일에 주소가 있을 때만 */
+  switchable: boolean
+  /** 설정 파일의 서버 주소 — 개발 실행에서만 준다 (설치판은 관리자 화면에서만 보인다). 없으면 진짜로 바꿀 수 없다 */
+  url?: string
+}
 
 /** ⚠️ MOCK 전용 — 개발용 서버 흉내 조작 (DevBar · P-02a 개발용 버튼) */
 export interface MockServerState {
@@ -621,8 +797,22 @@ export const IPC = {
   SYSTEM_REVEAL_PATH: 'system:revealPath',
 
   SESSION_BEGIN: 'session:begin',
-  /** M-03 — 로컬 WAV · 사진 · 영상 · PDF 삭제 */
+  /** 세션 폴더 전체 삭제 (손님 회차는 SESSION_FINISH) */
   SESSION_PURGE: 'session:purge',
+  /** M-03 · 새 손님 — 회차 정리: result.json 있는 B 회차는 개별 사진 · 영상 · PDF만, 나머지는 폴더째 (2026-12-02) */
+  SESSION_FINISH: 'session:finish',
+  /** P-07 — 분석 결과를 회차 폴더 result.json에 남긴다 (B · 보관 일수까지) */
+  RESULT_SAVE: 'result:save',
+
+  /** D-02 [관리자] (2026-12-02) — 비밀번호 확인 뒤 10분 동안만 나머지가 열린다 */
+  ADMIN_UNLOCK: 'admin:unlock',
+  ADMIN_LOCK: 'admin:lock',
+  ADMIN_STATUS: 'admin:status',
+  ADMIN_SET_RETENTION: 'admin:setRetention',
+  ADMIN_CHOOSE_DATA_DIR: 'admin:chooseDataDir',
+  ADMIN_RESEND_NOW: 'admin:resendNow',
+  ADMIN_DELETE_ALL: 'admin:deleteAll',
+  ADMIN_RESTART: 'admin:restart',
 
   RECORDING_SAVE_WAV: 'recording:saveWav',
   /** D-01 — 저장된 WAV를 되읽어 청음 확인 */
@@ -630,7 +820,7 @@ export const IPC = {
   /** P-05 — 다시 말하기로 안 쓰게 된 녹음을 바로 지운다 */
   RECORDING_DELETE_WAV: 'recording:deleteWav',
 
-  /** ⚠️ MOCK: main/mock/stt.ts — 파이썬 받아쓰기 프로그램으로 교체 예정 */
+  /** main/stt.ts — 파이썬 사이드카(faster-whisper)로 받아쓴다 */
   STT_TRANSCRIBE: 'stt:transcribe',
 
   PHOTO_SAVE: 'photo:save',
@@ -656,18 +846,21 @@ export const IPC = {
   /** 메인 → 렌더러 푸시 (handle이 아니라 send) */
   CAMERA_EVENT: 'camera:event',
 
-  /** ⚠️ MOCK: main/mock/analysis.ts — 파이썬 분석 프로그램으로 교체 예정 */
+  /** main/analysis.ts — 사이드카 음소 판정 · 문장마다 */
   ANALYSIS_RUN: 'analysis:run',
 
   PRINT_SILENT: 'print:silent',
 
-  // ── 백엔드 서버 (⚠️ 지금은 mock 응답 — main/server.ts) ──
+  // ── 백엔드 서버 (main/server.ts — 진짜 서버 또는 가짜 서버(mock) · main/config.ts serverTarget) ──
   SERVER_OPEN_SESSION: 'server:openSession',
   SERVER_SEND_REPORT: 'server:sendReport',
   SERVER_CLOSE_SESSION: 'server:closeSession',
   /** ⚠️ MOCK 전용 — 서버 연결 끊김 흉내 */
   SERVER_MOCK_GET: 'server:mockGet',
   SERVER_MOCK_SET: 'server:mockSet',
+  /** 개발용 띠의 서버 스위치 — 가짜 / 진짜 (개발 실행에서만 바뀐다) */
+  SERVER_TARGET_GET: 'server:targetGet',
+  SERVER_TARGET_SET: 'server:targetSet',
 } as const
 
 export type IpcChannel = (typeof IPC)[keyof typeof IPC]
@@ -688,6 +881,23 @@ export interface KioskApi {
     begin(prefix?: string): Promise<SessionPaths>
     /** 세션 폴더 전체 삭제 */
     purge(sessionId: string): Promise<void>
+    /** M-03 · 새 손님 — 회차 정리 (B 보관분은 남긴다) */
+    finish(sessionId: string): Promise<void>
+  }
+  result: {
+    /** P-07 — 분석 결과를 회차 폴더에 남긴다 (B) */
+    save(req: SaveResultRequest): Promise<void>
+  }
+  admin: {
+    /** 비밀번호가 맞으면 ok — 10분 동안 나머지 admin.* 가 열린다. 거듭 틀리면 잠시 막힌다 (waitSeconds) */
+    unlock(password: string): Promise<AdminUnlockResult>
+    lock(): Promise<void>
+    status(): Promise<AdminStatus>
+    setRetentionDays(days: number): Promise<AdminStatus>
+    chooseDataDir(): Promise<AdminChooseDirResult>
+    resendNow(): Promise<AdminResendSummary>
+    deleteAll(): Promise<number>
+    restart(): Promise<void>
   }
   recording: {
     saveWav(req: SaveWavRequest): Promise<SavedFile>
@@ -697,7 +907,7 @@ export interface KioskApi {
     deleteWav(path: string): Promise<void>
   }
   stt: {
-    /** ⚠️ MOCK: src/main/mock/stt.ts — 무음 검사는 실측, 받아쓰기는 가짜 */
+    /** src/main/stt.ts — 무음 검사 뒤 사이드카로 받아쓴다 (실제) */
     transcribe(req: SttRequest): Promise<SttResult>
   }
   photo: {
@@ -726,13 +936,13 @@ export interface KioskApi {
     onEvent(listener: (event: CameraEvent) => void): () => void
   }
   analysis: {
-    /** ⚠️ MOCK: src/main/mock/analysis.ts — 실제 분석 프로그램으로 교체 예정 */
+    /** src/main/analysis.ts — 사이드카 음소 판정 · 문장마다 */
     run(req: AnalysisInput): Promise<AnalysisOutput>
   }
   print: {
     silent(req: PrintRequest): Promise<PrintResult>
   }
-  /** ⚠️ 지금은 mock 응답 (API 합의 전 — SPEC T-14) */
+  /** 진짜 서버 또는 가짜 서버(mock) — 어느 쪽인지는 메인이 정한다 (main/config.ts serverTarget) */
   server: {
     openSession(req: OpenSessionRequest): Promise<OpenSessionResult>
     sendReport(req: SendReportRequest): Promise<SendReportResult>
@@ -740,5 +950,8 @@ export interface KioskApi {
     /** ⚠️ MOCK 전용 */
     mockGet(): Promise<MockServerState>
     mockSet(state: Partial<MockServerState>): Promise<MockServerState>
+    /** 개발용 띠의 서버 스위치 — 설치판에서는 targetSet이 실패한다 */
+    targetGet(): Promise<ServerTargetState>
+    targetSet(target: ServerTarget): Promise<ServerTargetState>
   }
 }

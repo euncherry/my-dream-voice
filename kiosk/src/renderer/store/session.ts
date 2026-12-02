@@ -21,9 +21,11 @@ import type {
   KioskMode,
   PrintMode,
   Session,
+  ServerTarget,
 } from '@shared/types'
 
 export type ScreenId =
+  | 'D-02' // 관리자 (2026-12-02 · 직원용)
   | 'D-01' // 하드웨어 체크 (개발 전용)
   | 'P-00' // 대기
   | 'P-01' // 모드 선택
@@ -36,6 +38,7 @@ export type ScreenId =
   | 'P-07' // 분석 및 프린트
 
 export const SCREEN_TITLES: Record<ScreenId, string> = {
+  'D-02': '관리자',
   'D-01': '하드웨어 체크',
   'P-00': '대기',
   'P-01': '모드 선택',
@@ -51,6 +54,7 @@ export const SCREEN_TITLES: Record<ScreenId, string> = {
 /** DevBar 화면 이동 목록 순서 */
 export const SCREEN_ORDER: ScreenId[] = [
   'D-01',
+  'D-02',
   'P-00',
   'P-01',
   'P-02',
@@ -130,7 +134,8 @@ export interface Fallback {
  *   manual = "잘 듣고 있어요" 동안 화면의 개발용 버튼(통과 / 실패 / 무음)으로 고른다
  *   pass / fail = 고르지 않고 항상 그 결과 (무음 검사는 실제로 한다)
  */
-export type MockSttMode = 'manual' | 'pass' | 'fail'
+/** P-05 받아쓰기 — real: 실제(사이드카) · manual: 개발용 버튼으로 결과를 지어낸다 (2026-12-02 — 기본은 real) */
+export type MockSttMode = 'real' | 'manual'
 
 const EMPTY_SESSION: Session = {}
 
@@ -146,6 +151,8 @@ interface SessionStore {
   mockStt: MockSttMode
   /** P-07 인쇄 — fake면 종이를 쓰지 않는다. 기본값은 메인이 정한다 (설치판 real · 개발 실행 fake) */
   printMode: PrintMode
+  /** 지금 어느 서버로 보내나 — 메인이 갖고 있는 값을 개발용 띠가 읽어 적는다 (보여 주기용). null = 아직 못 읽음 */
+  serverTarget: ServerTarget | null
 
   goto: (screen: ScreenId) => void
   next: () => void
@@ -170,6 +177,7 @@ interface SessionStore {
   setMockScenario: (scenario: AnalysisScenario) => void
   setMockStt: (mode: MockSttMode) => void
   setPrintMode: (mode: PrintMode) => void
+  setServerTarget: (target: ServerTarget) => void
 
   /** P-00 — 남은 세션이 있으면 지우고 새 세션 폴더를 발급받는다 */
   beginSession: () => Promise<void>
@@ -180,18 +188,18 @@ interface SessionStore {
 }
 
 /**
- * 세션 폴더 삭제 + 서버 세션 닫기. 실패해도 다음 손님을 막지 않는다.
+ * 회차 정리 + (mock) 서버 세션 닫기. 실패해도 다음 손님을 막지 않는다.
  *
- * 폴더(녹음 · 사진 · 영상)를 **먼저** 지운다 — 서버 응답을 기다리는 사이에 앱이 꺼져도 아이 데이터가 남지 않게.
- * 서버 세션 닫기는 기다리지 않는다 (서버가 느려도 완료 창이 멈춰 있지 않게).
- * 삭제가 실패해도 메인이 다음 세션을 시작할 때 · 앱을 시작할 때 남은 폴더를 다시 치운다 (main/storage.ts).
+ * 2026-12-02: 메인이 정리한다 (main/storage.ts finishSession) — P-07까지 간 B 회차는 개별 사진 · 촬영 영상 · PDF만 지우고
+ * 목소리 원본 · 네컷 · result.json은 보관 일수까지 남긴다. 그 밖(A · 중간에 그만둔 B)은 폴더째 지운다.
+ * 정리가 실패해도 메인이 다음 손님 · 앱 시작 · 1시간 간격으로 다시 치운다 (main/retention.ts).
  */
 async function disposeSession(session: Session): Promise<void> {
   if (session.sessionId) {
     try {
-      await window.api.session.purge(session.sessionId)
+      await window.api.session.finish(session.sessionId)
     } catch (e) {
-      console.warn('[session] 세션 폴더 삭제 실패', e)
+      console.warn('[session] 회차 정리 실패', e)
     }
   }
   const token = session.guardianLink?.sessionToken
@@ -216,8 +224,9 @@ export const useSession = create<SessionStore>((set, get) => ({
   doneOpen: false,
 
   mockScenario: 'random',
-  mockStt: 'manual',
+  mockStt: 'real',
   printMode: 'fake', // App.tsx가 시작할 때 메인의 기본값으로 바꾼다
+  serverTarget: null,
 
   goto: (screen) => set({ screen }),
   next: () => set((s) => ({ screen: nextScreen(s.screen, s.session.mode) })),
@@ -289,6 +298,7 @@ export const useSession = create<SessionStore>((set, get) => ({
   setMockScenario: (mockScenario) => set({ mockScenario }),
   setMockStt: (mockStt) => set({ mockStt }),
   setPrintMode: (printMode) => set({ printMode }),
+  setServerTarget: (serverTarget) => set({ serverTarget }),
 
   beginSession: async () => {
     // 이전 세션 잔여 데이터 폐기 (PAGE_SPEC P-00)

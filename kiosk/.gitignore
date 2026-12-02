@@ -16,3 +16,9 @@ camera-host/edsdk/
 sessions/
 kiosk.config.json
 __pycache__/
+
+# 파이썬 사이드카 빌드 산출물 (npm run sidecar:build) — 설치판에만 들어간다
+sidecar/.venv/
+sidecar/build/
+sidecar/dist/
+sidecar/models/
