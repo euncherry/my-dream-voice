@@ -9,10 +9,12 @@
  */
 
 import { nativeImage } from 'electron'
+import { readdir, readFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { REPORT_SEND_TIMEOUT_MS } from '../shared/constants'
 import { kioskId, serverUrl } from './config'
 import { MockNetworkError, mockBackend } from './mock/server'
-import { composedPhotoPath, fileSize } from './storage'
+import { composedPhotoPath, fileSize, pathsFor } from './storage'
 import type {
   OpenSessionRequest,
   OpenSessionResult,
@@ -170,6 +172,14 @@ async function sendReportHttp(req: SendReportRequest): Promise<void> {
   const photoImg = nativeImage.createFromPath(photoPath)
   if (photoImg.isEmpty()) throw new Error('네컷 이미지를 읽을 수 없음')
   form.append('photo', new Blob([photoImg.toJPEG(90)], { type: 'image/jpeg' }), 'photo.jpg')
+
+  // audios
+  const audioDir = pathsFor(req.sessionId).audioDir
+  const wavFiles = (await readdir(audioDir).catch(() => [])).filter((f) => f.endsWith('.wav'))
+  for (const f of wavFiles) {
+    const bytes = await readFile(join(audioDir, f))
+    form.append('audios', new Blob([bytes], { type: 'audio/wav' }), f)
+  }
 
   // data JSON
   const data = {
