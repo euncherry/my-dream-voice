@@ -196,7 +196,7 @@ function passes(attempt: Attempt): boolean {
 
 /**
  * 남길 녹음을 고른다 — 인식률이 높은 쪽 (같으면 나중 녹음).
- * 전부 무음(또는 녹음 없음)이면 아무것도 남기지 않는다 — 그 구간은 판단 보류.
+ * 전부 무음(또는 녹음 없음)이면 아무것도 남기지 않는다 — 그 문장에 나와야 할 소리는 나온 개수 0으로 센다 (2026-12-03 — 예전: 판단 보류).
  * 한쪽만 받아쓰기가 있으면 받아쓰기가 있는 쪽 (V2_BUILD_CHECKLIST §2 — P-07 정밀 분석이 같이 쓴다).
  */
 function chooseAttempt(attempts: Attempt[]): { keep: Attempt | null; drop: Attempt[] } {

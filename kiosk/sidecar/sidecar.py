@@ -182,11 +182,14 @@ def count_coda_rieul(text: str) -> int:
 
 
 def count_siot_before_non_i(text: str) -> int:
-    """다른모음앞ㅅㅆ: ㅅ/ㅆ 다음이 ㅣ 아닌 모음인 경우의 수."""
+    """다른모음앞ㅅㅆ: ㅅ 다음이 ㅣ 아닌 모음인 경우의 수.
+
+    2026-12-03 사용자 확정: ㅆ은 세지 않는다 — "사람"을 "싸람"으로 받아썼으면 다르게 본 것이다.
+    (ㅆ도 같이 세던 때는 "수상한 싸람" · "쏜 들어"가 만점이었다.) ㅆ이 맞는 곳은 SSANG_OK뿐이다."""
     j = decompose_jamo(text)
     count = 0
     for i in range(len(j) - 1):
-        if j[i] in ('ㅅ', 'ㅆ') and j[i + 1] in VOWELS and j[i + 1] != 'ㅣ':
+        if j[i] == 'ㅅ' and j[i + 1] in VOWELS and j[i + 1] != 'ㅣ':
             count += 1
     return count
 
@@ -199,6 +202,13 @@ def count_siot_before_i(text: str) -> int:
         if j[i] in ('ㅅ', 'ㅆ') and j[i + 1] == 'ㅣ':
             count += 1
     return count
+
+
+# 글자는 ㅅ인데 소리는 ㅆ인 낱말 — 받아쓰기가 글자대로 적든 소리대로 적든 맞다: 발사[발싸] (우주비행사 만 5세 문장 1).
+# {목표 문장에 든 낱말: (소리대로 적힌 글자, 맞는 글자)} — 그 낱말이 든 문장에서만 바꿔 놓고 센다.
+# 낱말 통째("발싸")가 아니라 글자 하나("싸")로 본다 — 앞 글자를 다르게 적어도("바싸") 사[싸]는 맞게 말한 것이다.
+# 24문장에서 ㅅ이 ㅆ으로 소리 나는 살펴볼 글자는 이것 하나다 (2026-12-03 사용자 확정 · 기획자 판정 규칙과 같다)
+SSANG_OK = {"발사": ("싸", "사")}
 
 
 COUNT_CHECKERS = {
@@ -223,11 +233,22 @@ def _jamo_check(config: dict, text: str, sentences: list[str]) -> dict:
     letters_only = lambda s: re.sub(r'[\W_]+', '', s)
     heard = letters_only(text)
     wanted = letters_only(" ".join(sentences))
+    for word, (as_sounded, as_written) in SSANG_OK.items():
+        if word in wanted:
+            heard = heard.replace(as_sounded, as_written)
+
+    # 2026-12-03 — **문장 첫 글자는 세지 않는다** (기획자 판정 규칙): 녹음이 시작될 때 첫 글자가 잘리기 쉬워 소리와 상관없이
+    # 다르게 나올 수 있다. 첫 글자가 세는 소리인 문장(지금은 크리에이터 만 5세 "새로운 영상이 나왔어요"의 '새' 하나)에서만
+    # 목표 문장 · 받아쓰기 양쪽의 첫 글자를 빼고 센다. 다른 문장은 첫 글자를 빼지 않는다 (첫 낱말을 빠뜨리고 말하면
+    # 받아쓰기의 첫 글자가 목표 글자일 수 있다 — "수상한 사람 발견"). 모음 사이 ㄹ은 앞 글자가 있어야 하므로 해당 없음.
+    # 두 문장을 이은 analyze(앱은 쓰지 않는다)는 둘째 문장의 시작을 알 수 없어 빼지 않는다
+    def counts(ptype: str) -> dict:
+        check = COUNT_CHECKERS[ptype]
+        skip = 1 if len(sentences) == 1 and check(wanted[:1]) else 0
+        return {"detected": check(heard[skip:]), "expected": check(wanted[skip:])}
+
     return {
-        ptype: {
-            "detected": COUNT_CHECKERS[ptype](heard),
-            "expected": COUNT_CHECKERS[ptype](wanted),
-        }
+        ptype: counts(ptype)
         for ptype in config
         if ptype != "sentences" and ptype in COUNT_CHECKERS
     }
