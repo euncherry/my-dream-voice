@@ -260,7 +260,8 @@ def judge(text: str, job: str, age: str, line: int | None = None) -> dict:
     """
     line을 주면(0 또는 1) 그 문장 하나의 받아쓰기로 본다 — CER을 그 문장과만 비교한다 (2026-12-02).
     안 주면 예전처럼 두 문장을 이은 것과 비교한다. 앱은 문장마다 따로 부른다(analysis.ts): 한 문장만 받아써진 회차를
-    두 문장 전체와 비교하면 CER이 0.5 안팎이 되어, 잘 말한 문장까지 '다르게 인식됨'이 되기 때문이다.
+    두 문장 전체와 비교하면 CER이 0.5 안팎이 되어, 잘 말한 문장까지 '다르게 인식됨'이 됐기 때문이다
+    (CER은 2026-12-03부터 소리 판정에 쓰지 않는다 — 지금은 문장별 개수 · 상한 · 첫 글자 빼기 때문에 문장마다 부른다).
     """
     config = PHONEME_CHECK.get(job, {}).get(age)
     if not config:
@@ -273,7 +274,7 @@ def judge(text: str, job: str, age: str, line: int | None = None) -> dict:
             raise ValueError(f"line {line} out of range")
         sentences = [sentences[line]]
 
-    # ① CER 게이트 — 목표 문장과 너무 다르면 retry
+    # ① CER 게이트 — 목표 문장과 너무 다르면 retry (2026-12-03: 앱은 소리 판정에 쓰지 않는다 — 로그에만)
     target_sentence = " ".join(sentences)
     c = cer(target_sentence, text)
 
