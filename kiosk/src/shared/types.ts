@@ -38,7 +38,7 @@ export type AgeGroup = '4' | '5' | '6+'
 
 /**
  * 관찰 목표음 — 우리말에서 늦게 습득되는 소리 (SPEC §3-2)
- * 2026-12-02 확정 문장 표대로 두 가지: 모음 사이 ㄹ · 모음 앞 ㅅ·ㅆ (ㅅ과 ㅆ은 한 덩어리로 본다)
+ * 2026-12-02 확정 문장 표대로 두 가지: 모음 사이 ㄹ · 모음 앞 ㅅ·ㅆ (이름은 ㅅ·ㅆ 한 덩어리 — 세기는 2026-12-03부터 ㅅ만 · ㅆ은 "발사"만)
  */
 export type TargetSound = 'ㄹ' | 'ㅅ·ㅆ'
 
@@ -94,6 +94,7 @@ export interface Scenario {
 /**
  * 결과 표현은 "잘 인식됨 / 다르게 인식됨" 2단계뿐이다 (CLAUDE.md 금지사항 8).
  * skipped = 소음 · 무음 등으로 살펴보지 못함(판단 보류) — 결과 단계가 아니다.
+ *   2026-12-03 사용자 확정: 말하지 않은 문장도 분모에 넣는다 → 무음도 different다. 지금 문장 표에서는 skipped가 나오지 않는다 (phoneme.ts)
  * 문장의 주어는 아동이 아니라 AI의 인식이다. ("~하게 인식되었습니다")
  */
 export type SoundResult = 'well' | 'different' | 'skipped'
@@ -114,7 +115,7 @@ export interface ObservationResult {
   /** 하나라도 different면 리포트에 '가능한 이유 + 연습 문장' 섹션이 붙는다 */
   hasDifferent: boolean
   /**
-   * 모든 소리가 판단 보류 — 표시해서(allSkipped) 보낸다 (SPEC §6-5 · 예전: 표시해서 보내면 서버가 안내 리포트를 보낸다)
+   * 모든 소리가 판단 보류 — 2026-12-03: 지금 문장 표에서는 늘 false (SPEC §3-3). 표시해서(allSkipped) 보낸다 (SPEC §6-5 · 예전: 표시해서 보내면 서버가 안내 리포트를 보낸다)
    * 2026-12-02 결정: 리포트 PDF를 키오스크가 만들게 되어, 이때의 안내 리포트 문구도 키오스크가 정해야 한다 — 문구 미정 · ⏳ 구현 전
    */
   allSkipped: boolean
@@ -242,7 +243,7 @@ export interface SpeechLine {
 
 export interface AnalysisState {
   status: 'running' | 'done' | 'failed'
-  /** 전부 판단 보류일 수 있다 */
+  /** 2026-12-03: 전부 판단 보류는 지금 문장 표에서 나오지 않는다 (말하지 않은 소리 = different) */
   observation?: ObservationResult
   /** P-07 미리보기 · 리포트 PDF 재료 — 서버로는 보내지 않는다 (2026-12-03 — 서버 필드 표에 없다) */
   reportText?: ReportText
@@ -639,7 +640,7 @@ export interface ReportPayload {
   job: JobId
   lines: string[]
   observations: SoundObservation[]
-  /** 모든 소리가 판단 보류 (SPEC §6-5) — 2026-12-02 결정: 안내 리포트 PDF도 키오스크가 만든다 · 문구 미정 · ⏳ 구현 전 (예전: 서버가 안내 리포트를 보낸다) */
+  /** 모든 소리가 판단 보류 (SPEC §6-5) — 2026-12-03: 지금 문장 표에서는 늘 false · 2026-12-02 결정: 안내 리포트 PDF도 키오스크가 만든다 · 문구 미정 · ⏳ 구현 전 (예전: 서버가 안내 리포트를 보낸다) */
   allSkipped: boolean
   positiveMessage: string
   /** 네컷 이미지 (JPEG) base64 */

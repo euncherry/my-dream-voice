@@ -10,13 +10,16 @@
  * 2026-12-02 — **문장마다 따로 사이드카에 보낸다.** 전에는 받아쓴 글자를 다 이어 두 문장 전체와 비교했다. 그러면 한 문장만
  * 받아써진 회차(다른 문장은 무음 · 받아쓰기 시간 초과)는 CER이 0.5 안팎이 되어 문장 게이트에 걸리고,
  * 잘 말한 문장의 소리까지 '다르게 인식됨'으로 보호자 리포트에 나갔다. 지금은:
- *   · 받아쓰기가 있는 문장만 사이드카에 보낸다 (그 문장 하나와 비교)
- *   · 받아쓰기가 하나도 없으면 사이드카를 부르지도 않는다 — 전부 '살펴보지 못함'(skipped)
+ *   · 문장마다 그 문장 하나와 비교한다
+ *   · 2026-12-03 사용자 확정 — **분모는 두 문장 전체**: 받아쓰기가 없는 문장도 빈 글자로 사이드카에 보내
+ *     나와야 할 개수를 받는다 (나온 개수 0). 전에는 받아쓰기가 있는 문장만 보냈다
+ *   · 받아쓰기가 하나도 없으면 사이드카를 부르지 않는다 — 나온 개수가 0이라 전부 '다르게 인식됨'(different)이다
+ *     (받아쓰기가 안 되는 기계에서 분석까지 실패해 네컷 · 메일이 못 나가는 일이 없게)
  *
  * 2026-12-03 — **판정은 개수 비율** (PR #5 · 백엔드 담당 — main에 합쳐짐). 사이드카가 문장마다 "나온 개수 · 그 문장에
- *   나와야 할 개수"를 주고, 소리마다 말한 문장들의 개수를 더해 비율을 낸다 (phoneme.ts `observeSounds` · `judgeSound`).
- *   글자를 세는 규칙과 "비율로 본다"는 PR #5 그대로다. 달라진 것 — 세는 범위(받아쓰기가 있는 문장 · 목표 낱말이 든 문장만 —
- *   말하지 않은 문장은 분모에 넣지 않는다) · 게이트에 걸린 문장은 0개 · 문장별 상한 · 보조 소리 빼기 · 기준값(0.67 → 2/3)
+ *   나와야 할 개수"를 주고, 소리마다 두 문장의 개수를 더해 비율을 낸다 (phoneme.ts `observeSounds` · `judgeSound`).
+ *   모음 사이 ㄹ을 세는 규칙과 "비율로 본다"는 PR #5 그대로다. 달라진 것 — ㅆ은 ㅅ으로 세지 않음("발사"만 예외) ·
+ *   세는 범위(문장마다 · 목표 낱말이 든 문장만 · 문장 첫 글자 빼기) · 게이트에 걸린 문장은 0개 · 문장별 상한 · 보조 소리 빼기 · 기준값(0.67 → 1/2)
  *   (phoneme.ts 머리말).
  *   개수는 판정에만 쓴다 — 서버로 보내지 않고 리포트에도 넣지 않는다 (CLAUDE.md 금지사항 9). 살펴볼 소리는 그대로다.
  */
@@ -37,14 +40,17 @@ export async function runAnalysis(input: AnalysisInput): Promise<AnalysisOutput>
   const turns = scenarioFor(input.job, input.ageGroup).turns
   const sounds = targetSoundsFor(input.ageGroup)
 
-  // 문장마다 — 받아쓰기가 있는 것만 판정한다
-  const judgedByTurn = new Map<number, AnalyzeResult>()
-  for (let i = 0; i < turns.length; i++) {
-    const transcript = (input.speech[i]?.parts ?? [])
+  const transcripts = turns.map((_, i) =>
+    (input.speech[i]?.parts ?? [])
       .map((p) => p.transcript?.trim())
       .filter(Boolean)
-      .join(' ')
-    if (!transcript) continue
+      .join(' '),
+  )
+  const spokenTurns = new Set(transcripts.flatMap((t, i) => (t ? [i] : [])))
+
+  // 문장마다 — 받아쓰기가 없는 문장도 (빈 글자로) 물어 나와야 할 개수를 받는다. 한 문장도 없으면 묻지 않는다
+  const judgedByTurn = new Map<number, AnalyzeResult>()
+  for (const [i, transcript] of spokenTurns.size > 0 ? transcripts.entries() : []) {
     const judged = await sendAnalyzeLine(i, transcript, input.job, input.ageGroup)
     judgedByTurn.set(i, judged)
     // ⚠️ 받아쓴 글자는 설치판 로그에 쓰지 않는다 (아이 말 — 보관 · 삭제 규칙 밖에 남는다)
@@ -53,10 +59,10 @@ export async function runAnalysis(input: AnalysisInput): Promise<AnalysisOutput>
         (app.isPackaged ? '' : ` transcript="${transcript}"`),
     )
   }
-  if (judgedByTurn.size === 0) console.log('[analysis] 받아쓰기가 없다 — 전부 살펴보지 못함')
+  if (judgedByTurn.size === 0) console.log('[analysis] 받아쓰기가 없다 — 나온 소리 0개')
 
-  // 소리마다 — 그 소리의 목표 낱말이 든 문장 가운데 받아쓰기가 있는 것의 개수를 더해 비율로 본다 (phoneme.ts)
-  const observations = observeSounds(turns, sounds, judgedByTurn)
+  // 소리마다 — 그 소리의 목표 낱말이 든 문장의 개수를 두 문장 통틀어 더해 비율로 본다 (phoneme.ts)
+  const observations = observeSounds(turns, sounds, judgedByTurn, spokenTurns)
 
   const observation: ObservationResult = {
     type: 'reference',

@@ -162,6 +162,32 @@ const off = await send('analyze_line|police|5|1|꼼짝 마다 돈 들어')
 if (!countIs(off.phonemes?.['모음사이ㄹ'], 0, 1) || !countIs(off.phonemes?.['다른모음앞ㅅㅆ'], 0, 1)) {
   fail(`다르게 말한 문장의 소리 개수가 다르다 — ${JSON.stringify(off.phonemes)}`)
 }
+// ㅆ으로 받아써진 것은 ㅅ으로 세지 않는다 (2026-12-03) — "싸람" · "쏜"은 빠지고, 소리가 [발싸]인 "발사"만 둘 다 맞다
+for (const [line, want] of [
+  ['police|5|0|저기 수상한 사람 발견!', [3, 3]],
+  ['police|5|0|저기 수상한 싸람 발견!', [2, 3]],
+  ['police|5|0|저기 쑤쌍한 싸람 발견!', [0, 3]],
+  ['police|5|1|꼼짝 마라, 쏜 들어!', [0, 1]],
+  ['astronaut|5|0|우주선 발사 준비 끝!', [2, 2]],
+  ['astronaut|5|0|우주선 발싸 준비 끝!', [2, 2]],
+  ['astronaut|5|0|우주선 바싸 준비 끝!', [2, 2]],
+  ['astronaut|5|0|우주썬 발싸 준비 끝!', [1, 2]],
+  ['astronaut|5|0|우주던 발다 준비 끝!', [0, 2]],
+  // 문장 첫 글자는 세지 않는다 — 크리에이터 만 5세 문장 2의 '새' (다른 문장의 첫 글자는 빼지 않는다)
+  ['creator|5|1|새로운 영상이 나왔어요!', [1, 1]],
+  ['creator|5|1|대로운 영상이 나왔어요!', [1, 1]],
+  ['creator|5|1|로운 영상이 나왔어요!', [1, 1]],
+  ['creator|5|1|새로운 영앙이 나왔어요!', [0, 1]],
+  ['creator|6+|0|여러분, 새로운 영상이 나왔어요!', [2, 2]],
+  ['police|5|0|수상한 사람 발견!', [3, 3]],
+  // 받아쓰기가 없는 문장 — 나와야 할 개수는 그대로, 나온 개수 0 (앱이 분모를 두 문장 전체로 세는 데 쓴다)
+  ['police|5|0|', [0, 3]],
+  ['creator|5|1|', [0, 1]],
+]) {
+  const r = await send(`analyze_line|${line}`)
+  if (!countIs(r.phonemes?.['다른모음앞ㅅㅆ'], ...want)) fail(`ㅅ · ㅆ 개수가 다르다 — ${line} · ${JSON.stringify(r.phonemes)} (맞는 값 ${want})`)
+}
+console.log('[smoke] ㅅ과 ㅆ 구분 OK')
 // 빠진 직업(의사 · 로봇개발자 — 2026-12-02)은 설정이 없다
 const gone = await send('analyze_line|doctor|5|0|어디가 아파서 왔어요')
 if (Object.keys(gone.phonemes ?? {}).length !== 0 || !gone.warn) fail(`빠진 직업인데 판정했다 — ${JSON.stringify(gone)}`)
