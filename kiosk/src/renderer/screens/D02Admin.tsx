@@ -8,7 +8,8 @@
  *   ② 저장 폴더 — 고정 디스크만 · 다시 시작하면 적용
  *   ③ 설정 상태 — 기계 이름 · 서버 주소 · 설정 파일
  *   ④ 보관 목록 — 날짜 · 직업 · 연령 · 전송 상태 · 지울 날 · 가린 이메일 (관찰 결과 · 받아쓰기는 보이지 않는다)
- *   ⑤ [지금 다시 보내기] · ⑥ [지금 모두 지우기] · ⑦ [닫기]
+ *   ⑤ [지금 다시 보내기] · ⑥ [지금 모두 지우기]
+ *   ⑦ 남은 용지 (2026-12-03) — 앱이 인쇄한 장수를 세어 뺀 값 · [새 롤 끼움] · [장수 고치기] · ⑧ [닫기]
  *
  * 🎨 디자인 전 — 동작만 되는 임시 화면이다 (V2_BUILD_CHECKLIST 8단계 디자인 요청).
  * 손대지 않고 60초가 지나면 잠그고 P-00으로 돌아간다 (손님이 이 화면을 보지 않게).
@@ -17,6 +18,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Screen } from '../components/Screen'
 import { useSession } from '../store/session'
+import { PAPER_LOW_SHEETS, PAPER_ROLL_SHEETS } from '@shared/constants'
 import { ageGroupLabel, jobLabel } from '@shared/jobs'
 import type { AdminStatus, ConfigStatus, RetainedItem } from '@shared/types'
 import '../styles/d02.css'
@@ -54,6 +56,9 @@ export function D02Admin(): ReactNode {
   const [message, setMessage] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [confirmRoll, setConfirmRoll] = useState(false)
+  /** [장수 고치기]로 맞추는 중인 값 (고치는 중이 아니면 null) */
+  const [sheets, setSheets] = useState<number | null>(null)
 
   const close = useCallback((): void => {
     void window.api.admin.lock().catch(() => undefined)
@@ -204,6 +209,17 @@ export function D02Admin(): ReactNode {
   const items = status?.items ?? []
   const failed = items.filter((i) => i.send === 'failed' || i.send === 'pending').length
   const problems = status?.config.problems ?? []
+  const paperLeft = status?.paperLeft
+
+  /** 남은 장수 저장 — 새 롤 · 고치기 */
+  function savePaper(count: number): void {
+    setConfirmRoll(false)
+    setSheets(null)
+    void run('남은 용지 저장', async () => {
+      await window.api.admin.setPaperLeft(count)
+      return `남은 용지를 ${count}장으로 맞췄어요`
+    })
+  }
 
   return (
     <Screen id="D-02" note="직원용 · 🎨 디자인 전">
@@ -221,6 +237,86 @@ export function D02Admin(): ReactNode {
             ⚠ {problem}
           </p>
         ))}
+
+        <section className="d02-panel d02-paper">
+          <div className="d02-list__head">
+            <h2>
+              남은 용지{' '}
+              {paperLeft === undefined ? (
+                <span className="d02-bad">모름</span>
+              ) : (
+                <span className={paperLeft <= PAPER_LOW_SHEETS ? 'd02-bad' : undefined}>
+                  {paperLeft}장 / {PAPER_ROLL_SHEETS}장
+                </span>
+              )}
+            </h2>
+            <div className="d02-actions">
+              {sheets !== null ? (
+                <>
+                  {[-50, -10, -1].map((step) => (
+                    <button
+                      key={step}
+                      type="button"
+                      disabled={busy || sheets <= 0}
+                      onClick={() => setSheets((n) => Math.max(0, (n ?? 0) + step))}
+                    >
+                      −{-step}
+                    </button>
+                  ))}
+                  <strong className="d02-sheets">{sheets}장</strong>
+                  {[1, 10, 50].map((step) => (
+                    <button
+                      key={step}
+                      type="button"
+                      disabled={busy || sheets >= PAPER_ROLL_SHEETS}
+                      onClick={() => setSheets((n) => Math.min(PAPER_ROLL_SHEETS, (n ?? 0) + step))}
+                    >
+                      +{step}
+                    </button>
+                  ))}
+                  <button type="button" className="d02-primary" disabled={busy} onClick={() => savePaper(sheets)}>
+                    저장
+                  </button>
+                  <button type="button" onClick={() => setSheets(null)}>
+                    취소
+                  </button>
+                </>
+              ) : confirmRoll ? (
+                <>
+                  <button
+                    type="button"
+                    className="d02-primary"
+                    disabled={busy}
+                    onClick={() => savePaper(PAPER_ROLL_SHEETS)}
+                  >
+                    네, {PAPER_ROLL_SHEETS}장으로 바꾸기
+                  </button>
+                  <button type="button" onClick={() => setConfirmRoll(false)}>
+                    취소
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button type="button" disabled={busy || !status} onClick={() => setConfirmRoll(true)}>
+                    새 롤 끼움
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy || !status}
+                    onClick={() => setSheets(paperLeft ?? PAPER_ROLL_SHEETS)}
+                  >
+                    장수 고치기
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+          <p className="d02-help">
+            {paperLeft === undefined
+              ? '아직 맞추지 않았어요 — [새 롤 끼움]이나 [장수 고치기]를 누르면 그때부터 세요'
+              : '앱이 인쇄한 장수를 세어 뺀 값이에요. 롤을 갈면 [새 롤 끼움]을 눌러 주세요 · 실제와 다르면 [장수 고치기]'}
+          </p>
+        </section>
 
         <div className="d02-grid">
           <section className="d02-panel">

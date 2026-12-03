@@ -748,6 +748,8 @@ export interface AdminStatus {
   /** 다음 자동 지우기 (1시간 간격) · 다음 자동 다시 보내기 (하루 간격) */
   nextCleanupAt?: string
   nextResendAt?: string
+  /** 남은 용지 장수 (2026-12-03 · 앱이 세는 값) — 직원이 한 번도 맞추지 않았으면 없다 */
+  paperLeft?: number
   items: RetainedItem[]
 }
 
@@ -810,6 +812,7 @@ export const IPC = {
   ADMIN_LOCK: 'admin:lock',
   ADMIN_STATUS: 'admin:status',
   ADMIN_SET_RETENTION: 'admin:setRetention',
+  ADMIN_SET_PAPER_LEFT: 'admin:setPaperLeft',
   ADMIN_CHOOSE_DATA_DIR: 'admin:chooseDataDir',
   ADMIN_RESEND_NOW: 'admin:resendNow',
   ADMIN_DELETE_ALL: 'admin:deleteAll',
@@ -895,6 +898,8 @@ export interface KioskApi {
     lock(): Promise<void>
     status(): Promise<AdminStatus>
     setRetentionDays(days: number): Promise<AdminStatus>
+    /** 남은 용지 장수를 맞춘다 (새 롤 = 400) */
+    setPaperLeft(sheets: number): Promise<AdminStatus>
     chooseDataDir(): Promise<AdminChooseDirResult>
     resendNow(): Promise<AdminResendSummary>
     deleteAll(): Promise<number>

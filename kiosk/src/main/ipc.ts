@@ -24,6 +24,7 @@ import {
   adminLock,
   adminResendNow,
   adminRestart,
+  adminSetPaperLeft,
   adminSetRetentionDays,
   adminStatus,
   adminUnlock,
@@ -136,6 +137,7 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.ADMIN_LOCK, () => adminLock())
   ipcMain.handle(IPC.ADMIN_STATUS, () => adminStatus())
   ipcMain.handle(IPC.ADMIN_SET_RETENTION, (_e, days: number) => adminSetRetentionDays(days))
+  ipcMain.handle(IPC.ADMIN_SET_PAPER_LEFT, (_e, sheets: number) => adminSetPaperLeft(sheets))
   ipcMain.handle(IPC.ADMIN_CHOOSE_DATA_DIR, () => adminChooseDataDir())
   ipcMain.handle(IPC.ADMIN_RESEND_NOW, () => adminResendNow())
   ipcMain.handle(IPC.ADMIN_DELETE_ALL, () => adminDeleteAll())

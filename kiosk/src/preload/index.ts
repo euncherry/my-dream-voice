@@ -71,6 +71,8 @@ const api: KioskApi = {
     status: (): Promise<AdminStatus> => ipcRenderer.invoke(IPC.ADMIN_STATUS),
     setRetentionDays: (days: number): Promise<AdminStatus> =>
       ipcRenderer.invoke(IPC.ADMIN_SET_RETENTION, days),
+    setPaperLeft: (sheets: number): Promise<AdminStatus> =>
+      ipcRenderer.invoke(IPC.ADMIN_SET_PAPER_LEFT, sheets),
     chooseDataDir: (): Promise<AdminChooseDirResult> => ipcRenderer.invoke(IPC.ADMIN_CHOOSE_DATA_DIR),
     resendNow: (): Promise<AdminResendSummary> => ipcRenderer.invoke(IPC.ADMIN_RESEND_NOW),
     deleteAll: (): Promise<number> => ipcRenderer.invoke(IPC.ADMIN_DELETE_ALL),
