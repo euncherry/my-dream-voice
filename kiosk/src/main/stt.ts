@@ -206,7 +206,8 @@ async function startFirstWorking(): Promise<Sidecar> {
 let starting: Promise<Sidecar> | null = null
 
 async function ensureSidecar(): Promise<Sidecar> {
-  if (sidecar && sidecar.proc.exitCode !== null) sidecar = null
+  // 끝내라고 한 것(응답 없음)은 아직 안 끝났어도 쓰지 않는다 — 바로 이어지는 다시 분석이 죽는 중인 쪽으로 가지 않게 (2026-12-04)
+  if (sidecar && (sidecar.proc.killed || sidecar.proc.exitCode !== null)) sidecar = null
   if (sidecar) return sidecar
   if (!starting) {
     starting = startFirstWorking()
@@ -330,7 +331,8 @@ export interface AnalyzeResult {
 
 /**
  * P-07 분석이 사이드카가 뜨기를 기다리는 한도 — 분석(글자 비교)은 금방 끝나는 일인데, 사이드카가 안 떠 있으면
- * 기동 한도(90초)만큼 '분석 중'에 서 있게 된다 (B는 분석이 끝나야 인쇄한다). 넘으면 분석 실패로 보고 인쇄로 넘어간다.
+ * 기동 한도(90초)만큼 '분석 중'에 서 있게 된다 (B는 분석이 끝나야 인쇄한다). 넘으면 분석 실패로 보고 인쇄로 넘어간다
+ * (인쇄하는 동안 한 번 더 분석한다 — 2026-12-04 · P07AnalyzePrint).
  */
 const ANALYZE_START_WAIT_MS = 25_000
 

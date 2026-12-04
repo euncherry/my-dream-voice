@@ -104,7 +104,7 @@ export const PAPER_LOW_SHEETS = 40
 /** M-03 — 완료 창이 닫히기까지 */
 export const DONE_MODAL_SEC = 5
 
-/** P-07 — 서버 전송 타임아웃 (SPEC §6-1) */
+/** P-07 — 서버 전송 타임아웃 (SPEC §6-1). 리포트 PDF를 만드는 시간은 따로 센다 (main/reportPdf.ts) */
 export const REPORT_SEND_TIMEOUT_MS = 15_000
 
 /**

@@ -32,6 +32,7 @@ import {
   type PrinterPaperInfo,
   type PrintResult,
   type RenderPhotoPdfRequest,
+  type ReportInput,
   type SaveResultRequest,
   type SavePhotoRequest,
   type SaveVideoRequest,
@@ -126,6 +127,9 @@ const api: KioskApi = {
     silent: (req: PrintRequest): Promise<PrintResult> => ipcRenderer.invoke(IPC.PRINT_SILENT, req),
   },
   // 진짜 서버 또는 가짜 서버(mock) — 어느 쪽인지는 메인이 정한다 (main/config.ts serverTarget)
+  report: {
+    openSample: (input: ReportInput): Promise<string> => ipcRenderer.invoke(IPC.REPORT_OPEN_SAMPLE, input),
+  },
   server: {
     openSession: (req: OpenSessionRequest): Promise<OpenSessionResult> =>
       ipcRenderer.invoke(IPC.SERVER_OPEN_SESSION, req),

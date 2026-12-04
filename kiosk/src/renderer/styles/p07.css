@@ -345,26 +345,8 @@
   font-weight: 700;
 }
 
-/* 왜 이 소리들을 살펴봤나요? */
-.p07-preview__why {
-  flex: 0 0 auto;
-  min-width: 0;
-}
-
-.p07-preview__why-title {
-  margin: 0;
-  color: var(--c-text-dim);
-  font-size: inherit;
-  font-weight: 400;
-}
-
-.p07-preview__why-text {
-  margin: 0;
-  word-break: keep-all;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  overflow: hidden;
+.p07-preview__mark {
+  color: var(--c-accent-2);
 }
 
 /* 관찰 결과 자리 — 가린다. 회색 막대(빈 요소)와 안내 한 줄뿐이고 리포트 글자는 들어 있지 않다 */
@@ -423,10 +405,6 @@
 @media (min-width: 1800px) and (min-height: 1000px) {
   .p07-preview {
     font-size: var(--fs-body);
-  }
-
-  .p07-preview__why-text {
-    -webkit-line-clamp: 5;
   }
 }
 

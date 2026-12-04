@@ -74,8 +74,6 @@ function buildObservation(input: AnalysisInput): ObservationResult {
     type: 'reference',
     diagnostic: false,
     sounds: observations,
-    hasDifferent: observations.some((o) => o.result === 'different'),
-    allSkipped: observations.every((o) => o.result === 'skipped'),
   }
 }
 
@@ -91,7 +89,7 @@ export async function runAnalysis(input: AnalysisInput): Promise<AnalysisOutput>
   const delay = MOCK_DELAY_MS.min + randomInt(MOCK_DELAY_MS.max - MOCK_DELAY_MS.min)
   await new Promise((r) => setTimeout(r, delay))
 
-  // 분석 실패 갈래 확인용 — P-07은 미리보기 없이 인쇄로 넘어가야 한다
+  // 분석 실패 갈래 확인용 — P-07은 인쇄하면서 한 번 더 분석하고, 또 실패하면 보내지 않는다 (2026-12-04)
   if (input.scenario === 'fail') throw new Error('MOCK: 분석 실패 흉내 (DevBar 시나리오)')
 
   return {

@@ -37,6 +37,7 @@ import { runAnalysis } from './analysis'
 import { mockServerGet, mockServerSet } from './mock/server'
 import { transcribe } from './stt'
 import { renderPhotoPdf } from './pdf'
+import { openReportSample } from './reportPdf'
 import { listPrinters, printSilent, readPrinterPaper } from './print'
 import { closeSession, openSession, sendReport } from './server'
 import {
@@ -58,6 +59,7 @@ import {
 import {
   IPC,
   type AnalysisInput,
+  type ReportInput,
   type CameraCaptureRequest,
   type EnvInfo,
   type MockServerState,
@@ -192,6 +194,7 @@ export function registerIpcHandlers(): void {
     await recordSendAttempt(req.sessionId, result)
     return result
   })
+  ipcMain.handle(IPC.REPORT_OPEN_SAMPLE, (_e, input: ReportInput) => openReportSample(input))
   ipcMain.handle(IPC.SERVER_CLOSE_SESSION, (_e, sessionToken: string) => closeSession(sessionToken))
   ipcMain.handle(IPC.SERVER_MOCK_GET, () => mockServerGet())
   ipcMain.handle(IPC.SERVER_MOCK_SET, (_e, state: Partial<MockServerState>) =>

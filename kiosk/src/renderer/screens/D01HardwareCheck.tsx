@@ -13,6 +13,7 @@
  *   - 받아쓰기 · 인식률 점검 — components/SttCheckPanel.tsx (⚠️ 받아쓰기는 아직 MOCK)
  *   - 목소리 크기 재기 — components/VoiceLevelPanel.tsx (P-05 "준비 완료!" 연습의 크게 / 작게 기준 맞추기)
  *   - 분석 소요 시간 · IPC 확인 — window.api.analysis.run (⚠️ 관찰 결과 · 지연은 아직 MOCK · SPEC T-15)
+ *   - 보호자 리포트 PDF 확인 — components/ReportPdfPanel.tsx (개발 실행에서만)
  *
  * 여기서 채집한 WAV가 받아쓰기 · 분석 프로그램(파이썬)을 붙일 때 점검 입력이 된다.
  * 세션 폴더는 'dev-' 접두사로 만들어 M-03[완료 안내]에서 지우는 체험 세션과 구분한다.
@@ -21,6 +22,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { CameraHostPanel } from '../components/CameraHostPanel'
 import { PrintTestPanel } from '../components/PrintTestPanel'
+import { ReportPdfPanel } from '../components/ReportPdfPanel'
 import { Screen } from '../components/Screen'
 import { SttCheckPanel } from '../components/SttCheckPanel'
 import { VoiceLevelPanel } from '../components/VoiceLevelPanel'
@@ -730,6 +732,7 @@ export function D01HardwareCheck(): ReactNode {
         </section>
 
         <PrintTestPanel printers={printers} ensureSession={ensureSession} />
+        {env && !env.packaged && <ReportPdfPanel />}
 
         <div className="row">
           <button className="btn btn--primary" onClick={() => goto('P-00')}>

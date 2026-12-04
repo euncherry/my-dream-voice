@@ -64,7 +64,7 @@ const WELL_DENOMINATOR = 2
 /**
  * 사이드카 응답의 phonemes를 확인해 돌려준다 — 값마다 `{ detected: 숫자, expected: 숫자 }`여야 한다.
  * 예전 사이드카(값이 true / false — "있다/없다")가 답하면 아래 judgeSound가 전부 '살펴보지 못함'으로 읽어
- * 아무 표시 없이 빈 리포트가 나간다. 그래서 모양이 다르면 여기서 던진다 (분석 실패 — P-07은 분석 없이 인쇄로 넘어간다).
+ * 아무 표시 없이 빈 리포트가 나간다. 그래서 모양이 다르면 여기서 던진다 (분석 실패 — P-07은 인쇄하면서 한 번 더 분석하고, 또 실패하면 보내지 않는다).
  * 설정이 없는 직업 · 연령의 빈 값({})은 그대로 통과한다.
  */
 export function parsePhonemeCounts(value: unknown): Record<string, PhonemeCount> {
