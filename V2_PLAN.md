@@ -130,6 +130,7 @@
 
 > **2026-12-02 — 목소리 서버 전송 · 리포트 PDF는 키오스크가**: 같은 `complete` 요청(multipart)이 네 부분이 됐다 (dev 서버 API 설명 · 2026-12-02 확인) — `photo`(필수 · 네컷 JPEG) · `pdf`(**필수 · 2026-12-02 추가** — 보호자 리포트 PDF · 키오스크가 만든다) · `data`(필수 · JSON 글자) · `audios`(선택 · 최대 2 — 남긴 녹음 WAV · 파일 이름 `line_1.wav` · `line_2.wav` · 발화가 없으면 생략). 서버는 받은 것을 저장소에 올리고(API 설명: "Drive 업로드") 보호자에게 메일을 보낸다 — PDF를 더는 만들지 않는다. 응답은 `{ sessionId, emailSent }` (`photoUrl`은 없어졌다) → 2026-12-04: `{ sessionId, alreadyProcessed }`. `POST /api/v1/sessions` · `GET /api/v1/sessions/{sessionId}/photo`는 API 설명에서 빠졌다 (우리는 부른 적이 없다).
 > 코드 상태 (2026-12-04): `photo` · `pdf`(그때 만든 진짜 리포트 — 예전: 0바이트 자리 표시) · `data` · `audios`(회차 기록 `result.json`에 적힌 남긴 녹음만 · `line_1.wav` · `line_2.wav`)를 보낸다. 개발 서버로는 2026-12-03에 네컷 · 녹음 + 빈 `pdf`를 한 번 보내 성공(허락받음) · 진짜 리포트 PDF는 2026-12-04에 개발 서버로 보내 성공했다(허락받음 · 200 · 메일 도착은 사용자 확인 중) (V2_BUILD_CHECKLIST 10-9) · PR #5를 합친 뒤 고친 것은 9단계.
+> 2026-12-04 저녁 서버 완료판: 다시 `ageGroup` "4" · "5" · "6+" · `sound` "ㄹ" · "ㅅ·ㅆ" · `result` `well` · `different` (0.2.13 · 아래 줄은 같은 날 앞선 판).
 > 데이터 칸 (2026-12-04 서버의 새 API 설명): `ageGroup` → `age`(4 · 5 · 6) · `createdAt`은 현지 시각(시간대 표시 없음) · `durationSeconds` 추가 · `sound` "ㄹ" · "ㅅ" · `result` `recognized` · `different` · `allSkipped` · `positiveMessage` · `word` 없어짐 (SPEC §6-2).
 > 서버와 맞출 것 (**확인 필요** — 백엔드 담당): ~~`reportText`~~(뺐다) · ~~`ageGroup` · `sound` 값~~ · ~~빈 `pdf`~~(2026-12-04 — 새 칸에 맞춤 · 빈 PDF는 보내지 않는다) · 서버가 목소리를 1달 뒤 실제로 지우는지 (2026-12-02 — 보관은 문의 대응 · 리포트 내용 확인 목적 · 1달로 정해 동의 문구에 넣었다 · 임시 · T-7).
 

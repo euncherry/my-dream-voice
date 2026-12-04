@@ -181,7 +181,7 @@ PDF에 **돌리지 않고 1:1로** 얹는다 (`main/pdf.ts`). 사일런트 인�
 | --- | --- | --- | --- |
 | `photo` | 필수 | 네컷 JPEG (`photo.jpg`) | 보낸다 |
 | `pdf` | 필수 (2026-12-02 추가) | 보호자 리포트 PDF — **키오스크가 만든다** (예전: 서버가 만든다) | 보낸다 (`report.pdf` · `main/reportPdf.ts` — 예전: 빈 0바이트 자리 표시). 못 만들면 요청 자체를 보내지 않고 실패(`pdf`)로 남긴다 |
-| `data` | 필수 | JSON 글자 — `kioskId`(회차 번호 앞머리 · 선택 칸 · 2026-12-04 추가) · `email`(없으면 서버가 메일을 보내지 않음) · `age`(4 · 5 · 6) · `job` · `createdAt`(현지 시각 · 시간대 표시 없음) · `durationSeconds`(체험 시간 · 초) · `lines` · `observations[{sound: "ㄹ" · "ㅅ", result: recognized · different}]` | 보낸다 (2026-12-04 — 예전: `ageGroup` · `word` · `allSkipped` · `positiveMessage`도) |
+| `data` | 필수 | JSON 글자 — `kioskId`(회차 번호 앞머리 · 선택 칸 · 2026-12-04 추가) · `email`(없으면 서버가 메일을 보내지 않음) · `ageGroup`("4" · "5" · "6+") · `job` · `createdAt`(현지 시각 · 시간대 표시 없음) · `durationSeconds`(체험 시간 · 초) · `lines` · `observations[{sound: "ㄹ" · "ㅅ·ㅆ", result: well · different}]` | 보낸다 (2026-12-04 서버 완료판 — 같은 날 앞선 판은 `age` 숫자 · "ㅅ" · `recognized` · 예전: `word` · `allSkipped` · `positiveMessage`도) |
 | `audios` | 선택 · 최대 2 | 남긴 녹음 WAV — 파일 이름 `line_1.wav` · `line_2.wav` · 발화가 없으면 생략 | 보낸다 — `result.json`에 적힌 남긴 녹음만 (`main/reportAudio.ts`) |
 
 - 응답은 `{ sessionId, alreadyProcessed }` — 같은 회차를 다시 보내도 서버가 한 번만 처리하고 200을 준다 (2026-12-04 — 예전: `{ sessionId, emailSent }`). `POST /api/v1/sessions` · `GET /api/v1/sessions/{sessionId}/photo`는 서버 API 설명에서 빠졌다 (키오스크는 부른 적이 없다).
@@ -210,7 +210,7 @@ PDF에 **돌리지 않고 1:1로** 얹는다 (`main/pdf.ts`). 사일런트 인�
 
 **코드가 막는 방식 (2026-12-04)** — `main/server.ts`에는 길이 둘이고, 같은 `data`(`buildReportData`)를 쓴다.
 
-- **실제 서버로 보낼 때** (`sendReportHttp` — 설치판에 `serverUrl`이 있을 때 · 개발 실행은 서버 스위치가 '진짜'일 때): 허용한 항목만 하나씩 골라 `data`를 짜고(`kioskId` · `email` · `age` · `job` · `createdAt` · `durationSeconds` · `lines` · `observations`), 네컷은 메인이 세션 폴더의 합성본만 읽어 `photo`로, 녹음은 `result.json`에 적힌 남긴 것만 골라 `audios`로(`reportAudio.ts` — 최대 2개 · `line_N.wav`), `pdf`는 그때 만든 리포트를 붙인다. 받아쓴 글자 · 인식률 · 버린 녹음 · 사진 · 영상을 담는 코드가 없다.
+- **실제 서버로 보낼 때** (`sendReportHttp` — 설치판에 `serverUrl`이 있을 때 · 개발 실행은 서버 스위치가 '진짜'일 때): 허용한 항목만 하나씩 골라 `data`를 짜고(`kioskId` · `email` · `ageGroup` · `job` · `createdAt` · `durationSeconds` · `lines` · `observations`), 네컷은 메인이 세션 폴더의 합성본만 읽어 `photo`로, 녹음은 `result.json`에 적힌 남긴 것만 골라 `audios`로(`reportAudio.ts` — 최대 2개 · `line_N.wav`), `pdf`는 그때 만든 리포트를 붙인다. 받아쓴 글자 · 인식률 · 버린 녹음 · 사진 · 영상을 담는 코드가 없다.
 - **가짜 서버로 보낼 때** (`sendReportMock` → `mock/server.ts` — 개발 실행에서 서버 스위치가 '가짜'일 때 · 기본): 진짜와 같은 네컷 · PDF · `data`를 만들어 보고 크기만 알린다.
 - **두 길 모두** 마지막으로 `data`(이메일 칸은 빼고)에 금지한 이름의 필드(`wav` · `transcript` · `cer` · `score` · `photos` · `captureVideo` 등)나 파일 경로(.wav · .webm · .jpg · .pdf …)가 섞여 있으면 보내지 않는다 (`assertSendable` — 2026-12-04부터 두 길 모두 · 예전: 가짜 서버 길에서만. 이름 · 확장자 검사다 — 문구 안의 내용까지 읽어 가리지는 않는다).
 

@@ -76,7 +76,7 @@ export const mockBackend = {
     const again = session.reportReceived
     session.reportReceived = true
     log(
-      `리포트 데이터 받음${again ? ' (이미 받은 회차)' : ''} — ${data.kioskId} · ${data.job} · 만 ${data.age} · ${data.durationSeconds}초 · 소리 ${data.observations.length}개` +
+      `리포트 데이터 받음${again ? ' (이미 받은 회차)' : ''} — ${data.kioskId} · ${data.job} · 만 ${data.ageGroup} · ${data.durationSeconds}초 · 소리 ${data.observations.length}개` +
         ` · 네컷 ${Math.round(bytes.photo / 1024)}KB · PDF ${Math.round(bytes.pdf / 1024)}KB`,
     )
   },

@@ -597,14 +597,16 @@ export interface ReportData {
   /** 어느 키오스크의 회차인가 (서버 선택 칸 · 2026-12-04 스웨거에 추가됨) — 회차 번호의 앞머리(kiosk.config.json kioskId) */
   kioskId: string
   email: string
-  age: 4 | 5 | 6
+  /** "4" · "5" · "6+" (2026-12-04 서버 완료판 — 그 전 같은 날 하루는 age 숫자 4 · 5 · 6이었다) */
+  ageGroup: AgeGroup
   job: JobId
   /** 현지 시각 "2026-12-03T15:30:00" — 시간대 표시 없음 */
   createdAt: string
   durationSeconds: number
   /** 타깃 문장 2개 */
   lines: string[]
-  observations: { sound: 'ㅅ' | 'ㄹ'; result: 'recognized' | 'different' }[]
+  /** sound "ㄹ" · "ㅅ·ㅆ" · result well · different (2026-12-04 서버 완료판 — 그 전 하루는 "ㅅ" · recognized였다) */
+  observations: { sound: TargetSound; result: 'well' | 'different' }[]
 }
 
 /** target — 이번에 실제로 어느 쪽으로 보냈나 (회차 기록에 적어 다시 보내기가 섞이지 않게 한다 · 2026-12-03) */

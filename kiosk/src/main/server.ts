@@ -33,6 +33,7 @@ import type {
   SendReportResult,
   ServerFailReason,
   ServerTarget,
+  TargetSound,
 } from '../shared/types'
 
 class TimeoutError extends Error {}
@@ -146,7 +147,8 @@ async function fourcutJpeg(sessionId: string, root?: string): Promise<Buffer> {
   return image.toJPEG(90)
 }
 
-const AGE_NUMBER: Record<AgeGroup, ReportData['age']> = { '4': 4, '5': 5, '6+': 6 }
+const AGE_GROUPS: ReadonlySet<AgeGroup> = new Set<AgeGroup>(['4', '5', '6+'])
+const SOUNDS: ReadonlySet<TargetSound> = new Set<TargetSound>(['ㄹ', 'ㅅ·ㅆ'])
 
 /** 서버가 받는 시각 꼴 — 현지 시각 "2026-12-03T15:30:00" (시간대 표시 없음) */
 function localIso(iso: string): string {
@@ -158,22 +160,25 @@ function localIso(iso: string): string {
 
 /** SPEC §6-2 — 허용한 필드만 하나씩 골라 담는다 (요청 객체를 통째로 펼치지 않는다) */
 function buildReportData(req: SendReportRequest): ReportData {
-  const age = AGE_NUMBER[req.ageGroup]
-  if (!age) throw new NotSendableError('연령을 읽을 수 없다')
+  // 서버 칸 (2026-12-04 서버 완료판 스웨거): ageGroup "4" · "5" · "6+" · sound "ㄹ" · "ㅅ·ㅆ" · result well · different
+  if (!AGE_GROUPS.has(req.ageGroup)) throw new NotSendableError('연령을 읽을 수 없다')
   const { email, ...rest }: ReportData = {
     // 회차 번호 앞머리 = 그 회차를 만든 기계의 kioskId — 다시 보낼 때도 처음 기계 이름 그대로 (설정을 나중에 바꿔도)
     kioskId: req.sessionId.split('-')[0] ?? '',
     email: req.email,
-    age,
+    ageGroup: req.ageGroup,
     job: req.job,
     createdAt: localIso(req.createdAt),
     durationSeconds: Math.max(0, Math.round(req.durationSeconds) || 0),
     lines: req.lines.map(String),
-    observations: req.observation.sounds.map((o) => ({
-      sound: o.sound === 'ㄹ' ? 'ㄹ' : 'ㅅ',
-      // 리포트와 같은 기준 — well이 아니면 "잘 인식되지 않았어요" (shared/report.ts)
-      result: o.result === 'well' ? 'recognized' : 'different',
-    })),
+    observations: req.observation.sounds.map((o) => {
+      if (!SOUNDS.has(o.sound)) throw new NotSendableError(`소리를 읽을 수 없다: ${String(o.sound)}`)
+      return {
+        sound: o.sound,
+        // 리포트와 같은 기준 — well이 아니면 "잘 인식되지 않았어요" (shared/report.ts)
+        result: o.result === 'well' ? 'well' : 'different',
+      }
+    }),
   }
   assertSendable(rest)
   return { email, ...rest }
