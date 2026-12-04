@@ -26,7 +26,7 @@ import type {
 
 export type ScreenId =
   | 'D-02' // 관리자 (2026-12-02 · 직원용)
-  | 'D-01' // 하드웨어 체크 (개발 전용)
+  | 'D-01' // 하드웨어 체크 (직원용 · 관리자 화면 안 — 2026-12-04)
   | 'P-00' // 대기
   | 'P-01' // 모드 선택
   | 'P-02' // 동의 (B)
@@ -218,7 +218,8 @@ export function justChangedScreen(): boolean {
 }
 
 export const useSession = create<SessionStore>((set, get) => ({
-  screen: 'D-01', // 개발 단계 시작점. 운영 빌드에서는 P-00
+  // 앱을 켜면 대기 화면부터 (2026-12-04 — 예전: D-01 하드웨어 체크. 이제 D-01은 관리자 화면 안에 있다)
+  screen: 'P-00',
   session: EMPTY_SESSION,
   fallback: null,
   doneOpen: false,
@@ -319,6 +320,25 @@ export const useSession = create<SessionStore>((set, get) => ({
   },
 }))
 
+/** 관리자 화면들 — D-01[하드웨어 체크]은 D-02[관리자] 안에 있다 (2026-12-04) */
+const ADMIN_SCREENS: ReadonlySet<ScreenId> = new Set<ScreenId>(['D-01', 'D-02'])
+
+/** 바로 앞 화면 (앱을 켠 뒤 · 화면을 다시 읽은 뒤에는 null) */
+let previousScreen: ScreenId | null = null
+
+/** 지금 화면이 어디서 왔나 — D-02가 D-01에서 돌아왔을 때만 비밀번호를 건너뛰려고 쓴다 */
+export function cameFrom(): ScreenId | null {
+  return previousScreen
+}
+
 useSession.subscribe((state, prev) => {
-  if (state.screen !== prev.screen) screenChangedAt = performance.now()
+  if (state.screen === prev.screen) return
+  screenChangedAt = performance.now()
+  previousScreen = prev.screen
+  // 관리자 화면들(D-01 · D-02) 밖으로 나가면 메인의 관리자 잠금을 다시 건다 — 닫기 · 손대지 않음 · 개발용 화면 이동 모두.
+  // 화면 컴포넌트의 정리 함수가 아니라 여기서 건다: 개발 실행(StrictMode)은 정리 함수를 마운트 때도 한 번 불러
+  // D-02 → D-01처럼 안에서 오갈 때도 잠겨 버린다 (2026-12-04)
+  if (ADMIN_SCREENS.has(prev.screen) && !ADMIN_SCREENS.has(state.screen)) {
+    void window.api.admin.lock().catch(() => undefined)
+  }
 })

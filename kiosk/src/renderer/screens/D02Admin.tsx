@@ -8,7 +8,9 @@
  *   ② 저장 폴더 — 고정 디스크만 · 다시 시작하면 적용
  *   ③ 설정 상태 — 기계 이름 · 서버 주소 · 설정 파일
  *   ④ 보관 목록 — 날짜 · 직업 · 연령 · 전송 상태 · 지울 날 · 가린 이메일 (관찰 결과 · 받아쓰기는 보이지 않는다)
- *   ⑤ [지금 다시 보내기] · ⑥ [지금 모두 지우기] · ⑦ [닫기]
+ *   ⑤ [지금 다시 보내기] · ⑥ [지금 모두 지우기]
+ *   ⑦ 남은 용지 (2026-12-03) — 앱이 인쇄한 장수를 세어 뺀 값 · [새 롤 끼움] · [장수 고치기] · ⑧ [닫기]
+ *   ⑨ [하드웨어 점검] (2026-12-04) — D-01로. 잠금을 풀어 둔 채로 가고, D-01에서 돌아오면 비밀번호를 다시 묻지 않는다
  *
  * 🎨 디자인 전 — 동작만 되는 임시 화면이다 (V2_BUILD_CHECKLIST 8단계 디자인 요청).
  * 손대지 않고 60초가 지나면 잠그고 P-00으로 돌아간다 (손님이 이 화면을 보지 않게).
@@ -16,7 +18,8 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Screen } from '../components/Screen'
-import { useSession } from '../store/session'
+import { cameFrom, useSession } from '../store/session'
+import { PAPER_LOW_SHEETS, PAPER_ROLL_SHEETS } from '@shared/constants'
 import { ageGroupLabel, jobLabel } from '@shared/jobs'
 import type { AdminStatus, ConfigStatus, RetainedItem } from '@shared/types'
 import '../styles/d02.css'
@@ -54,6 +57,9 @@ export function D02Admin(): ReactNode {
   const [message, setMessage] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [confirmRoll, setConfirmRoll] = useState(false)
+  /** [장수 고치기]로 맞추는 중인 값 (고치는 중이 아니면 null) */
+  const [sheets, setSheets] = useState<number | null>(null)
 
   const close = useCallback((): void => {
     void window.api.admin.lock().catch(() => undefined)
@@ -61,11 +67,27 @@ export function D02Admin(): ReactNode {
     goto('P-00')
   }, [goto])
 
-  // 이 화면을 어떻게 떠나든(닫기 · 손대지 않음 · 개발용 화면 이동) 메인의 잠금을 다시 건다
+  // 이 화면을 어떻게 떠나든(닫기 · 손대지 않음 · 개발용 화면 이동) 메인의 잠금을 다시 건다 — store/session.ts가
+  // 화면이 바뀔 때 건다. 단 [하드웨어 점검](D-01)으로 갈 때는 잠그지 않는다 — D-01은 관리자 화면 안이다 (2026-12-04)
+
+  // D-01에서 돌아왔으면 잠금이 풀려 있다 — 비밀번호를 다시 묻지 않는다.
+  // D-01에서 온 때만 본다 — 화면을 다시 읽어 P-00부터 시작했으면 앞 화면이 없어 늘 비밀번호를 묻는다
   useEffect(() => {
+    if (cameFrom() !== 'D-01') return
+    let cancelled = false
+    window.api.admin.keepAlive().then(
+      (s) => {
+        if (cancelled || !s.unlocked) return
+        setUnlocked(true)
+        void refresh()
+      },
+      () => undefined,
+    )
     return () => {
-      void window.api.admin.lock().catch(() => undefined)
+      cancelled = true
     }
+    // refresh는 아래에서 정의된다 — 처음 한 번만 확인한다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   // 손대지 않으면 닫는다
@@ -204,6 +226,17 @@ export function D02Admin(): ReactNode {
   const items = status?.items ?? []
   const failed = items.filter((i) => i.send === 'failed' || i.send === 'pending').length
   const problems = status?.config.problems ?? []
+  const paperLeft = status?.paperLeft
+
+  /** 남은 장수 저장 — 새 롤 · 고치기 */
+  function savePaper(count: number): void {
+    setConfirmRoll(false)
+    setSheets(null)
+    void run('남은 용지 저장', async () => {
+      await window.api.admin.setPaperLeft(count)
+      return `남은 용지를 ${count}장으로 맞췄어요`
+    })
+  }
 
   return (
     <Screen id="D-02" note="직원용 · 🎨 디자인 전">
@@ -221,6 +254,86 @@ export function D02Admin(): ReactNode {
             ⚠ {problem}
           </p>
         ))}
+
+        <section className="d02-panel d02-paper">
+          <div className="d02-list__head">
+            <h2>
+              남은 용지{' '}
+              {paperLeft === undefined ? (
+                <span className="d02-bad">모름</span>
+              ) : (
+                <span className={paperLeft <= PAPER_LOW_SHEETS ? 'd02-bad' : undefined}>
+                  {paperLeft}장 / {PAPER_ROLL_SHEETS}장
+                </span>
+              )}
+            </h2>
+            <div className="d02-actions">
+              {sheets !== null ? (
+                <>
+                  {[-50, -10, -1].map((step) => (
+                    <button
+                      key={step}
+                      type="button"
+                      disabled={busy || sheets <= 0}
+                      onClick={() => setSheets((n) => Math.max(0, (n ?? 0) + step))}
+                    >
+                      −{-step}
+                    </button>
+                  ))}
+                  <strong className="d02-sheets">{sheets}장</strong>
+                  {[1, 10, 50].map((step) => (
+                    <button
+                      key={step}
+                      type="button"
+                      disabled={busy || sheets >= PAPER_ROLL_SHEETS}
+                      onClick={() => setSheets((n) => Math.min(PAPER_ROLL_SHEETS, (n ?? 0) + step))}
+                    >
+                      +{step}
+                    </button>
+                  ))}
+                  <button type="button" className="d02-primary" disabled={busy} onClick={() => savePaper(sheets)}>
+                    저장
+                  </button>
+                  <button type="button" onClick={() => setSheets(null)}>
+                    취소
+                  </button>
+                </>
+              ) : confirmRoll ? (
+                <>
+                  <button
+                    type="button"
+                    className="d02-primary"
+                    disabled={busy}
+                    onClick={() => savePaper(PAPER_ROLL_SHEETS)}
+                  >
+                    네, {PAPER_ROLL_SHEETS}장으로 바꾸기
+                  </button>
+                  <button type="button" onClick={() => setConfirmRoll(false)}>
+                    취소
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button type="button" disabled={busy || !status} onClick={() => setConfirmRoll(true)}>
+                    새 롤 끼움
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy || !status}
+                    onClick={() => setSheets(paperLeft ?? PAPER_ROLL_SHEETS)}
+                  >
+                    장수 고치기
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+          <p className="d02-help">
+            {paperLeft === undefined
+              ? '아직 맞추지 않았어요 — [새 롤 끼움]이나 [장수 고치기]를 누르면 그때부터 세요'
+              : '앱이 인쇄한 장수를 세어 뺀 값이에요. 롤을 갈면 [새 롤 끼움]을 눌러 주세요 · 실제와 다르면 [장수 고치기]'}
+          </p>
+        </section>
 
         <div className="d02-grid">
           <section className="d02-panel">
@@ -282,6 +395,31 @@ export function D02Admin(): ReactNode {
               }
             >
               폴더 바꾸기
+            </button>
+          </section>
+
+          <section className="d02-panel">
+            <h2>하드웨어 점검</h2>
+            <p>카메라 · 마이크 · 스피커 · 프린터를 확인하고, 마이크 비교 녹음 · 테스트 인쇄를 해요. 점검 화면에서도 [폴더 열기]가 돼요.</p>
+            <button type="button" disabled={busy} onClick={() => goto('D-01')}>
+              하드웨어 점검 (D-01)
+            </button>
+          </section>
+
+          <section className="d02-panel">
+            <h2>로그</h2>
+            <p>앱 · 카메라 로그를 바탕화면 폴더로 꺼내요. 이메일 · 서버 주소는 가려 적혀 있고, 녹음 · 사진은 들어가지 않아요.</p>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                void run('로그 꺼내기', async () => {
+                  const dir = await window.api.admin.exportLogs()
+                  return `바탕화면에 꺼냈어요 — ${dir}`
+                })
+              }
+            >
+              로그 꺼내기
             </button>
           </section>
 

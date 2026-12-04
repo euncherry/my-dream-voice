@@ -6,14 +6,14 @@
  *
  *   세션 열기        → 보호자 이메일을 받고 세션 번호를 준다. ⚠️ 주소를 저장하지도 로그에 쓰지도 않는다
  *                      (2026-11-24 카카오 로그인 없앰 — QR · 로그인 확인 없음)
- *   리포트 데이터    → 받았다고만 답한다 (내용은 버린다 — 로그에는 크기만)
+ *   리포트 데이터    → 받았다고만 답한다 (내용은 버린다 — 로그에는 직업 · 나이 · 체험 시간 · 소리 개수 · 파일 크기만)
  *   연결 끊김 흉내   → DevBar [MOCK 서버: 끊김]이면 모든 요청이 실패한다
  *
  * 설치판은 리포트를 이리로 보내지 않는다 — 서버 주소가 없으면 전송 실패로 남긴다 (main/server.ts sendReport).
  */
 
 import { randomBytes } from 'node:crypto'
-import type { MockServerState, ReportPayload } from '../../shared/types'
+import type { MockServerState, ReportData } from '../../shared/types'
 
 /** 연결이 안 될 때 fetch가 던지는 것과 같은 꼴 — main/server.ts가 'offline'으로 바꾼다 */
 export class MockNetworkError extends Error {
@@ -70,13 +70,14 @@ export const mockBackend = {
     return { sessionToken }
   },
 
-  async sendReport(payload: ReportPayload): Promise<void> {
+  async sendReport(sessionToken: string, data: ReportData, bytes: { photo: number; pdf: number }): Promise<void> {
     await reach()
-    find(payload.sessionToken).reportReceived = true
+    const session = find(sessionToken)
+    const again = session.reportReceived
+    session.reportReceived = true
     log(
-      `리포트 데이터 받음 — ${payload.job} · ${payload.ageGroup} · 소리 ${payload.observations.length}개` +
-        `${payload.allSkipped ? ' (전부 판단 보류 → 안내 리포트)' : ''}` +
-        ` · 네컷 ${Math.round((payload.fourcut.length * 3) / 4 / 1024)}KB`,
+      `리포트 데이터 받음${again ? ' (이미 받은 회차)' : ''} — ${data.kioskId} · ${data.job} · 만 ${data.ageGroup} · ${data.durationSeconds}초 · 소리 ${data.observations.length}개` +
+        ` · 네컷 ${Math.round(bytes.photo / 1024)}KB · PDF ${Math.round(bytes.pdf / 1024)}KB`,
     )
   },
 

@@ -7,8 +7,12 @@
 
 import { app, BrowserWindow, session, shell } from 'electron'
 import { dirname, join } from 'node:path'
+import { adminLock } from './admin'
 import { configStatus, loadKioskConfig as readKioskConfig } from './config'
+import { loadRendererPage } from './entry'
+import { startLogFile } from './logFile'
 import { registerIpcHandlers } from './ipc'
+import { writeAllReportSamples } from './reportPdf'
 import { startRetentionJobs, stopRetentionJobs } from './retention'
 import { loadSettings } from './settings'
 import { ensureDataRoot } from './storage'
@@ -31,15 +35,6 @@ function loadKioskConfig(): void {
   for (const problem of s.problems) console.warn(`[config] ⚠ ${problem}`)
 }
 
-const isDev = !app.isPackaged
-
-/** 렌더러 엔트리 URL/경로 해석 (dev = Vite devServer / prod = out/renderer) */
-function rendererEntry(): { url?: string; file?: string } {
-  const devUrl = process.env['ELECTRON_RENDERER_URL']
-  if (isDev && devUrl) return { url: `${devUrl}/index.html` }
-  return { file: join(__dirname, '../renderer/index.html') }
-}
-
 let mainWindow: BrowserWindow | null = null
 
 function createWindow(): void {
@@ -59,6 +54,11 @@ function createWindow(): void {
   })
 
   mainWindow.on('ready-to-show', () => mainWindow?.show())
+  // 숨긴 창(PDF 만들기)이 남아 있으면 앱이 안 꺼진다 — 같이 닫는다. 못 보낸 리포트는 기록에 남아 다시 보낸다
+  mainWindow.on('closed', () => {
+    mainWindow = null
+    for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed()) win.destroy()
+  })
 
   // 키오스크는 devtools를 열어두기 어렵다 — 렌더러 로그를 메인 터미널로 끌어온다
   mainWindow.webContents.on('console-message', (_e, level, message, line, sourceId) => {
@@ -67,6 +67,10 @@ function createWindow(): void {
   mainWindow.webContents.on('did-fail-load', (_e, code, desc, url) => {
     console.error(`[renderer] 로드 실패 ${code} ${desc} — ${url}`)
   })
+  // 화면을 다시 읽거나(Ctrl+R) 렌더러가 죽으면 화면은 P-00부터 다시 뜨는데, 관리자 잠금은 렌더러가 걸 틈이 없다 —
+  // 열린 채로 남으면 손님이 관리자 화면에 비밀번호 없이 들어간다. 여기서 잠근다 (2026-12-04)
+  mainWindow.webContents.on('did-start-loading', () => adminLock())
+  mainWindow.webContents.on('render-process-gone', () => adminLock())
 
   // 외부 링크는 앱 안에서 열지 않는다 (키오스크 이탈 방지)
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
@@ -74,9 +78,7 @@ function createWindow(): void {
     return { action: 'deny' }
   })
 
-  const entry = rendererEntry()
-  if (entry.url) void mainWindow.loadURL(entry.url)
-  else void mainWindow.loadFile(entry.file!)
+  void loadRendererPage(mainWindow, 'index.html')
 }
 
 /**
@@ -131,6 +133,9 @@ if (!app.requestSingleInstanceLock()) {
     mainWindow.focus()
   })
 
+  // 가장 먼저 — 설치판은 터미널이 없어, 로그를 <userData>/logs/app-날짜.log 에도 남긴다 (logFile.ts)
+  startLogFile()
+
   void app.whenReady().then(async () => {
     app.setAppUserModelId('kr.mdv.kiosk')
 
@@ -147,6 +152,10 @@ if (!app.requestSingleInstanceLock()) {
     startRetentionJobs()
     // 받아쓰기 사이드카를 미리 띄워 둔다 — 첫 손님의 첫 문장이 사이드카 켜지는 시간에 걸리지 않게 (stt.ts)
     warmUpSidecar()
+
+    // 점검용 — 리포트 PDF 40가지를 그 폴더에 만든다 (reportPdf.ts)
+    const samples = process.env['MDV_REPORT_SAMPLES']
+    if (samples) void writeAllReportSamples(samples).catch((e: unknown) => console.error('[report] 점검용 PDF 실패', e))
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow()

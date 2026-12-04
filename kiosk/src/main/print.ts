@@ -15,6 +15,7 @@ import { promisify } from 'node:util'
 import { print as ptpPrint } from 'pdf-to-printer'
 import { getMainWindow } from './index'
 import { PRINT_PAPER_NAME } from '../shared/constants'
+import { getSettings, takePaperSheet } from './settings'
 import type {
   PrintRequest,
   PrinterConnection,
@@ -57,7 +58,15 @@ function classify(port: string | undefined, name: string): PrinterConnection {
 
 const ORDER: Record<PrinterConnection, number> = { usb: 0, network: 1, other: 2, virtual: 3 }
 
+/** 마지막으로 조회한 목록 — 인쇄 뒤 남은 용지를 셀 때 어떤 프린터였는지 본다 (화면이 인쇄 바로 전에 조회한다) */
+let lastPrinters: PrinterInfo[] = []
+
 export async function listPrinters(): Promise<PrinterInfo[]> {
+  lastPrinters = await queryPrinters()
+  return lastPrinters
+}
+
+async function queryPrinters(): Promise<PrinterInfo[]> {
   if (process.platform === 'win32') {
     try {
       const { stdout } = await execFileAsync('powershell.exe', ['-NoProfile', '-Command', PS_QUERY], {
@@ -154,6 +163,26 @@ export async function readPrinterPaper(printerName: string): Promise<PrinterPape
   }
 }
 
+/**
+ * 남은 용지 1장 빼기 (2026-12-03 · PAGE_SPEC D-02) — 네컷 · D-01 테스트 인쇄 모두 printSilent 하나를 지난다.
+ * USB 프린터(DNP)만 센다. 포트를 모를 때(Windows 조회 실패 → Electron 목록)는 가상 프린터가 아니면 센다.
+ * 인쇄를 기다리게 하지 않는다 — 실패해도 인쇄 결과는 그대로다.
+ */
+async function countSheet(printerName: string | undefined): Promise<void> {
+  try {
+    const pick = (list: PrinterInfo[]): PrinterInfo | undefined =>
+      list.find((p) => (printerName ? p.name === printerName : p.isDefault))
+    const printer = pick(lastPrinters) ?? pick(await listPrinters())
+    if (!printer) return
+    const counts = printer.connection === 'usb' || (printer.port === undefined && printer.connection !== 'virtual')
+    if (!counts) return
+    await takePaperSheet()
+    console.log(`[print] 남은 용지 ${getSettings().paperLeft ?? '모름 — 관리자 화면에서 맞춰 주세요'}`)
+  } catch (e) {
+    console.warn('[print] 남은 용지를 세지 못함', (e as Error).message)
+  }
+}
+
 export async function printSilent(req: PrintRequest): Promise<PrintResult> {
   if (process.platform !== 'win32') {
     return { ok: false, error: 'pdf-to-printer 사일런트 인쇄는 Windows에서만 검증한다' }
@@ -175,6 +204,7 @@ export async function printSilent(req: PrintRequest): Promise<PrintResult> {
     //    용지·리본 소진, 커버 열림 같은 실기 오류는 Windows 인쇄 큐 상태를 봐야 잡힌다.
     // TODO(⑤): 큐 폴링(Win32_PrintJob / Get-Printer)으로 실제 완료·실패를 판정할 것.
     //           SPIKE_PLAN ⑤ "인쇄 실패(용지 없음 등) 시 에러를 감지한다" 는 이것까지 되어야 충족.
+    void countSheet(req.printerName)
     return { ok: true, printerName: req.printerName }
   } catch (e) {
     // 앱을 죽이지 않는다 — 렌더러(P-07)가 M-02[오류·폴백 안내]를 띄우고 M-03[완료 안내]로 넘어간다

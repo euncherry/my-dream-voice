@@ -3,7 +3,7 @@
  *
  * 근거: SPEC §6-1 · §6-5 · §10-2 · PAGE_SPEC M-03 · D-02
  *
- *   보관     P-07 분석이 끝나면 회차 폴더에 result.json (나이 · 직업 · 문장 · 받아쓰기 · 인식률 · 관찰 결과 · 리포트 문구 · 이메일 · 전송 상태).
+ *   보관     P-07 분석이 끝나면 회차 폴더에 result.json (나이 · 직업 · 문장 · 받아쓰기 · 인식률 · 관찰 결과 · 이메일 · 전송 상태 — 리포트 PDF는 남기지 않고 다시 보낼 때 다시 만든다).
  *            M-03에서 개별 사진 · 촬영 영상 · PDF를 지우고(storage.finishSession), 목소리 원본 · 네컷 · result.json은 남긴다.
  *   자동 삭제 보관 일수(기본 3 · settings.json)가 지난 회차는 폴더째 지운다 — 성공한 회차도.
  *            보관 일수는 **남길 때의 값**을 result.json에 적어 둔다 — 나중에 일수를 올려도 이미 남긴 회차는 길어지지 않는다
@@ -133,7 +133,7 @@ function inOrder<T>(sessionId: string, work: () => Promise<T>): Promise<T> {
 export async function saveResult(req: SaveResultRequest): Promise<void> {
   assertSessionId(req.sessionId, 'saveResult')
   const email = typeof req.email === 'string' && req.email.trim() ? req.email.trim() : undefined
-  const canSend = req.analysis === 'done' && Boolean(req.observation && req.reportText) && Boolean(email)
+  const canSend = req.analysis === 'done' && Boolean(req.observation) && Boolean(email)
   const record: SessionResultRecord = {
     version: 1,
     sessionId: req.sessionId,
@@ -156,8 +156,7 @@ export async function saveResult(req: SaveResultRequest): Promise<void> {
     ),
     analysis: req.analysis,
     ...(req.observation ? { observation: req.observation } : {}),
-    ...(req.reportText ? { reportText: req.reportText } : {}),
-    ...(req.positiveMessage ? { positiveMessage: req.positiveMessage } : {}),
+    ...(typeof req.durationSeconds === 'number' ? { durationSeconds: req.durationSeconds } : {}),
     ...(email ? { email } : {}),
     send: { status: canSend ? 'pending' : 'none', attempts: 0, target: app.isPackaged ? 'real' : serverTarget() },
   }
@@ -368,7 +367,7 @@ export async function deleteAllRetained(): Promise<number> {
 // ── 다시 보내기 ──────────────────────────────────────────────
 
 function requestFrom(record: SessionResultRecord): SendReportRequest | null {
-  if (!record.email || !record.observation || !record.reportText) return null
+  if (!record.email || !record.observation) return null
   return {
     sessionId: record.sessionId,
     sessionToken: record.sessionId,
@@ -378,8 +377,9 @@ function requestFrom(record: SessionResultRecord): SendReportRequest | null {
     job: record.job,
     lines: record.lines,
     observation: record.observation,
-    positiveMessage: record.positiveMessage ?? '',
-    reportText: record.reportText,
+    // 예전 기록에는 없다 — 남긴 시각이 처음 보낸 때와 같다
+    durationSeconds:
+      record.durationSeconds ?? Math.round((Date.parse(record.savedAt) - Date.parse(record.createdAt)) / 1000),
   }
 }
 

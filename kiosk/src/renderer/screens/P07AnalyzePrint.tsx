@@ -16,8 +16,9 @@
  *
  * 동작 — 한 세션에 한 번만 돈다 (runPipeline)
  *   A: 도착하자마자 인쇄
- *   B: 분석 → (성공) 리포트 문구 완성 → 서버 전송을 뒤에서 시작 → 인쇄
- *            (실패) 미리보기 · 전송 없이 인쇄 — M-02를 띄우지 않는다
+ *   B: 분석 → (성공) 서버 전송을 뒤에서 시작(메인이 리포트 PDF를 만들어 보낸다) → 인쇄
+ *            (실패) 인쇄를 시작하고 그동안 한 번 더 분석 (2026-12-04) — 되면 미리보기 · 전송, 또 안 되면 미리보기 · 전송 없이 끝낸다.
+ *                   M-02를 띄우지 않는다
  *   인쇄 실패만 M-02[오류·폴백 안내]를 띄운다. [확인]으로 닫히면 완료로 넘어간다
  *   완료: 인쇄가 끝나고 (B) 분석 · 전송까지 끝나면(성공이든 실패든) M-03[완료 안내]
  *         — 먼저 띄우면 리포트 데이터가 나가기 전에 세션이 지워진다
@@ -34,11 +35,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { DevStrip, Placeholder, PlaceholderTag, Screen } from '../components/Screen'
 import { ReportPreview } from '../report/ReportPreview'
-import { buildReportText, positiveMessageFor } from '../report/copy'
+import { positiveMessageFor } from '../report/copy'
 import { useSession } from '../store/session'
 import { PRINT_REQUEST_TIMEOUT_MS, PRINT_WAIT_MS } from '@shared/constants'
 import { targetLinesFor } from '@shared/jobs'
-import type { ObservationResult, ReportText, SendReportRequest, Session } from '@shared/types'
+import type { AgeGroup, JobId, ObservationResult, SendReportRequest, Session } from '@shared/types'
 import '../styles/p07.css'
 
 /** M-02에 띄우는 인쇄 실패 문구 (v1 P-09와 같은 문구) */
@@ -172,92 +173,98 @@ async function sendReport(w: SessionWriter, request: SendReportRequest | null): 
   }
 }
 
+/** B — 분석 한 번. 실패하면 null */
+async function analyzeOnce(session: Session, sessionId: string, ageGroup: AgeGroup, job: JobId): Promise<ObservationResult | null> {
+  try {
+    // main/analysis.ts — 사이드카 음소 판정 (scenario는 mock 전용 토글 — 실제 분석은 무시한다)
+    const output = await window.api.analysis.run({
+      sessionId,
+      ageGroup,
+      job,
+      speech: session.speech ?? [],
+      scenario: useSession.getState().mockScenario,
+    })
+    return output.observation
+  } catch {
+    return null
+  }
+}
+
+/** B — 분석이 끝난 뒤: 회차 기록을 남기고, 성공했으면 전송을 뒤에서 시작한다 */
+async function finishAnalysis(
+  w: SessionWriter,
+  session: Session,
+  sessionId: string,
+  ageGroup: AgeGroup,
+  job: JobId,
+  observation: ObservationResult | null,
+): Promise<void> {
+  if (!w.alive()) return
+  const link = session.guardianLink
+  const now = new Date()
+  const createdAt = session.createdAt ?? now.toISOString()
+  const common = {
+    sessionId,
+    createdAt,
+    ageGroup,
+    job,
+    // P-05에서 남긴 타깃 문장. 없으면(개발용 건너뛰기) 시나리오 데이터의 문장
+    lines: session.speech?.length ? session.speech.map((s) => s.line) : targetLinesFor(job, ageGroup),
+    durationSeconds: Math.max(0, Math.round((now.getTime() - Date.parse(createdAt)) / 1000)),
+  }
+  // 2026-12-02 — 분석 결과를 회차 폴더 result.json에 남긴다 (기기 안에만 · 보관 일수까지 · 실패분 다시 보내기용).
+  // 전송보다 먼저 — 전송 결과를 메인이 여기에 적고, 보낼 녹음도 여기서 고른다. 남기기가 실패해도 전송 · 인쇄는 그대로 간다
+  await window.api.result
+    .save({
+      ...common,
+      speech: session.speech ?? [],
+      analysis: observation ? 'done' : 'failed',
+      ...(observation ? { observation } : {}),
+      ...(link?.email ? { email: link.email } : {}),
+    })
+    .catch((e: unknown) => console.warn('[P-07] 분석 결과 남기기 실패', e))
+  if (!w.alive()) return
+
+  if (!observation) {
+    w.patch({ analysis: { status: 'failed' } })
+    return
+  }
+  w.patch({ analysis: { status: 'done' } })
+  // ⚠️ 여기서 넘기는 것은 이 필드뿐이다 — 영상 · 받아쓰기 · cer · 파일 경로를 넣지 않는다 (CLAUDE.md 금지사항 4).
+  //    네컷 · 리포트 PDF · 남긴 녹음은 메인이 직접 읽거나 만들어 붙인다
+  void sendReport(w, link ? { ...common, sessionToken: link.sessionToken, email: link.email, observation } : null)
+}
+
 async function runPipeline(sessionId: string): Promise<void> {
-  const { session, mockScenario } = useSession.getState()
+  const { session } = useSession.getState()
   const { job, ageGroup } = session
   if (!job) return
   const w = writerFor(sessionId)
 
-  // ── B모드: 분석 → 리포트 문구 → 전송(뒤에서) ──
-  if (session.mode === 'B' && ageGroup) {
-    w.patch({ analysis: { status: 'running' } })
-
-    // 말한 문장 = P-05에서 남긴 타깃 문장. 없으면(개발용 건너뛰기) 시나리오 데이터의 문장
-    const spoken = session.speech?.length ? session.speech.map((s) => s.line) : undefined
-
-    let observation: ObservationResult | null = null
-    let reportText: ReportText | null = null
-    try {
-      // main/analysis.ts — 사이드카 음소 판정 (scenario는 mock 전용 토글 — 실제 분석은 무시한다)
-      const output = await window.api.analysis.run({
-        sessionId,
-        ageGroup,
-        job,
-        speech: session.speech ?? [],
-        scenario: mockScenario,
-      })
-      observation = output.observation
-      // 결과 모양이 어긋나 문구를 못 만드는 경우도 분석 실패로 본다 — 인쇄까지 막히면 안 된다
-      reportText = buildReportText({ ageGroup, job, lines: spoken, observation })
-    } catch {
-      // 분석 실패 — 미리보기 없이 인쇄한다. M-02를 띄우지 않는다 (PAGE_SPEC M-02)
-      observation = null
-    }
-    if (!w.alive()) return
-
-    const link = session.guardianLink
-    const lines = spoken ?? targetLinesFor(job, ageGroup)
-    const positiveMessage = positiveMessageFor('B', job).text
-    // 2026-12-02 — 분석 결과를 회차 폴더 result.json에 남긴다 (기기 안에만 · 보관 일수까지 · 실패분 다시 보내기용).
-    // 전송보다 먼저 — 전송 결과를 메인이 여기에 적는다. 남기기가 실패해도 전송 · 인쇄는 그대로 간다
-    await window.api.result
-      .save({
-        sessionId,
-        createdAt: session.createdAt ?? new Date().toISOString(),
-        ageGroup,
-        job,
-        lines,
-        speech: session.speech ?? [],
-        analysis: observation && reportText ? 'done' : 'failed',
-        ...(observation ? { observation } : {}),
-        ...(reportText ? { reportText } : {}),
-        positiveMessage,
-        ...(link?.email ? { email: link.email } : {}),
-      })
-      .catch((e: unknown) => console.warn('[P-07] 분석 결과 남기기 실패', e))
-    if (!w.alive()) return
-
-    if (observation && reportText) {
-      w.patch({ analysis: { status: 'done', observation, reportText, positiveMessage } })
-
-      // ⚠️ 여기서 넘기는 것은 아래 필드뿐이다 — 영상 · 받아쓰기 · cer · 파일 경로를 넣지 않는다 (CLAUDE.md 금지사항 4)
-      // 2026-12-02 결정: 남긴 녹음(최대 2개)과 키오스크가 만든 리포트 PDF도 같은 요청으로 보낸다.
-      //   · 녹음 — 메인이 위에서 남긴 result.json의 "남긴 녹음"만 직접 읽어 붙인다 (2026-12-03 · 여기서 경로를 넘기지 않는다).
-      //     그래서 result.json 남기기가 실패한 회차는 녹음 없이 나간다
-      //   · PDF — ⏳ 아직 빈 자리 표시 (V2_BUILD_CHECKLIST 10단계). reportText는 그 재료로 넘길 뿐 서버로는 보내지 않는다
-      //   영상 · 받아쓰기 · cer는 보내지 않는다
-      const request: SendReportRequest | null = link
-        ? {
-            sessionId,
-            sessionToken: link.sessionToken,
-            email: link.email,
-            createdAt: session.createdAt ?? new Date().toISOString(),
-            ageGroup,
-            job,
-            lines,
-            observation,
-            positiveMessage,
-            reportText,
-          }
-        : null
-      void sendReport(w, request) // 기다리지 않는다 — 전송 결과와 무관하게 인쇄는 그대로 간다
-    } else {
-      w.patch({ analysis: { status: 'failed' } })
-    }
+  // ── A: 도착하자마자 인쇄 ──
+  if (session.mode !== 'B' || !ageGroup) {
+    await runPrint(w, sessionId, session.composedPhoto)
+    return
   }
 
-  // ── 인쇄 (A는 도착하자마자 여기부터) ──
-  await runPrint(w, sessionId, session.composedPhoto)
+  // ── B: 분석 → 전송(뒤에서) → 인쇄 ──
+  w.patch({ analysis: { status: 'running' } })
+  const first = await analyzeOnce(session, sessionId, ageGroup, job)
+  if (!w.alive()) return
+  if (first) {
+    await finishAnalysis(w, session, sessionId, ageGroup, job, first)
+    // 손님이 바뀌었으면(개발용 화면 이동 등) 인쇄하지 않는다
+    if (w.alive()) await runPrint(w, sessionId, session.composedPhoto)
+    return
+  }
+  // 분석 실패 — 사진은 먼저 뽑고, 그동안 한 번 더 분석한다 (2026-12-04 사용자 확정)
+  console.warn('[P-07] 분석 실패 — 인쇄하면서 한 번 더 분석한다')
+  await Promise.all([
+    runPrint(w, sessionId, session.composedPhoto),
+    analyzeOnce(session, sessionId, ageGroup, job).then((again) =>
+      finishAnalysis(w, session, sessionId, ageGroup, job, again),
+    ),
+  ])
 }
 
 // ────────────────────────────────────────────────────────────
@@ -444,7 +451,7 @@ export function P07AnalyzePrint(): ReactNode {
   return (
     <Screen
       id="P-07"
-      note={isB ? 'B — 분석(MOCK) → 전송(뒤에서) → 인쇄' : 'A — 인쇄만'}
+      note={isB ? 'B — 분석 → 전송(뒤에서) → 인쇄' : 'A — 인쇄만'}
     >
       <div className="p07">
         <div className="p07-top">
@@ -481,11 +488,11 @@ export function P07AnalyzePrint(): ReactNode {
               // A모드 — 말하기가 없다. 목소리를 칭찬하지 않는다: 문구는 copy.ts가 주는 직업 · 사진 칭찬만 쓴다
               <Buddy
                 art="SD 캐릭터 — 긍정적인 모습"
-                main={positiveMessageFor('A', job).text}
+                main={positiveMessageFor(job).text}
                 tag="긍정 문구 세트 미확정"
               />
-            ) : analysis?.status === 'done' && analysis.reportText ? (
-              <ReportPreview text={analysis.reportText} />
+            ) : analysis?.status === 'done' && ageGroup ? (
+              <ReportPreview ageGroup={ageGroup} job={job} createdAt={session.createdAt} />
             ) : analysisEnded ? (
               // 분석 실패 — 미리보기 없이 캐릭터 자리만 남긴다. 실패했다는 말을 화면에 쓰지 않는다
               <Buddy art="SD 캐릭터 — 긍정적인 모습" />

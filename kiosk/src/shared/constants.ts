@@ -93,10 +93,18 @@ export const CUT_COUNT = 4
 /** P-06 — 컷마다 카운트다운 7초 (2026-11-18) */
 export const CAPTURE_INTERVAL_SEC = 7
 
+/**
+ * 남은 용지 (D-02 · 2026-12-03 사용자 결정) — 프린터에서 읽지 않고 앱이 인쇄한 장수를 세어 뺀다.
+ * 한 롤 = DS620A 4×6 400장 (SPEC §7).
+ */
+export const PAPER_ROLL_SHEETS = 400
+/** 이 장수 이하면 관리자 화면에서 빨갛게 — ⚠️ 임시값 */
+export const PAPER_LOW_SHEETS = 40
+
 /** M-03 — 완료 창이 닫히기까지 */
 export const DONE_MODAL_SEC = 5
 
-/** P-07 — 서버 전송 타임아웃 (SPEC §6-1) */
+/** P-07 — 서버 전송 타임아웃 (SPEC §6-1). 리포트 PDF를 만드는 시간은 따로 센다 (main/reportPdf.ts) */
 export const REPORT_SEND_TIMEOUT_MS = 15_000
 
 /**

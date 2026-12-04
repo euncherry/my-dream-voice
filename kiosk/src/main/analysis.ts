@@ -69,8 +69,6 @@ export async function runAnalysis(input: AnalysisInput): Promise<AnalysisOutput>
     type: 'reference',
     diagnostic: false,
     sounds: observations,
-    hasDifferent: observations.some((o) => o.result === 'different'),
-    allSkipped: observations.every((o) => o.result === 'skipped'),
   }
 
   return { speechFeatures, observation, elapsedMs: Date.now() - startedAt }

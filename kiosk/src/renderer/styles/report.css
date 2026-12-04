@@ -1,0 +1,664 @@
+/*
+ * report.css — 보호자 리포트 PDF (A4 세로 2쪽 · report/ReportPage.tsx)
+ *
+ * 키오스크 화면과 같은 색 · 글꼴을 쓰되 종이 보고서로 짠다 (단위 mm · pt · 흰 바탕 · 그림자 없음 — 그림자는 PDF에서 그림으로 굳는다).
+ * 임시 디자인 (2026-12-04) — 진짜 디자인이 오면 토큰과 블록 칸만 바꾼다. 칸 번호 ①~⑨ = ReportPage.tsx의 블록.
+ * 색은 tokens.css의 --d-* 값을 옮겨 적었다 (화면이 바뀌어도 이미 보낸 리포트와 달라지지 않게 파일을 나눴다).
+ */
+
+:root {
+  /* 색 */
+  --navy: #0e2755;
+  --ink: #26324a;
+  --soft: #5a6780;
+  --sky: #6ed2fe;
+  --sky-mid: #a9e3fe;
+  --sky-pale: #daf1fd;
+  --row: #eef6ff;
+  --line: #bcd8f1;
+  --coral: #fe6a4e;
+  --pink: #fdbed4;
+  --purple: #cdb3fc;
+  --purple-pale: #f4effe;
+  --paper: #fff;
+  /* 살펴본 소리 — 색 + 밑줄 모양(실선/점선)으로 나눈다 */
+  --r-text: #0a5fd0;
+  --r-bg: #cfe4ff;
+  --s-text: #c8401e;
+  --s-bg: #ffdcd2;
+  /* 글꼴 */
+  --title: 'SchoolSafetyRoundedSmile', sans-serif;
+  --body: 'Pretendard', sans-serif;
+  --text: 10.5pt;
+  --fine: 9pt;
+  /* 여백 */
+  --side: 16mm;
+  --gap: 6.5mm;
+  --pad: 4.5mm; /* 칸 안쪽 좌우 — 모든 칸이 같다 */
+  --cols: 4mm; /* 두 칸 사이 */
+  --radius: 4mm;
+}
+
+@page {
+  size: A4;
+  margin: 0;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+html,
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 var(--text) / 1.6 var(--body);
+  word-break: keep-all;
+  text-wrap: pretty; /* 마지막 줄에 낱말 하나만 남지 않게 */
+  -webkit-print-color-adjust: exact;
+}
+
+img,
+svg {
+  display: block;
+}
+
+.cutout {
+  mask: 0 0 / 100% 100% no-repeat;
+  clip-path: inset(0.3mm); /* 가림판 끝에 바탕색 줄이 새지 않게 */
+}
+
+/* ── 쪽 ── 크로미움이 쪽 높이를 살짝 내림한다 — 딱 맞추면 빈 쪽이 하나 더 생긴다 */
+.page {
+  width: 210mm;
+  min-height: calc(297mm - 1px);
+  display: flex;
+  flex-direction: column;
+  break-after: page;
+}
+
+.page:last-child {
+  break-after: auto;
+}
+
+.page main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  padding: 0 var(--side);
+}
+
+.page--1 main {
+  padding-top: 5mm;
+  gap: 4mm;
+  justify-content: space-between;
+}
+
+.page--2 {
+  --gap: 5.5mm;
+  font-size: var(--text);
+}
+
+.page--2 main {
+  padding-top: 12mm;
+}
+
+/* 잘 인식된 리포트 — 2쪽에 ⑦⑧⑨만 있어 글을 크게, 넓게 */
+.page--roomy {
+  --text: 12.5pt;
+  --fine: 10pt;
+  --gap: 9mm;
+}
+
+.page--roomy main {
+  padding-top: 14mm;
+  line-height: 1.75;
+}
+
+
+/* ── 여러 블록이 같이 쓰는 것 ── */
+h2 {
+  display: flex;
+  align-items: center;
+  gap: 2.4mm;
+  margin-bottom: 2.4mm;
+  font: 700 15pt/1.3 var(--title);
+  color: var(--navy);
+}
+
+h2::before {
+  content: '';
+  width: 2mm;
+  height: 5mm;
+  border-radius: 1mm;
+  background: var(--coral);
+}
+
+h2::after {
+  content: '';
+  flex: 1;
+  border-top: 0.35mm solid var(--line);
+}
+
+h3 {
+  font-size: 1.05em;
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--navy);
+}
+
+.pair {
+  display: flex;
+  gap: var(--cols);
+}
+
+.pair > * {
+  flex: 1 1 0;
+}
+
+mark {
+  padding: 0 0.06em;
+  border-radius: 0.12em;
+  border-bottom: max(0.09em, 0.4mm) solid;
+  background: none;
+  color: inherit;
+}
+
+mark[data-tone='r'] {
+  color: var(--r-text);
+  background: var(--r-bg);
+  border-bottom-style: solid;
+}
+
+mark[data-tone='s'] {
+  color: var(--s-text);
+  background: var(--s-bg);
+  border-bottom-style: dotted;
+}
+
+.sentences {
+  display: flex;
+  flex-direction: column;
+  gap: 2mm;
+}
+
+.sentence {
+  display: flex;
+  padding: 2.2mm var(--pad);
+  border: 0.35mm solid var(--line);
+  border-radius: var(--radius);
+  background: var(--row);
+  font: 700 17pt/1.35 var(--title);
+  color: var(--navy);
+}
+
+.tile {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 15mm;
+  height: 15mm;
+  border-radius: 4mm;
+  font: 700 19pt/1 var(--body);
+  white-space: nowrap;
+}
+
+.tile[data-tone='r'] {
+  color: var(--r-text);
+  background: var(--r-bg);
+}
+
+.tile[data-tone='s'] {
+  color: var(--s-text);
+  background: var(--s-bg);
+  font-size: 14pt;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1.6mm;
+}
+
+.chip {
+  padding: 0.5mm 3.2mm;
+  border: 0.35mm solid var(--line);
+  border-radius: 5mm;
+  background: var(--paper);
+  color: var(--navy);
+  font-weight: 700;
+}
+
+.memo {
+  padding: 3mm var(--pad);
+  border-radius: var(--radius);
+  background: var(--purple-pale);
+}
+
+.fine {
+  font-size: var(--fine);
+  color: var(--soft);
+}
+
+.check {
+  flex: none;
+  width: 8mm;
+  height: 8mm;
+}
+
+.check circle {
+  fill: var(--coral);
+}
+
+.check path {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.clouds {
+  position: absolute;
+  left: 0;
+  bottom: -0.2mm;
+  width: 100%;
+  height: 12mm;
+}
+
+.clouds__back {
+  fill: #fff;
+  opacity: 0.55;
+}
+
+.clouds__front {
+  fill: var(--paper);
+}
+
+/* ── ① 머리 ── */
+.head {
+  position: relative;
+  height: 57mm;
+  padding: 5mm var(--side) 0;
+  overflow: hidden;
+  background: linear-gradient(var(--sky), var(--sky-pale));
+}
+
+.head__logo {
+  height: 15mm;
+  margin-left: -1.5mm;
+}
+
+.head h1 {
+  margin-top: 2mm;
+  font: 700 29pt/1.25 var(--title);
+  color: var(--navy);
+}
+
+/* 가운데 낱말에 키오스크 제목과 같은 분홍 붓 자국 */
+.head h1 span:nth-child(2) {
+  background: linear-gradient(var(--pink), var(--pink)) 0 92% / 92% 34% no-repeat;
+}
+
+.head__sub {
+  margin-top: 0.5mm;
+  font-size: 11pt;
+  font-weight: 700;
+  color: var(--navy);
+}
+
+.head__art {
+  position: absolute;
+  right: 14mm;
+  bottom: 4mm;
+  height: 47mm;
+}
+
+/* ── ② 체험 기록 ── */
+/* 왼쪽 직업 카드(세로 3:4) + 오른쪽 직업 · 말한 문장 — 카드가 두 블록 높이에 맞게 들어가 쪽이 늘지 않는다 */
+.record {
+  display: flex;
+  align-items: center;
+  gap: 5mm;
+}
+
+.record__card {
+  flex: none;
+  width: 47mm;
+  margin-left: -1mm; /* 카드 그림의 흰 테두리만큼 — 아래 블록 왼쪽 끝과 맞춘다 */
+}
+
+.record__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4mm;
+}
+
+.job__line {
+  font-size: 12.5pt;
+  font-weight: 700;
+  color: var(--navy);
+}
+
+.legend {
+  display: flex;
+  align-items: center;
+  gap: 3mm;
+  margin-top: 2mm;
+  font-size: var(--fine);
+  color: var(--soft);
+}
+
+.legend mark {
+  font-weight: 700;
+  padding: 0 1.2mm;
+}
+
+/* ── ③ 살펴본 소리 ── */
+.sound {
+  padding: 3.2mm var(--pad);
+  border: 0.35mm solid var(--line);
+  border-radius: var(--radius);
+}
+
+.sound__head {
+  display: flex;
+  align-items: center;
+  gap: 3.5mm;
+  margin-bottom: 2.4mm;
+}
+
+.sound__head p {
+  color: var(--soft);
+  font-size: 9.5pt;
+  line-height: 1.4;
+}
+
+/* 낱말 + 그 아래 낱자 풀이 (2026-12-04) — 자음은 칠한 칸 · 모음은 테두리 칸. 색은 카드의 소리(data-tone)를 따른다 */
+.sound[data-tone='r'] {
+  --tone: var(--r-text);
+  --tone-bg: var(--r-bg);
+}
+
+.sound[data-tone='s'] {
+  --tone: var(--s-text);
+  --tone-bg: var(--s-bg);
+}
+
+.words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.8mm;
+}
+
+.word {
+  display: flex;
+  align-items: center;
+  gap: 1.8mm;
+  padding: 0.9mm 1.2mm 0.9mm 3mm;
+  border: 0.35mm solid var(--line);
+  border-radius: 5mm;
+  background: var(--paper);
+}
+
+.word__text {
+  color: var(--navy);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.word__jamo {
+  display: flex;
+  gap: 1.6mm;
+}
+
+.letters {
+  display: inline-flex;
+  gap: 0.5mm;
+}
+
+.letter {
+  display: grid;
+  place-items: center;
+  min-width: 5.2mm;
+  height: 5.2mm;
+  padding: 0 0.8mm;
+  border: 0.35mm solid var(--tone);
+  border-radius: 1.4mm;
+  font: 700 9pt/1 var(--body);
+  color: var(--tone);
+  background: var(--paper);
+}
+
+.letter[data-role='consonant'] {
+  color: var(--paper);
+  background: var(--tone);
+}
+
+/* 열쇠 — 카드 머리 설명 아래에 "모음 · ㄹ · 모음"처럼 한 번 */
+.letters--key {
+  margin-top: 1mm;
+}
+
+.letters--key .letter {
+  height: 4.6mm;
+  padding: 0 1.2mm;
+  font-size: 7.5pt;
+}
+
+.sounds .memo {
+  margin-top: 3mm;
+}
+
+/* 만 4세 — 소리가 하나라 칸을 가로로 쓴다 */
+.sound:only-child {
+  display: flex;
+  align-items: center;
+  gap: 10mm;
+}
+
+.sound:only-child .sound__head {
+  margin: 0;
+}
+
+/* ── ④ 관찰 결과 ── */
+.result {
+  display: flex;
+  align-items: center;
+  gap: 3.5mm;
+  padding: 3mm var(--pad);
+  border-radius: var(--radius);
+  background: var(--row);
+  border: 0.35mm solid var(--line);
+}
+
+.result .tile {
+  background: var(--paper);
+}
+
+.result__text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.result strong {
+  font: 700 14.5pt/1.35 var(--title);
+  color: var(--navy);
+}
+
+.result span:not(.tile) {
+  font-size: var(--fine);
+  color: var(--soft);
+}
+
+.observation .fine {
+  margin-top: 2.4mm;
+}
+
+/* ── ⑤ 이유 ── */
+.why {
+  padding: 3mm var(--pad);
+  border: 0.35mm solid var(--line);
+  border-radius: var(--radius);
+}
+
+.reason__note {
+  margin-top: 2.4mm;
+}
+
+/* ── ⑥ 집에서 ── */
+.practice .sentences {
+  flex-direction: row;
+  gap: var(--cols);
+  margin: 2.6mm 0;
+}
+
+.practice .sentence {
+  flex: 1;
+  padding: 1.6mm var(--pad);
+  font-size: 14pt;
+}
+
+/* ── ⑦ 듣기 확인 ── */
+.hearing__files {
+  margin: 2.4mm 0;
+}
+
+.hearing ol {
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.hearing li {
+  position: relative;
+  padding-left: 6.5mm;
+  margin-top: 0.6mm;
+  counter-increment: step;
+}
+
+.hearing li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: 0.22em;
+  width: 1.55em;
+  height: 1.55em;
+  border-radius: 50%;
+  background: var(--sky-pale);
+  color: var(--navy);
+  font-size: 0.8em;
+  font-weight: 700;
+  line-height: 1.55em;
+  text-align: center;
+}
+
+/* 들려주기 전에 봐야 하는 주의 — 작은 글씨로 묻히지 않게 */
+.hearing__caution {
+  margin-top: 2.6mm;
+  padding: 2mm var(--pad);
+  border-radius: var(--radius);
+  background: var(--sky-pale);
+  color: var(--navy);
+  font-weight: 700;
+}
+
+.page--roomy .hearing__files,
+.page--roomy .hearing__caution {
+  margin-top: 4mm;
+  margin-bottom: 4mm;
+}
+
+.page--roomy .hearing__caution {
+  font-size: 0.92em;
+}
+
+.page--roomy .hearing li {
+  margin-top: 2mm;
+}
+
+/* ── ⑧ 마무리 ── 남은 자리를 채운다 (@container는 쓰지 않는다 — printToPDF에서 블록이 통째로 사라졌다) */
+.closing {
+  position: relative;
+  flex: 1;
+  min-height: 32mm;
+  overflow: hidden;
+  border-radius: 6mm;
+  background: linear-gradient(var(--sky-mid), var(--sky-pale));
+}
+
+.closing p {
+  position: absolute;
+  left: 10mm;
+  top: 0;
+  bottom: 8mm;
+  width: 92mm;
+  display: flex;
+  align-items: center;
+  font: 700 16pt/1.45 var(--title);
+  text-wrap: balance;
+  color: var(--navy);
+}
+
+.closing__art {
+  position: absolute;
+  right: 6mm;
+  bottom: 2mm;
+  height: calc(100% - 6mm);
+  max-height: 52mm;
+}
+
+.closing .clouds {
+  height: 9mm;
+}
+
+.page--roomy .closing {
+  max-height: 118mm;
+  margin-top: auto;
+}
+
+.page--roomy .closing p {
+  left: 10mm;
+  right: 10mm;
+  top: 12mm;
+  bottom: auto;
+  width: auto;
+  justify-content: center;
+  text-align: center;
+  font-size: 20pt;
+}
+
+.page--roomy .closing__art {
+  right: auto;
+  left: 50%;
+  bottom: 9mm;
+  height: calc(100% - 46mm);
+  max-height: none;
+  transform: translateX(-50%);
+}
+
+.page--roomy .closing .clouds {
+  height: 18mm;
+}
+
+/* ── ⑨ 안내 · 쪽 번호 ── */
+.foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 10mm;
+  padding: 4mm var(--side) 8mm;
+  font-size: 9pt;
+  line-height: 1.5;
+  color: var(--soft);
+}
+
+.foot span {
+  flex: none;
+}
