@@ -131,9 +131,14 @@ export function D01HardwareCheck(): ReactNode {
       void window.api.admin.keepAlive().catch(() => undefined)
     }
   }, [goto])
+  // 손댄 것 = 누르기 · 키 · 휠(스크롤). 창 전체에서 캡처 단계로 받는다 — 안쪽 패널이 이벤트를 멈춰도 친다.
+  // ⚠️ 화면을 div로 감싸서 받지 않는다: .screen은 height 100%라 감싼 div에 높이가 없으면 스크롤이 안 된다 (2026-12-04)
   useEffect(() => {
     poke()
+    const events = ['pointerdown', 'keydown', 'wheel'] as const
+    for (const name of events) window.addEventListener(name, poke, { capture: true, passive: true })
     return () => {
+      for (const name of events) window.removeEventListener(name, poke, { capture: true })
       if (idleTimer.current) clearTimeout(idleTimer.current)
     }
   }, [poke])
@@ -148,12 +153,7 @@ export function D01HardwareCheck(): ReactNode {
     )
   }
 
-  return (
-    // 캡처 단계에서 받는다 — 안쪽 패널이 이벤트를 멈춰도 손댄 것으로 친다
-    <div onPointerDownCapture={poke} onKeyDownCapture={poke}>
-      <D01Body />
-    </div>
-  )
+  return <D01Body />
 }
 
 function D01Body(): ReactNode {
