@@ -594,6 +594,8 @@ export interface SendReportRequest {
  * ⚠️ 이 표에 없는 것은 data로 나가지 않는다 — 개별 사진 · 촬영 영상 · 인식된 글자 · 점수를 보내지 않는다 (CLAUDE.md 금지사항 4 · 9)
  */
 export interface ReportData {
+  /** 어느 키오스크의 회차인가 (서버 선택 칸 · 2026-12-04 스웨거에 추가됨) — 회차 번호의 앞머리(kiosk.config.json kioskId) */
+  kioskId: string
   email: string
   age: 4 | 5 | 6
   job: JobId

@@ -161,6 +161,8 @@ function buildReportData(req: SendReportRequest): ReportData {
   const age = AGE_NUMBER[req.ageGroup]
   if (!age) throw new NotSendableError('연령을 읽을 수 없다')
   const { email, ...rest }: ReportData = {
+    // 회차 번호 앞머리 = 그 회차를 만든 기계의 kioskId — 다시 보낼 때도 처음 기계 이름 그대로 (설정을 나중에 바꿔도)
+    kioskId: req.sessionId.split('-')[0] ?? '',
     email: req.email,
     age,
     job: req.job,
