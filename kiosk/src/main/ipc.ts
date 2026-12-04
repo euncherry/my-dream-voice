@@ -21,6 +21,7 @@ import {
   adminChooseDataDir,
   assertMayOpenFolders,
   adminDeleteAll,
+  adminKeepAlive,
   adminLock,
   adminResendNow,
   adminRestart,
@@ -138,6 +139,7 @@ export function registerIpcHandlers(): void {
   // ── D-02 [관리자] — 비밀번호 확인은 메인이 한다 (admin.ts) ──
   ipcMain.handle(IPC.ADMIN_UNLOCK, (_e, password: string) => adminUnlock(password))
   ipcMain.handle(IPC.ADMIN_LOCK, () => adminLock())
+  ipcMain.handle(IPC.ADMIN_KEEP_ALIVE, () => adminKeepAlive())
   ipcMain.handle(IPC.ADMIN_STATUS, () => adminStatus())
   ipcMain.handle(IPC.ADMIN_SET_RETENTION, (_e, days: number) => adminSetRetentionDays(days))
   ipcMain.handle(IPC.ADMIN_SET_PAPER_LEFT, (_e, sheets: number) => adminSetPaperLeft(sheets))

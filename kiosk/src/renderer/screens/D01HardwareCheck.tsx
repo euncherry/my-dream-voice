@@ -1,5 +1,14 @@
 /**
- * D-01 [하드웨어 체크] — 개발 전용 (PAGE_SPEC §3 D-01 · V2_PLAN §3 D-01 행)
+ * D-01 [하드웨어 체크] — 직원용 · 관리자 화면 안 (PAGE_SPEC §3 D-01 · V2_PLAN §3 D-01 행)
+ *
+ * 2026-12-04: 앱을 켜면 이 화면이 아니라 P-00[대기]가 뜬다. 이 화면은 D-02[관리자] → [하드웨어 점검]으로 들어온다.
+ * 관리자 화면과 같은 규칙이다 —
+ *   - 설치판은 관리자 잠금이 풀려 있어야 들어온다. 잠겨 있으면(개발용 띠로 건너왔을 때 등) 비밀번호 창(D-02)으로 보낸다.
+ *     개발 실행은 막지 않는다 (메인 admin.ts의 폴더 열기 규칙과 같다)
+ *   - 잠금이 풀려 있는 동안 [폴더 열기]가 된다 · 손대는 동안 잠금 시간을 늘린다 (admin.keepAlive)
+ *   - 관리자 화면(D-02)으로 돌아가는 게 아니면 떠날 때 잠근다 (store/session.ts) · 화면을 다시 읽으면 메인이 잠근다 (index.ts)
+ *   - 손대지 않으면 대기 화면으로 돌아간다 — 다만 D-02의 60초보다 길게 둔다(IDLE_MS). 카메라 자가진단 ·
+ *     녹음처럼 손을 떼고 기다리는 점검이 있어서다
  *
  * 키오스크에서 검증된 화면이다. v2에서는 타입만 맞췄고 동작은 그대로 둔다.
  *   1. 연결된 카메라/마이크/스피커 장치 목록이 표시된다
@@ -77,7 +86,77 @@ const PRINTER_CONNECTION_LABEL: Record<PrinterConnection, string> = {
 const CHECK_JOB: JobId = 'police'
 const CHECK_AGE: AgeGroup = '6+'
 
+/** 손대지 않으면 대기 화면으로 (D-02는 60초 — 여기는 기다리는 점검이 있어 더 길게) */
+const IDLE_MS = 3 * 60_000
+/** 손대는 동안 메인의 관리자 잠금 시간을 늘리는 간격 (잠금은 10분) */
+const KEEP_ALIVE_EVERY_MS = 30_000
+
+/**
+ * 관리자 잠금 문 — 들어올 때 잠금을 확인하고, 손대는 동안 잠금 시간을 늘리고, 떠날 때 잠근다.
+ * 점검 화면 본체(D01Body)는 들어와도 된다고 확인된 뒤에야 뜬다 (마이크 · 카메라를 먼저 열지 않게).
+ */
 export function D01HardwareCheck(): ReactNode {
+  const goto = useSession((s) => s.goto)
+  const [allowed, setAllowed] = useState(false)
+
+  // 들어올 때 — 설치판은 비밀번호를 맞힌 뒤여야 한다. 아니면 비밀번호 창(D-02)으로
+  useEffect(() => {
+    let cancelled = false
+    window.api.admin.keepAlive().then(
+      (s) => {
+        if (cancelled) return
+        if (s.required && !s.unlocked) goto('D-02')
+        else setAllowed(true)
+      },
+      () => {
+        if (!cancelled) goto('D-02')
+      },
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [goto])
+
+  // 떠날 때 — 관리자 화면(D-02)으로 돌아가는 게 아니면 잠근다. store/session.ts가 화면이 바뀔 때 건다
+
+  // 손대지 않으면 대기 화면으로 · 손대는 동안은 잠금 시간을 늘린다
+  const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const lastKeepAlive = useRef(Date.now())
+  const poke = useCallback((): void => {
+    if (idleTimer.current) clearTimeout(idleTimer.current)
+    idleTimer.current = setTimeout(() => goto('P-00'), IDLE_MS)
+    const now = Date.now()
+    if (now - lastKeepAlive.current >= KEEP_ALIVE_EVERY_MS) {
+      lastKeepAlive.current = now
+      void window.api.admin.keepAlive().catch(() => undefined)
+    }
+  }, [goto])
+  useEffect(() => {
+    poke()
+    return () => {
+      if (idleTimer.current) clearTimeout(idleTimer.current)
+    }
+  }, [poke])
+
+  if (!allowed) {
+    return (
+      <Screen id="D-01" note="직원용">
+        <div className="hw">
+          <p className="hint">관리자 잠금 확인 중…</p>
+        </div>
+      </Screen>
+    )
+  }
+
+  return (
+    // 캡처 단계에서 받는다 — 안쪽 패널이 이벤트를 멈춰도 손댄 것으로 친다
+    <div onPointerDownCapture={poke} onKeyDownCapture={poke}>
+      <D01Body />
+    </div>
+  )
+}
+
+function D01Body(): ReactNode {
   const goto = useSession((s) => s.goto)
   const { devices, log, permission, error: deviceError, requestPermission, refresh } = useDevices()
   const capture = useAudioCapture()
@@ -280,8 +359,13 @@ export function D01HardwareCheck(): ReactNode {
   const ipcCheckCount = Math.min(recorded.length, 2)
 
   return (
-    <Screen id="D-01" note="개발 전용">
+    <Screen id="D-01" note="직원용 · 관리자 화면 안">
       <div className="hw">
+        <div className="row" style={{ justifyContent: 'flex-start' }}>
+          <button className="btn btn--sm" onClick={() => goto('D-02')}>
+            ← 관리자 화면으로
+          </button>
+        </div>
         {/* 설정 파일 경고 (2026-12-02 · PAGE_SPEC D-01) — 설치판에서 kiosk.config.json · serverUrl이 없으면 메일이 안 나가는데
             조용히 kiosk1 · 전송 실패로 돈다 (2026-12-03 — 예전: 가짜 서버). 2번 기계에 파일을 빠뜨려도 바로 보이게 맨 위에 크게 */}
         {env && env.config.problems.length > 0 && (
@@ -350,7 +434,7 @@ export function D01HardwareCheck(): ReactNode {
             </thead>
             <tbody>
               {devices.map((d) => (
-                <tr key={d.deviceId} data-off={!d.present}>
+                <tr key={`${d.kind}:${d.deviceId}`} data-off={!d.present}>
                   <td>
                     {d.kind === 'videoinput' ? '카메라' : d.kind === 'audioinput' ? '마이크' : '스피커'}
                   </td>
@@ -735,8 +819,12 @@ export function D01HardwareCheck(): ReactNode {
         {env && !env.packaged && <ReportPdfPanel />}
 
         <div className="row">
+          <button className="btn" onClick={() => goto('D-02')}>
+            ← 관리자 화면으로
+          </button>
+          {/* 대기 화면으로 가면 관리자 잠금이 다시 걸린다 */}
           <button className="btn btn--primary" onClick={() => goto('P-00')}>
-            플로우 시작 (P-00)
+            대기 화면으로 (P-00)
           </button>
         </div>
       </div>

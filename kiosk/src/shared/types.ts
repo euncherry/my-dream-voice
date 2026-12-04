@@ -715,6 +715,14 @@ export interface AdminStatus {
 
 export type AdminUnlockResult = { ok: true } | { ok: false; waitSeconds?: number }
 
+/** admin.keepAlive — D-01을 관리자 화면 안에 둔다 (2026-12-04) */
+export interface AdminKeepAlive {
+  /** 비밀번호를 맞혀 열려 있다 (이번 확인으로 10분을 다시 센다) */
+  unlocked: boolean
+  /** 설치판 — D-01 · 폴더 열기에 비밀번호가 필요하다 (개발 실행은 false) */
+  required: boolean
+}
+
 export interface AdminResendSummary {
   tried: number
   sent: number
@@ -779,6 +787,8 @@ export const IPC = {
   ADMIN_RESTART: 'admin:restart',
   /** 앱 · 카메라 로그를 바탕화면 폴더로 꺼낸다 (2026-12-04 · 키오스크 실기 시험) */
   ADMIN_EXPORT_LOGS: 'admin:exportLogs',
+  /** 지금 관리자 잠금이 풀려 있나 — 풀려 있으면 시간을 늘린다 (2026-12-04 · D-01이 관리자 화면 안으로) */
+  ADMIN_KEEP_ALIVE: 'admin:keepAlive',
 
   RECORDING_SAVE_WAV: 'recording:saveWav',
   /** D-01 — 저장된 WAV를 되읽어 청음 확인 */
@@ -870,6 +880,11 @@ export interface KioskApi {
     restart(): Promise<void>
     /** 앱 · 카메라 로그를 바탕화면 MDV-로그-날짜 폴더로 복사하고 연다 — 만든 폴더 경로 */
     exportLogs(): Promise<string>
+    /**
+     * 지금 관리자 잠금 상태 (2026-12-04). 풀려 있으면 그 자리에서 10분을 다시 센다.
+     * unlocked = 비밀번호를 맞혀 열려 있다 · required = 설치판이라 D-01 · 폴더 열기에 비밀번호가 필요하다
+     */
+    keepAlive(): Promise<AdminKeepAlive>
   }
   recording: {
     saveWav(req: SaveWavRequest): Promise<SavedFile>

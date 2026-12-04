@@ -7,6 +7,7 @@
 
 import { app, BrowserWindow, session, shell } from 'electron'
 import { dirname, join } from 'node:path'
+import { adminLock } from './admin'
 import { configStatus, loadKioskConfig as readKioskConfig } from './config'
 import { loadRendererPage } from './entry'
 import { startLogFile } from './logFile'
@@ -66,6 +67,10 @@ function createWindow(): void {
   mainWindow.webContents.on('did-fail-load', (_e, code, desc, url) => {
     console.error(`[renderer] 로드 실패 ${code} ${desc} — ${url}`)
   })
+  // 화면을 다시 읽거나(Ctrl+R) 렌더러가 죽으면 화면은 P-00부터 다시 뜨는데, 관리자 잠금은 렌더러가 걸 틈이 없다 —
+  // 열린 채로 남으면 손님이 관리자 화면에 비밀번호 없이 들어간다. 여기서 잠근다 (2026-12-04)
+  mainWindow.webContents.on('did-start-loading', () => adminLock())
+  mainWindow.webContents.on('render-process-gone', () => adminLock())
 
   // 외부 링크는 앱 안에서 열지 않는다 (키오스크 이탈 방지)
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {

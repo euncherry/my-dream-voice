@@ -9,6 +9,7 @@ import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import {
   IPC,
   type AdminChooseDirResult,
+  type AdminKeepAlive,
   type AdminResendSummary,
   type AdminStatus,
   type AdminUnlockResult,
@@ -79,6 +80,7 @@ const api: KioskApi = {
     deleteAll: (): Promise<number> => ipcRenderer.invoke(IPC.ADMIN_DELETE_ALL),
     restart: (): Promise<void> => ipcRenderer.invoke(IPC.ADMIN_RESTART),
     exportLogs: (): Promise<string> => ipcRenderer.invoke(IPC.ADMIN_EXPORT_LOGS),
+    keepAlive: (): Promise<AdminKeepAlive> => ipcRenderer.invoke(IPC.ADMIN_KEEP_ALIVE),
   },
   recording: {
     saveWav: (req: SaveWavRequest): Promise<SavedFile> =>

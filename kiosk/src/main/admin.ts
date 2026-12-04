@@ -28,6 +28,7 @@ import { PAPER_ROLL_SHEETS } from '../shared/constants'
 import { defaultDataRoot, getDataRoot } from './storage'
 import type {
   AdminChooseDirResult,
+  AdminKeepAlive,
   AdminResendSummary,
   AdminStatus,
   AdminUnlockResult,
@@ -102,6 +103,17 @@ export function assertMayOpenFolders(): void {
   if (!isUnlocked()) {
     throw new Error('폴더 열기는 관리자 화면(대기 화면 왼쪽 위 모서리 3번 → 비밀번호)을 연 뒤에 할 수 있어요')
   }
+  unlockedUntil = Date.now() + UNLOCK_MS // 쓰는 동안은 계속 열어 둔다
+}
+
+/**
+ * D-01 [하드웨어 체크]는 관리자 화면 안에 있다 (2026-12-04 — 예전: 앱을 켜면 처음 뜨는 개발용 화면).
+ * D-01은 손대는 동안 이것을 불러 잠금 시간을 늘리고, 잠겨 있으면 비밀번호 창(D-02)으로 보낸다.
+ */
+export function adminKeepAlive(): AdminKeepAlive {
+  const unlocked = isUnlocked()
+  if (unlocked) unlockedUntil = Date.now() + UNLOCK_MS
+  return { unlocked, required: app.isPackaged }
 }
 
 export async function adminStatus(): Promise<AdminStatus> {
