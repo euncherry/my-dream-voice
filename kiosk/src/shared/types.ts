@@ -775,6 +775,8 @@ export const IPC = {
   ADMIN_RESEND_NOW: 'admin:resendNow',
   ADMIN_DELETE_ALL: 'admin:deleteAll',
   ADMIN_RESTART: 'admin:restart',
+  /** 앱 · 카메라 로그를 바탕화면 폴더로 꺼낸다 (2026-12-04 · 키오스크 실기 시험) */
+  ADMIN_EXPORT_LOGS: 'admin:exportLogs',
 
   RECORDING_SAVE_WAV: 'recording:saveWav',
   /** D-01 — 저장된 WAV를 되읽어 청음 확인 */
@@ -864,6 +866,8 @@ export interface KioskApi {
     resendNow(): Promise<AdminResendSummary>
     deleteAll(): Promise<number>
     restart(): Promise<void>
+    /** 앱 · 카메라 로그를 바탕화면 MDV-로그-날짜 폴더로 복사하고 연다 — 만든 폴더 경로 */
+    exportLogs(): Promise<string>
   }
   recording: {
     saveWav(req: SaveWavRequest): Promise<SavedFile>

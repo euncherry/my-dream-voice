@@ -382,6 +382,23 @@ export function D02Admin(): ReactNode {
           </section>
 
           <section className="d02-panel">
+            <h2>로그</h2>
+            <p>앱 · 카메라 로그를 바탕화면 폴더로 꺼내요. 이메일 · 서버 주소는 가려 적혀 있고, 녹음 · 사진은 들어가지 않아요.</p>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                void run('로그 꺼내기', async () => {
+                  const dir = await window.api.admin.exportLogs()
+                  return `바탕화면에 꺼냈어요 — ${dir}`
+                })
+              }
+            >
+              로그 꺼내기
+            </button>
+          </section>
+
+          <section className="d02-panel">
             <h2>설정 상태</h2>
             <dl className="d02-dl">
               <dt>기계 이름</dt>

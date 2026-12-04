@@ -38,6 +38,7 @@ import { mockServerGet, mockServerSet } from './mock/server'
 import { transcribe } from './stt'
 import { renderPhotoPdf } from './pdf'
 import { openReportSample } from './reportPdf'
+import { exportLogs } from './logFile'
 import { listPrinters, printSilent, readPrinterPaper } from './print'
 import { closeSession, openSession, sendReport } from './server'
 import {
@@ -144,6 +145,10 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.ADMIN_RESEND_NOW, () => adminResendNow())
   ipcMain.handle(IPC.ADMIN_DELETE_ALL, () => adminDeleteAll())
   ipcMain.handle(IPC.ADMIN_RESTART, () => adminRestart())
+  ipcMain.handle(IPC.ADMIN_EXPORT_LOGS, () => {
+    assertMayOpenFolders() // 설치판은 관리자 화면을 연 뒤에만
+    return exportLogs()
+  })
 
   // ── 녹음 (리샘플·WAV 작성은 메인에서 — CLAUDE.md 금지사항 2) ──
   ipcMain.handle(IPC.RECORDING_SAVE_WAV, (_e, req: SaveWavRequest) => saveWav(req))

@@ -33,7 +33,7 @@ import { app } from 'electron'
 import { randomBytes } from 'node:crypto'
 import { mkdir, readFile, readdir, rm, stat, unlink, writeFile } from 'node:fs/promises'
 import { extname, join, resolve, sep } from 'node:path'
-import { measurePcm } from './acoustic'
+import { measurePcm, noiseSummary } from './acoustic'
 import type {
   DspFlags,
   SavePhotoRequest,
@@ -372,6 +372,14 @@ export async function saveWav(req: SaveWavRequest): Promise<SavedFile> {
 
   // 디스크에 쓴 것과 같은 16kHz PCM으로 음향 특성을 잰다 (D-01 표 · 무음 확인)
   const quality = measurePcm(resampled, TARGET_SAMPLE_RATE, req.lineIndex)
+  // 잡음 진단 — 키오스크 실기 로그용 (2026-12-04). 파일 이름 · 길이 · 크기 값만 — 받아쓴 글자는 없다
+  try {
+    console.log(
+      `[audio] ${wavFileName(req)} ${(resampled.length / TARGET_SAMPLE_RATE).toFixed(1)}s (마이크 ${req.sampleRate}Hz) · ${noiseSummary(resampled, TARGET_SAMPLE_RATE)}`,
+    )
+  } catch (e) {
+    console.warn(`[audio] 잡음 진단 실패 — ${(e as Error).message}`)
+  }
 
   return { path: filePath, bytes: wav.length, quality }
 }

@@ -9,6 +9,7 @@ import { app, BrowserWindow, session, shell } from 'electron'
 import { dirname, join } from 'node:path'
 import { configStatus, loadKioskConfig as readKioskConfig } from './config'
 import { loadRendererPage } from './entry'
+import { startLogFile } from './logFile'
 import { registerIpcHandlers } from './ipc'
 import { writeAllReportSamples } from './reportPdf'
 import { startRetentionJobs, stopRetentionJobs } from './retention'
@@ -126,6 +127,9 @@ if (!app.requestSingleInstanceLock()) {
     if (mainWindow.isMinimized()) mainWindow.restore()
     mainWindow.focus()
   })
+
+  // 가장 먼저 — 설치판은 터미널이 없어, 로그를 <userData>/logs/app-날짜.log 에도 남긴다 (logFile.ts)
+  startLogFile()
 
   void app.whenReady().then(async () => {
     app.setAppUserModelId('kr.mdv.kiosk')

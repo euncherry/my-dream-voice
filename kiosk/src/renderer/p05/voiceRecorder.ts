@@ -84,6 +84,12 @@ export class VoiceRecorder {
       const analyser = ctx.createAnalyser()
       analyser.fftSize = 2048 // 48kHz에서 약 43ms
       source.connect(analyser)
+      // 키오스크 실기 잡음 진단 — 어느 마이크를 어떤 설정으로 잡았는지 (메인 로그 파일로 간다 · 2026-12-04)
+      const track = stream.getAudioTracks()[0]
+      const s = track?.getSettings() ?? {}
+      console.log(
+        `[mic] 열림 — ${track?.label || '(이름 없음)'} · 표본 ${String(s.sampleRate ?? '?')}Hz → 처리 ${ctx.sampleRate}Hz · 채널 ${String(s.channelCount ?? '?')} · 잡음제거 ${String(s.noiseSuppression)} · 에코제거 ${String(s.echoCancellation)} · 자동음량 ${String(s.autoGainControl)}`,
+      )
       this.stream = stream
       this.ctx = ctx
       this.source = source

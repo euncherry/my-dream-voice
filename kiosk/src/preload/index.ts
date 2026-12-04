@@ -78,6 +78,7 @@ const api: KioskApi = {
     resendNow: (): Promise<AdminResendSummary> => ipcRenderer.invoke(IPC.ADMIN_RESEND_NOW),
     deleteAll: (): Promise<number> => ipcRenderer.invoke(IPC.ADMIN_DELETE_ALL),
     restart: (): Promise<void> => ipcRenderer.invoke(IPC.ADMIN_RESTART),
+    exportLogs: (): Promise<string> => ipcRenderer.invoke(IPC.ADMIN_EXPORT_LOGS),
   },
   recording: {
     saveWav: (req: SaveWavRequest): Promise<SavedFile> =>
