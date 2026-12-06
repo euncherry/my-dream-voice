@@ -11,6 +11,10 @@
  *   - [말해 보기] — P-05 연습과 **똑같이** 녹음해서(조용해지면 끝 · 최대 4초) 가장 큰 소리와 판단(크게 / 작게 / 무음)을 보여 준다
  *
  * P-05와 같이 **기본 마이크**를 쓴다 (V2_BUILD_CHECKLIST 결정 ④ — 마이크 고정은 아직). 녹음은 저장하지 않는다.
+ *
+ * 로그 (2026-12-07 — 키오스크 실기에서 사람이 재 본 값이 기록에 안 남았다): 메인 로그 파일로 `[voice]` 줄을 남긴다 —
+ * 마이크를 열 때 · 열려 있는 동안 10초마다(그 10초의 가장 큰 · 작은 소리와 바닥 · 기준) · 닫을 때(연 동안 전체) · [말해 보기]마다.
+ * 소리 크기 숫자만 — 목소리는 남기지 않는다.
  * ⚠️ 숫자는 이 개발 화면에서만 보인다 — 아이 화면(P-05)에는 내보내지 않는다 (CLAUDE.md 금지사항 7).
  */
 
@@ -36,6 +40,27 @@ function judge(t: Trial): string {
   return t.peakDb >= t.loudDb ? '크게 → 칭찬' : '작게 → "너~무 멀리 있나 봐"'
 }
 
+/** [voice] 요약 로그 간격 — 마이크가 열려 있는 동안 */
+const LOG_EVERY_MS = 10_000
+
+const fmt = (db: number): string => `${db.toFixed(0)}dB`
+const fmtTh = (t: VoiceThresholds): string =>
+  `바닥=${t.floorDb === null ? '모름' : fmt(t.floorDb)} 기준=${fmt(t.startDb)} 크게=${fmt(t.loudDb)}`
+
+/** 한 구간에서 잰 소리 크기 — 가장 큰 · 작은 값 */
+interface Span {
+  startedAt: number
+  maxDb: number
+  minDb: number
+}
+const newSpan = (): Span => ({ startedAt: performance.now(), maxDb: -Infinity, minDb: Infinity })
+const addToSpan = (s: Span, db: number): void => {
+  s.maxDb = Math.max(s.maxDb, db)
+  s.minDb = Math.min(s.minDb, db)
+}
+const spanText = (s: Span): string =>
+  s.maxDb === -Infinity ? '잰 값 없음' : `지금 소리 가장 큼 ${fmt(s.maxDb)} · 가장 작음 ${fmt(s.minDb)}`
+
 function pct(db: number): number {
   return Math.max(0, Math.min(100, ((db - BAR_MIN_DB) / -BAR_MIN_DB) * 100))
 }
@@ -52,15 +77,31 @@ export function VoiceLevelPanel({ disabled }: { disabled?: boolean }): ReactNode
 
   useEffect(() => () => recRef.current?.close(), [])
 
-  // 마이크가 열려 있는 동안 소리 크기를 잰다 (10번/초)
+  // 마이크가 열려 있는 동안 소리 크기를 잰다 (10번/초) · 10초마다 · 닫을 때 [voice] 로그
   useEffect(() => {
     if (!open) return
+    const whole = newSpan()
+    let part = newSpan()
+    let last: VoiceThresholds = voiceThresholds(null)
     const id = window.setInterval(() => {
       const rec = recRef.current
-      setNow(rec?.levelDb() ?? FLOOR_DB)
-      if (rec) setTh(rec.thresholds())
+      if (!rec) return
+      const db = rec.levelDb()
+      last = rec.thresholds()
+      setNow(db)
+      setTh(last)
+      addToSpan(whole, db)
+      addToSpan(part, db)
+      if (performance.now() - part.startedAt >= LOG_EVERY_MS) {
+        console.log(`[voice] D-01 10초 · ${spanText(part)} · ${fmtTh(last)}`)
+        part = newSpan()
+      }
     }, 100)
-    return () => window.clearInterval(id)
+    return () => {
+      window.clearInterval(id)
+      const sec = (performance.now() - whole.startedAt) / 1000
+      console.log(`[voice] D-01 마이크 닫힘 · ${sec.toFixed(0)}초 동안 ${spanText(whole)} · 마지막 ${fmtTh(last)}`)
+    }
   }, [open])
 
   async function toggle(): Promise<void> {
@@ -79,6 +120,7 @@ export function VoiceLevelPanel({ disabled }: { disabled?: boolean }): ReactNode
     setOpening(true)
     try {
       await rec.open()
+      console.log('[voice] D-01 마이크 열림 (기본 마이크 · 바닥은 열고 나서 재기 시작)')
       setOpen(true)
     } catch (e) {
       if (recRef.current === rec) recRef.current = null
@@ -96,19 +138,19 @@ export function VoiceLevelPanel({ disabled }: { disabled?: boolean }): ReactNode
       const started = performance.now()
       const r = await rec.record({ maxMs: RECORD_MAX_WORD_MS })
       // 녹음은 저장하지 않는다 — 크기만 본다
-      setTrials((list) =>
-        [
-          {
-            at: new Date().toLocaleTimeString('ko-KR'),
-            voiced: r.voiced,
-            peakDb: r.peakDb,
-            loudDb: r.thresholds.loudDb,
-            sec: (performance.now() - started) / 1000,
-            end: r.end === 'silence' ? '조용해져서' : r.end === 'max' || r.end === 'speakingMax' ? '최대 시간' : '멈춤',
-          },
-          ...list,
-        ].slice(0, 10),
+      const trial: Trial = {
+        at: new Date().toLocaleTimeString('ko-KR'),
+        voiced: r.voiced,
+        peakDb: r.peakDb,
+        loudDb: r.thresholds.loudDb,
+        sec: (performance.now() - started) / 1000,
+        end: r.end === 'silence' ? '조용해져서' : r.end === 'max' || r.end === 'speakingMax' ? '최대 시간' : '멈춤',
+      }
+      // P-05의 [rec] 줄과 같은 꼴 (받아쓰기 · 목소리는 없다)
+      console.log(
+        `[voice] D-01 말해 보기 끝=${r.end} 길이 ${r.durationSec.toFixed(1)}s · 말소리 ${r.voiced ? `있음 (시작 ${((r.voiceStartMs ?? 0) / 1000).toFixed(1)}s · 가장 긴 쉼 ${(r.longestPauseMs / 1000).toFixed(1)}s)` : '없음'} · 가장 큰 소리 ${fmt(r.peakDb)} · ${fmtTh(r.thresholds)} → ${judge(trial).split(' →')[0]}`,
       )
+      setTrials((list) => [trial, ...list].slice(0, 10))
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -187,7 +229,7 @@ export function VoiceLevelPanel({ disabled }: { disabled?: boolean }): ReactNode
         보는 법: ① 아무도 말하지 않을 때 <b>지금 소리</b>가 노란 선 아래에 있어야 한다 (기준은 바닥 + 10dB · -45 ~ -33dB 사이에서 움직인다).
         ② 아이가 서는 자리에서 보통 목소리 · 작은 목소리로 "준비 완료!"를 여러 번 말해 본다 — 보통 목소리는 빨간 선을 넘고
         작은 목소리도 노란 선은 넘어야 한다. 여백 숫자는 <code>shared/constants.ts</code>(VOICE_*)에서 고친다. 녹음은 저장하지 않는다.
-        소리 크기는 낮은 소리(150Hz 아래)를 걸러 내고 잰다.
+        소리 크기는 낮은 소리(150Hz 아래)를 걸러 내고 잰다. 잰 값은 로그 파일에 <code>[voice]</code> 줄로 남는다 (10초마다 · 닫을 때 · 말해 보기마다).
       </p>
     </section>
   )
