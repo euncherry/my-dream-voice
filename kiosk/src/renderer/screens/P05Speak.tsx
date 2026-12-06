@@ -957,6 +957,8 @@ function SpeakFlow({
                   text={view.subtitle}
                   who={view.who}
                   cast={SCRIPTS[job].layered?.[view.scene]?.cast}
+                  talk={SCRIPTS[job].layered?.[view.scene]?.talk ?? SCRIPTS[job].talk?.[view.scene]}
+                  from={SCRIPTS[job].layered?.[view.scene]?.talkFrom}
                 />
               )}
             </div>
@@ -1982,45 +1984,127 @@ function SpritePose({
  * 그림 안 자막 = 말풍선 — 꼬리가 말하는 아이를 가리키고 테두리 색으로 한 번 더 구분한다 (2026-11-24).
  *   여자아이 분홍 · 남자아이 파랑 · 둘이 같이 보라(꼬리 두 개). 말풍선은 가운데 그대로 — 꼬리만 그 아이 쪽으로.
  * 꼬리 자리는 인물이 서는 자리(CAST_CX)에서 계산한다 — 말풍선의 실제 폭을 재서 그 안에서의 자리로 바꾼다.
+ * 2026-12-07 "풍선 위에 꽁지 안 맞는 거 좀 맞춰"(사용자 지정):
+ *   - 짧은 말풍선("좋아!" 같은)은 가운데에 두면 꼬리가 말풍선 끝에 걸려 말하는 아이까지 못 갔다 — 그럴 때만 말풍선을 그 아이 쪽으로
+ *     옮겨 꼬리가 아이 바로 아래에 오게 한다 (그림 칸 밖으로는 안 나간다). 꼬리가 들어가는 말풍선은 예전처럼 가운데 그대로.
+ *   - 둘이 같이 말하는데 두 아이가 말풍선보다 멀리 떨어져 있으면 말풍선을 두 아이 사이만큼 넓힌다.
+ *   - 꼬리 자리는 장면의 talk(얼굴 자리)가 있으면 그것을, 없으면 인물이 서는 자리(cast)를 쓴다 — 몸을 기울인 그림 · 아이가 배경 그림 안에 있는 장면.
+ *   - 아이들이 탄 것이 다가오는 장면(경찰관 P-12 순찰차)은 talkFrom에서 출발해 그것과 같은 움직임으로 꼬리 · 말풍선이 따라간다.
  */
+/** 말풍선 꼬리가 둥근 모서리에 걸리지 않게 말풍선 양 끝에서 띄우는 거리 */
+const TAIL_MARGIN = 46
+/** 말풍선을 옮길 때 그림 칸 양 끝에서 띄우는 거리 */
+const BUBBLE_EDGE = 24
+
+interface BubblePlace {
+  /** 가운데에서 옮긴 거리 */
+  shift: number
+  /** 넓힌 폭 (넓히지 않으면 없음) */
+  width?: number
+  /** 꼬리 자리 — 말풍선 왼쪽 끝에서 */
+  tails: number[]
+}
+
+/**
+ * 말풍선을 얼마나 옮기고 꼬리를 어디에 둘지 (그림 칸 기준 px).
+ *   center: 옮기지 않았을 때 말풍선 가운데 · w: 말풍선 폭 · lo / hi: 말풍선이 놓일 수 있는 왼쪽 · 오른쪽 끝 · targets: 말하는 아이 자리
+ */
+function placeBubble(center: number, w0: number, lo: number, hi: number, targets: readonly number[]): BubblePlace {
+  if (targets.length === 0) return { shift: 0, tails: [] }
+  const span = Math.max(...targets) - Math.min(...targets)
+  // 꼬리가 모두 들어가는 폭 — 놓일 수 있는 폭보다 넓게는 안 한다
+  const w = Math.min(Math.max(w0, span + 2 * TAIL_MARGIN), hi - lo)
+  const base = center - w / 2
+  // 꼬리가 모두 들어가는 말풍선 왼쪽 끝의 범위 — 그 안에서 가운데(base)에 가장 가까운 자리
+  const need = Math.max(...targets) - (w - TAIL_MARGIN)
+  const allow = Math.min(...targets) - TAIL_MARGIN
+  let left = need <= allow ? Math.min(allow, Math.max(need, base)) : (need + allow) / 2
+  left = Math.min(hi - w, Math.max(lo, left))
+  return {
+    shift: left - base,
+    width: w > w0 ? w : undefined,
+    tails: targets.map((t) => Math.min(w - TAIL_MARGIN, Math.max(TAIL_MARGIN, t - left))),
+  }
+}
+
+/** 말풍선이 따라가는 움직임 — 아이들이 탄 소품의 움직임(p05.css p05-prop-from)과 같게 */
+const BUBBLE_FOLLOW_EASE = 'cubic-bezier(0.45, 0, 0.25, 1)'
+const BUBBLE_FOLLOW_DELAY_MS = 350
+
 function SpeechBubble({
   text,
   who,
   cast,
+  talk,
+  from,
 }: {
   text: string
   who: Who | null
-  /** 장면마다 바뀐 인물 자리 (LayeredScene.cast) */
+  /** 장면마다 바뀐 인물 자리 (LayeredScene.cast · 판 폭 대비) */
   cast?: { girl?: number; boy?: number }
+  /** 꼬리가 가리킬 얼굴 자리 — 있으면 cast보다 먼저 (LayeredScene.talk) */
+  talk?: { girl?: number; boy?: number }
+  /** 이 자리에서 출발해 talk · cast로 따라간다 (LayeredScene.talkFrom) */
+  from?: { girl?: number; boy?: number; ms: number }
 }): ReactNode {
   const ref = useRef<HTMLParagraphElement>(null)
-  const [tails, setTails] = useState<number[]>([])
+  const [place, setPlace] = useState<BubblePlace & { follow?: number }>({ shift: 0, tails: [] })
+  const shiftRef = useRef(0)
   const long = text.replace(/\s/g, '').length > SUBTITLE_LONG_CHARS
 
   useLayoutEffect(() => {
     const el = ref.current
     if (!el || !who) {
-      setTails([])
+      shiftRef.current = 0
+      setPlace({ shift: 0, tails: [] })
       return
     }
-    // 말풍선은 left 50% + translate -50% — 실제 왼쪽 끝 = offsetLeft − 폭/2 (그림 칸 기준)
-    const left = el.offsetLeft - el.offsetWidth / 2
+    // 말풍선은 left 50%(목소리 게이지가 있으면 50% − 60px) + translate −50% — offsetLeft는 옮기기 전 가운데 자리
+    // (지금 옮겨 둔 만큼 margin-left를 빼서 잰다). 놓일 수 있는 곳은 그 가운데를 중심으로 그림 칸 양 끝까지 (게이지 자리는 비운다)
+    const w = el.offsetWidth
+    const center = el.offsetLeft - shiftRef.current
     const kids: Kid[] = who === 'both' ? ['girl', 'boy'] : [who]
-    const margin = 46 // 둥근 모서리에 걸리지 않게
-    setTails(
-      kids.map((k) =>
-        Math.min(el.offsetWidth - margin, Math.max(margin, (cast?.[k] ?? CAST_CX[k]) * FRAME_W - left)),
-      ),
-    )
-  }, [text, who, cast])
+    const at = (src: { girl?: number; boy?: number } | undefined): number[] =>
+      kids.map((k) => (src?.[k] ?? talk?.[k] ?? cast?.[k] ?? CAST_CX[k]) * FRAME_W)
+    const placeFor = (src: { girl?: number; boy?: number } | undefined): BubblePlace =>
+      placeBubble(center, w, BUBBLE_EDGE, 2 * center - BUBBLE_EDGE, at(src))
+    const end = placeFor(undefined)
+    if (!from) {
+      shiftRef.current = end.shift
+      setPlace(end)
+      return
+    }
+    // 출발 자리에 먼저 그리고, 다음 프레임에 끝 자리로 — CSS transition이 소품과 같은 움직임으로 옮긴다
+    const start = placeFor(from)
+    shiftRef.current = start.shift
+    setPlace(start)
+    let id = requestAnimationFrame(() => {
+      id = requestAnimationFrame(() => {
+        shiftRef.current = end.shift
+        setPlace({ ...end, width: Math.max(end.width ?? 0, start.width ?? 0) || undefined, follow: from.ms })
+      })
+    })
+    return () => cancelAnimationFrame(id)
+  }, [text, who, cast, talk, from])
 
+  const follow = place.follow ? `${place.follow}ms ${BUBBLE_FOLLOW_EASE} ${BUBBLE_FOLLOW_DELAY_MS}ms` : undefined
   return (
-    <p ref={ref} className="p05-subtitle" data-long={long} data-who={who ?? undefined}>
-      {tails.map((x, i) => (
+    <p
+      ref={ref}
+      className="p05-subtitle"
+      data-long={long}
+      data-who={who ?? undefined}
+      style={{
+        marginLeft: place.shift || undefined,
+        minWidth: place.width,
+        transition: follow && `margin-left ${follow}`,
+      }}
+    >
+      {place.tails.map((x, i) => (
         <svg
           key={i}
           className="p05-subtitle__tail"
-          style={{ left: x }}
+          style={{ left: x, transition: follow && `left ${follow}` }}
           viewBox="0 0 70 50"
           aria-hidden="true"
           focusable="false"
