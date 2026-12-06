@@ -143,7 +143,7 @@ export interface SpeechFeature {
   soundMs: number
   /** 무음 검사가 잰 바닥 잡음 (dBFS · 낮은 소리를 걸러 낸 크기 · 녹음이 너무 짧으면 없음) — 2026-12-07 */
   floorDb?: number
-  /** 무음 검사의 말소리 기준 (dBFS · 바닥 + 10dB · -45 ~ -33) — 2026-12-07 */
+  /** 무음 검사의 말소리 기준 (dBFS · 바닥 + 10dB · -48 ~ -33) — 2026-12-07 */
   soundStartDb?: number
   pitchSummary: PitchSummary
   /** 분석에 쓸 만한 녹음인가 — 무음 · 클리핑이면 false */

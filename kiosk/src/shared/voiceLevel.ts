@@ -18,6 +18,7 @@ import {
   VOICE_LOUD_MARGIN_DB,
   VOICE_START_DB,
   VOICE_START_MAX_DB,
+  VOICE_START_MIN_DB,
 } from './constants'
 
 /** 2차 버터워스의 Q (선형) */
@@ -37,12 +38,12 @@ export interface VoiceThresholds {
   loudDb: number
 }
 
-/** 바닥 → 기준. 바닥을 모르면 가장 낮은 기준(VOICE_START_DB · VOICE_LOUD_DB) */
+/** 바닥 → 기준. 바닥을 모르면 VOICE_START_DB · VOICE_LOUD_DB */
 export function voiceThresholds(floorDb: number | null): VoiceThresholds {
   const startDb =
     floorDb === null
       ? VOICE_START_DB
-      : Math.min(VOICE_START_MAX_DB, Math.max(VOICE_START_DB, floorDb + VOICE_FLOOR_MARGIN_DB))
+      : Math.min(VOICE_START_MAX_DB, Math.max(VOICE_START_MIN_DB, floorDb + VOICE_FLOOR_MARGIN_DB))
   return { floorDb, startDb, loudDb: Math.max(VOICE_LOUD_DB, startDb + VOICE_LOUD_MARGIN_DB) }
 }
 

@@ -167,13 +167,18 @@ export const SILENCE_END_MS = 1_000
  *
  * 2026-12-07 (0.2.16): 기준이 **그 자리 바닥 잡음을 따라 움직인다** — 키오스크 바닥 잡음이 -35~-47dB로 날마다 달라
  * 고정값 -45dB를 늘 넘었다 (말을 안 해도 게이지가 차고 무음이 말소리로 판정).
- *   말소리 기준 = 바닥 + VOICE_FLOOR_MARGIN_DB, 단 VOICE_START_DB ~ VOICE_START_MAX_DB 사이
+ *   말소리 기준 = 바닥 + VOICE_FLOOR_MARGIN_DB, 단 VOICE_START_MIN_DB ~ VOICE_START_MAX_DB 사이
  *   "크게" 기준 = 말소리 기준 + VOICE_LOUD_MARGIN_DB, 단 VOICE_LOUD_DB보다 낮아지지 않는다
- *   VOICE_START_DB — 말소리 기준의 **가장 낮은 값** (조용한 곳 — 예전 고정값과 같다)
+ *   VOICE_START_DB — 바닥을 아직 모를 때(마이크를 연 직후 0.2초쯤)의 말소리 기준 (예전 고정값과 같다)
+ *   VOICE_START_MIN_DB — 말소리 기준의 **가장 낮은 값** (조용한 곳). 2026-12-07 -45 → -48 (사용자 "-48로 내려"):
+ *     키오스크는 바닥이 -56 ~ -60dB라 바닥 + 10이 -46 ~ -50인데 하한 -45에 막혀 보통보다 30dB 작은 목소리(-40dB)를 놓쳤다
+ *     (키오스크 스피커 재생 시험). -48이면 잡히고, 아무 말 안 할 때의 가장 큰 소리(-54dB)와도 6dB 떨어진다.
+ *     시끄러운 곳에서는 바닥 + 10이 기준이라 이 값은 상관없다
  *   VOICE_START_MAX_DB — 말소리 기준의 **가장 높은 값** (바닥을 잘못 재도 아이 목소리를 놓치지 않게)
  *   VOICE_LOUD_DB  — "크게" 기준의 가장 낮은 값. 말한 부분 중 가장 큰 소리가 기준보다 작으면 "작게 말함" ("○○가 너~무 멀리 있나 봐")
  */
 export const VOICE_START_DB = -45
+export const VOICE_START_MIN_DB = -48
 export const VOICE_START_MAX_DB = -33
 export const VOICE_FLOOR_MARGIN_DB = 10
 export const VOICE_LOUD_DB = -30
