@@ -139,8 +139,12 @@ export interface SpeechFeature {
   peak: number
   /** 무음으로 판단된 20ms 프레임 비율 (0~1) */
   silenceRatio: number
-  /** 소리가 난 프레임을 다 합친 시간(ms) — P-05 무음 검사에 쓴다 */
+  /** 소리가 난 프레임을 다 합친 시간(ms) — P-05 무음 검사에 쓴다 (말소리 기준 soundStartDb보다 큰 20ms 조각) */
   soundMs: number
+  /** 무음 검사가 잰 바닥 잡음 (dBFS · 낮은 소리를 걸러 낸 크기 · 녹음이 너무 짧으면 없음) — 2026-12-07 */
+  floorDb?: number
+  /** 무음 검사의 말소리 기준 (dBFS · 바닥 + 10dB · -45 ~ -33) — 2026-12-07 */
+  soundStartDb?: number
   pitchSummary: PitchSummary
   /** 분석에 쓸 만한 녹음인가 — 무음 · 클리핑이면 false */
   usable: boolean
@@ -314,6 +318,11 @@ export interface AnalysisOutput {
   /** 남긴 녹음별 음향 특성 — 실측값. 리포트 · 서버로 넘기지 않는다 */
   speechFeatures: SpeechFeature[]
   observation: ObservationResult
+  /**
+   * 분석에 쓴 P-05 결과 — P-05에서 받아쓰기가 시간 안에 안 끝나 글자가 없던 녹음을 여기서 다시 받아쓴 것까지 채웠다
+   * (2026-12-06). 회차 기록(result.json)에는 이것을 남긴다. 서버로 보내지 않는다 (받아쓰기 — 금지사항 4)
+   */
+  speech?: SpeechLine[]
   /** 소요 시간(ms) — B모드는 이만큼 사진이 늦게 나온다 (SPEC T-15) */
   elapsedMs: number
 }

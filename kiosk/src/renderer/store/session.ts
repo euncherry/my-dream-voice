@@ -148,6 +148,7 @@ interface SessionStore {
 
   // ── 개발 · MOCK 전용 (DevBar) ──
   mockScenario: AnalysisScenario
+  /** 받아쓰기 — 기본 real. 손님이 끝나면(endSession) real로 되돌린다 (2026-12-06) */
   mockStt: MockSttMode
   /** P-07 인쇄 — fake면 종이를 쓰지 않는다. 기본값은 메인이 정한다 (설치판 real · 개발 실행 fake) */
   printMode: PrintMode
@@ -316,7 +317,9 @@ export const useSession = create<SessionStore>((set, get) => ({
 
   endSession: async () => {
     await disposeSession(get().session)
-    set({ session: EMPTY_SESSION, fallback: null, doneOpen: false, screen: 'P-00' })
+    // 받아쓰기는 손님마다 '실제'로 되돌린다 (2026-12-06) — 개발용 띠에서 '직접'으로 바꾼 것이 앱을 끌 때까지
+    // 다음 손님들에게 번지지 않게 (설치판에도 띠가 떠 있어 아이가 잘못 누를 수도 있다)
+    set({ session: EMPTY_SESSION, fallback: null, doneOpen: false, screen: 'P-00', mockStt: 'real' })
   },
 }))
 

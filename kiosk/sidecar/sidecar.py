@@ -378,12 +378,41 @@ def read_wav(path: str):
     return np.frombuffer(frames, dtype="<i2").astype(np.float32) / 32768.0
 
 
+def warm_up(model):
+    """
+    ready를 내기 전에 받아쓰기를 한 번 돌려 둔다 (2026-12-06).
+    모델을 읽은 것만으로는 첫 받아쓰기가 느리다 — 무음 걸러내기(VAD) 모델을 처음 읽고, 첫 추론이 메모리를 잡는다.
+    그 시간이 그날 첫 손님의 첫 문장에 걸리면 키오스크의 받아쓰기 제한 시간(8초)을 넘길 수 있다.
+      ① VAD 켜고 무음 1초 — VAD 모델을 읽는다 (무음이라 받아쓰기는 하지 않는다)
+      ② VAD 끄고 무음 1초 — 받아쓰기(디코더)를 한 번 돈다. 나온 글자는 버린다
+    실패해도 사이드카는 그대로 뜬다 (첫 실제 받아쓰기가 조금 늦을 뿐이다).
+    """
+    import numpy as np
+
+    t0 = time.time()
+    silence = np.zeros(16000, dtype=np.float32)
+    try:
+        for vad in (True, False):
+            segments, _info = model.transcribe(
+                silence,
+                language="ko",
+                vad_filter=vad,
+                vad_parameters={"min_silence_duration_ms": 500},
+                word_timestamps=True,
+            )
+            list(segments)
+        print(f"[sidecar] 미리 받아쓰기 한 번 ({int((time.time() - t0) * 1000)}ms)", file=sys.stderr, flush=True)
+    except Exception as e:  # noqa: BLE001 — 데우기는 실패해도 넘어간다
+        print(f"[sidecar] 미리 받아쓰기 실패 — {type(e).__name__}: {e}", file=sys.stderr, flush=True)
+
+
 def main():
     import multiprocessing
 
     multiprocessing.freeze_support()  # 묶은 exe에서 어떤 패키지가 프로세스를 띄워도 사이드카가 통째로 다시 돌지 않게
     use_utf8_io()
     model = load_model()
+    warm_up(model)
     print(json.dumps({"ready": True}), flush=True)
 
     for line in sys.stdin:

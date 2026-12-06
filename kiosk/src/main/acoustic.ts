@@ -13,6 +13,8 @@
  */
 
 import { readFile } from 'node:fs/promises'
+import { VOICE_MIN_MS } from '../shared/constants'
+import { highpass, lowPercentile, voiceThresholds } from '../shared/voiceLevel'
 import type { PitchSummary, SpeechFeature } from '../shared/types'
 
 /** 프레임 RMS가 이보다 작으면 무음으로 본다 (Float32 -1..1 기준) — 임시 임계값 */
@@ -24,10 +26,16 @@ const USABLE_MAX_SILENCE = 0.6
 /** 피크가 이 이상이면 클리핑 */
 const CLIP_PEAK = 0.99
 /**
- * 소리가 난 프레임을 다 합쳐 이보다 짧으면 무음으로 본다 (P-05 받아쓰기 전 검사) — 임시 임계값.
- * 실제 아이 녹음으로 맞춘다. 받아쓰기 프로그램(faster-whisper)이 붙으면 그쪽의 무음 걸러내기(VAD)와 맞춰 본다.
+ * P-05 받아쓰기 전 무음 검사 — 말소리 기준보다 큰 20ms 조각을 "소리 난" 조각으로 세고(soundMs), 다 합쳐 SOUND_MIN_MS보다 짧으면 무음.
+ * **화면(녹음기)과 같은 규칙** (shared/voiceLevel.ts):
+ *   2026-12-06: 기준을 화면과 같게(-45dBFS · 150ms) — 전에는 -40dB · 200ms라 작게 말하면 게이지는 차는데 여기서 버려졌다.
+ *   2026-12-07: 기준이 **바닥 잡음을 따라 움직인다** — 낮은 소리(150Hz 아래)를 걸러 낸 뒤, 그 녹음의 20ms 크기 중 아래 10%를
+ *     바닥으로 보고 바닥 + 10dB(-45 ~ -33dB 사이). 키오스크 바닥 잡음(-35~-47dB)이 고정 -45dB를 넘어 soundMs가 늘 녹음 전체였다.
+ *     녹음은 말이 끝난 뒤 1초 조용함을 담고 끝나므로 아래 10%는 보통 바닥이다. 거른 소리는 재는 데만 쓰고 저장 WAV는 그대로다.
+ *   무음 비율 · 쓸 만한가 · 음도(D-01 표용)는 그대로 SILENCE_RMS(0.01)로 본다.
+ * 뒤에 받아쓰기 프로그램(faster-whisper)의 무음 걸러내기(VAD)가 한 번 더 본다.
  */
-const SOUND_MIN_MS = 200
+const SOUND_MIN_MS = VOICE_MIN_MS
 
 /** 음도 추정 범위 — 아동 음성 80~400Hz */
 const F0_MIN_HZ = 80
@@ -111,9 +119,19 @@ export function measurePcm(pcm: Float32Array, sampleRate: number, index: number)
   let silent = 0
   for (let start = 0; start + hop <= pcm.length; start += hop) {
     frames++
-    if (rms(pcm, start, start + hop) < SILENCE_RMS) silent++
+    const level = rms(pcm, start, start + hop)
+    if (level < SILENCE_RMS) silent++
   }
   const silenceRatio = frames > 0 ? silent / frames : 1
+
+  // 무음 검사용 — 낮은 소리를 걸러 낸 크기 · 그 녹음의 바닥으로 정한 기준 (화면 녹음기와 같은 규칙)
+  const filtered = highpass(pcm, sampleRate)
+  const levels: number[] = []
+  for (let start = 0; start + hop <= filtered.length; start += hop) {
+    levels.push(20 * Math.log10(Math.max(rms(filtered, start, start + hop), 1e-6)))
+  }
+  const gate = voiceThresholds(lowPercentile(levels))
+  const sounding = levels.filter((db) => db >= gate.startDb).length
 
   const usable =
     amplitudeRms >= USABLE_MIN_RMS && silenceRatio <= USABLE_MAX_SILENCE && peak < CLIP_PEAK
@@ -123,7 +141,9 @@ export function measurePcm(pcm: Float32Array, sampleRate: number, index: number)
     amplitudeRms: round(amplitudeRms),
     peak: round(peak),
     silenceRatio: round(silenceRatio),
-    soundMs: (frames - silent) * HOP_MS,
+    soundMs: sounding * HOP_MS,
+    ...(gate.floorDb !== null ? { floorDb: Math.round(gate.floorDb) } : {}),
+    soundStartDb: Math.round(gate.startDb),
     pitchSummary: pitchSummary(pcm, sampleRate),
     usable,
   }

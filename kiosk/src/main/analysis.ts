@@ -27,21 +27,81 @@
 import { app } from 'electron'
 import { measureWavFile } from './acoustic'
 import { observeSounds } from './phoneme'
-import { sendAnalyzeLine, type AnalyzeResult } from './stt'
+import { sendAnalyzeLine, transcribeForAnalysis, type AnalyzeResult } from './stt'
 import { scenarioFor, targetSoundsFor } from '../shared/jobs'
-import type { AnalysisInput, AnalysisOutput, ObservationResult } from '../shared/types'
+import type { AnalysisInput, AnalysisOutput, ObservationResult, SpeechLine, SpeechPart, SttResult } from '../shared/types'
+
+/**
+ * 2026-12-06 — P-05에서 받아쓰기가 제한 시간(STT_MAX_WAIT_MS 8초) 안에 안 끝나면 그 녹음은 글자 없이 넘어온다
+ * (다시 말하기도 시키지 않는다 — 아이를 기다리게 하지 않으려고). 전에는 그대로 '나온 개수 0'이 되어, 잘 말했어도
+ * 보호자 리포트에 '잘 인식되지 않았어요'로 나갈 수 있었다. 이제 녹음은 있는데 글자가 없는 구간은 여기서 한 번 더 받아쓴다.
+ *   · 받아쓴 적이 있는 구간(글자가 빈 칸이어도 — 개발용 [실패])은 다시 받아쓰지 않는다. `transcript === undefined`만
+ *   · 무음으로 나오거나 실패하면 지금처럼 글자 없이 둔다 (분석 자체는 실패시키지 않는다)
+ *   · B는 분석이 끝나야 인쇄한다 — 다시 받아쓰기 전체를 RETRANSCRIBE_BUDGET_MS 안에서만 한다. 한 번 실패하거나 시간이 다 되면
+ *     남은 구간은 건너뛴다 (사이드카가 느리거나 아직 뜨는 중이라는 뜻이라 또 기다려도 늦기만 하다)
+ *   · 첫 분석이 실패해 인쇄하면서 한 번 더 분석할 때는 첫 번째에 다시 받아쓴 결과를 그대로 쓴다 (같은 녹음을 또 받아쓰지 않게)
+ */
+const RETRANSCRIBE_BUDGET_MS = 15_000
+/** 이보다 시간이 덜 남았으면 시작하지 않는다 (받아쓰기 한 번이 보통 2초 안팎) */
+const RETRANSCRIBE_MIN_LEFT_MS = 2_000
+/** 녹음 경로 → 다시 받아쓴 결과. 최근 몇 개만 둔다 (한 회차에 많아야 2개) */
+const retranscribed = new Map<string, SttResult>()
+const RETRANSCRIBED_KEEP = 8
+
+async function fillMissingTranscripts(speech: SpeechLine[]): Promise<SpeechLine[]> {
+  const deadline = Date.now() + RETRANSCRIBE_BUDGET_MS
+  let gaveUp = false
+  const out: SpeechLine[] = []
+  for (const [i, line] of speech.entries()) {
+    const parts: SpeechPart[] = []
+    for (const [j, p] of line.parts.entries()) {
+      if (!p.wav || p.transcript !== undefined) {
+        parts.push(p)
+        continue
+      }
+      const name = `문장 ${i + 1}-${j + 1}`
+      let r = retranscribed.get(p.wav)
+      if (!r) {
+        const left = deadline - Date.now()
+        if (gaveUp || left < RETRANSCRIBE_MIN_LEFT_MS) {
+          gaveUp = true
+          console.warn(`[analysis] ${name} 다시 받아쓰기 건너뜀 — 시간이 없다`)
+          parts.push(p)
+          continue
+        }
+        try {
+          r = await transcribeForAnalysis({ wavPath: p.wav, targetText: p.text }, left)
+        } catch (e) {
+          gaveUp = true
+          console.warn(`[analysis] ${name} 다시 받아쓰기 실패 — ${(e as Error).message}`)
+          parts.push(p)
+          continue
+        }
+        retranscribed.set(p.wav, r)
+        while (retranscribed.size > RETRANSCRIBED_KEEP) retranscribed.delete(retranscribed.keys().next().value!)
+      }
+      console.log(
+        `[analysis] ${name} 다시 받아쓰기 — ${r.silent ? '무음' : `CER=${r.cer?.toFixed(3)}`} (${r.elapsedMs}ms)`,
+      )
+      parts.push(r.silent ? p : { ...p, transcript: r.transcript, cer: r.cer })
+    }
+    out.push({ ...line, parts })
+  }
+  return out
+}
 
 export async function runAnalysis(input: AnalysisInput): Promise<AnalysisOutput> {
   const startedAt = Date.now()
+  const speech = await fillMissingTranscripts(input.speech)
 
-  const wavs = input.speech.flatMap((line) => line.parts.flatMap((p) => (p.wav ? [p.wav] : [])))
+  const wavs = speech.flatMap((line) => line.parts.flatMap((p) => (p.wav ? [p.wav] : [])))
   const speechFeatures = await Promise.all(wavs.map((path, i) => measureWavFile(path, i)))
 
   const turns = scenarioFor(input.job, input.ageGroup).turns
   const sounds = targetSoundsFor(input.ageGroup)
 
   const transcripts = turns.map((_, i) =>
-    (input.speech[i]?.parts ?? [])
+    (speech[i]?.parts ?? [])
       .map((p) => p.transcript?.trim())
       .filter(Boolean)
       .join(' '),
@@ -71,5 +131,5 @@ export async function runAnalysis(input: AnalysisInput): Promise<AnalysisOutput>
     sounds: observations,
   }
 
-  return { speechFeatures, observation, elapsedMs: Date.now() - startedAt }
+  return { speechFeatures, observation, speech, elapsedMs: Date.now() - startedAt }
 }

@@ -43,14 +43,14 @@ import {
   DING_TO_RECORD_MS,
   RECORD_MAX_LINE_MS,
   RECORD_MAX_WORD_MS,
+  RECORD_SPEAKING_MAX_LINE_MS,
+  RECORD_SPEAKING_MAX_WORD_MS,
   RETRY_MIN_RECOGNITION,
   STT_MAX_WAIT_MS,
   STT_MIN_SHOW_MS,
   SUBTITLE_MIN_MS,
   SUBTITLE_MS_PER_CHAR,
-  VOICE_LOUD_DB,
   VOICE_MIN_MS,
-  VOICE_START_DB,
 } from '@shared/constants'
 import { jobLabel, scenarioFor } from '@shared/jobs'
 import type { AgeGroup, JobId, MockSttOutcome, SpeechLine, SpeechPart } from '@shared/types'
@@ -70,6 +70,7 @@ import {
   type SpriteBox,
 } from '../p05/media'
 import { FLOOR_DB, VoiceRecorder, type RecordResult } from '../p05/voiceRecorder'
+import type { VoiceThresholds } from '@shared/voiceLevel'
 import skyUrl from '../assets/bg/sky.webp'
 import logoEnUrl from '../assets/brand/logo-en.png'
 import starYellowUrl from '../assets/deco/star-yellow.png'
@@ -172,12 +173,23 @@ const FEET = 0.965
 /** 인물 포즈가 바뀔 때 겹쳐 바뀌는 시간 (styles/p05.css p05-sprite-in · out 과 맞춘다) */
 const POSE_FADE_MS = 320
 
-/** 녹음 중 파형 — 막대 수 · 한 막대의 시간 · 높이로 바꾸는 소리 크기 범위(dBFS) · 조용할 때 높이 */
+/**
+ * 녹음 중 파형 — 막대 수 · 한 막대의 시간 · 높이로 바꾸는 소리 크기 범위(dBFS) · 조용할 때 높이.
+ * 범위의 아래 끝은 말소리 기준보다 WAVE_BELOW_START_DB 아래 (2026-12-07 — 전에는 -60 고정이라 잡음만으로 막대가 40% 섰다)
+ */
 const WAVE_BARS = 21
 const WAVE_STEP_MS = 50
-const WAVE_MIN_DB = -60
+const WAVE_BELOW_START_DB = 6
 const WAVE_MAX_DB = -12
 const WAVE_FLOOR = 0.1
+
+/** 녹음 시간 — 말이 없을 때 끝나는 시간 · 말하는 중에 끝나는 시간 (2026-12-06 — 말하는 중에는 maxMs에 끊지 않는다) */
+interface RecordLimits {
+  maxMs: number
+  speakingMaxMs: number
+}
+const WORD_LIMITS: RecordLimits = { maxMs: RECORD_MAX_WORD_MS, speakingMaxMs: RECORD_SPEAKING_MAX_WORD_MS }
+const LINE_LIMITS: RecordLimits = { maxMs: RECORD_MAX_LINE_MS, speakingMaxMs: RECORD_SPEAKING_MAX_LINE_MS }
 
 /** M-02에 띄우는 문구 — 아이가 읽어도 무섭지 않게 */
 const MIC_MESSAGE = '마이크를 준비하고 있어요. 옆의 직원에게 알려주세요!'
@@ -320,13 +332,14 @@ function SpeakFlow({
   }
 
   /** 소리 크기(dBFS · 20ms마다) → 50ms마다 가장 큰 값을 막대 하나로 */
-  function paintLevel(db: number): void {
+  function paintLevel(db: number, th: VoiceThresholds): void {
     const w = waveRef.current
     w.peak = Math.max(w.peak, db)
     const now = performance.now()
     if (now - w.at < WAVE_STEP_MS) return
     w.at = now
-    const h = Math.min(1, Math.max(0, (w.peak - WAVE_MIN_DB) / (WAVE_MAX_DB - WAVE_MIN_DB)))
+    const min = th.startDb - WAVE_BELOW_START_DB
+    const h = Math.min(1, Math.max(0, (w.peak - min) / (WAVE_MAX_DB - min)))
     w.peak = FLOOR_DB
     w.bars.push(Math.sqrt(h))
     w.bars.shift()
@@ -345,33 +358,34 @@ function SpeakFlow({
 
   /**
    * 소리 크기 → 게이지 높이 (docs/P05_SCENARIO.md 목소리 게이지 · 2026-11-26).
-   * 빈칸 = 말소리 시작(VOICE_START_DB) · 꽉 참 = "크게"(VOICE_LOUD_DB) — 연습의 크게 · 작게 · 무음 반응과 같은 기준.
+   * 빈칸 = 말소리 기준(th.startDb) · 꽉 참 = "크게" 기준(th.loudDb) — 연습의 크게 · 작게 · 무음 반응과 같은 기준.
+   * 두 기준은 그 자리 바닥 잡음을 따라 움직인다 (녹음기가 잰다 · shared/voiceLevel.ts · 2026-12-07).
    * 녹음기(voiceRecorder)처럼 말소리가 VOICE_MIN_MS 넘게 이어져야 "말을 시작했다"로 치고 그때부터 차오른다 —
    * 짧은 딸깍 소리에 꽉 찼는데 반응은 "무음"이 되지 않게. 그 녹음에서 가장 컸던 높이 밑으로는 내려가지 않는다
    */
-  function paintGauge(db: number): void {
+  function paintGauge(db: number, th: VoiceThresholds): void {
     const g = gaugeRef.current
     const now = performance.now()
     const dt = g.at ? now - g.at : 0
     g.at = now
     g.peak = Math.max(g.peak, db)
-    if (db >= VOICE_START_DB) {
+    if (db >= th.startDb) {
       g.run += dt
       if (g.run >= VOICE_MIN_MS) g.voiced = true
     } else {
       g.run = 0
     }
     if (!g.voiced) return
-    const h = Math.min(1, Math.max(0, (g.peak - VOICE_START_DB) / (VOICE_LOUD_DB - VOICE_START_DB)))
+    const h = Math.min(1, Math.max(0, (g.peak - th.startDb) / (th.loudDb - th.startDb)))
     // 2%씩 끊어서 다시 그린다 (20ms마다 그리지 않게) — 꽉 차는 순간은 바로
     if (h < g.shown + GAUGE_STEP && !(h === 1 && g.shown < 1)) return
     g.shown = h
     setView((v) => ({ ...v, gauge: h }))
   }
 
-  function onLevel(db: number): void {
-    paintLevel(db)
-    paintGauge(db)
+  function onLevel(db: number, th: VoiceThresholds): void {
+    paintLevel(db, th)
+    paintGauge(db, th)
   }
 
   function resetWave(): void {
@@ -527,7 +541,7 @@ function SpeakFlow({
     }
 
     /** 아이 차례 — 반짝 + 띵 → 녹음 (조용해지면 저절로 끝). 마이크 없이 넘겼으면 null */
-    async function childTurn(maxMs: number, step: string, scene = '06'): Promise<RecordResult | null> {
+    async function childTurn(limits: RecordLimits, step: string, scene = '06'): Promise<RecordResult | null> {
       if (!(await ensureMic())) return null
       // 게이지는 비운 채로 — 녹음이 새로 시작될 때마다 비운다
       resetGauge()
@@ -544,20 +558,24 @@ function SpeakFlow({
       set({ step: `${step}:rec` })
       let result: RecordResult
       try {
-        result = await recorder.record({ maxMs, onLevel })
+        result = await recorder.record({ ...limits, onLevel })
       } finally {
         muteClips(false)
         resetWave()
       }
       check()
       if (result.end === 'cancel') throw new Stopped()
+      // 키오스크 실기 확인용 — 녹음이 왜 · 언제 끝났나 (메인 로그 파일로 간다 · 2026-12-06). 받아쓴 글자 · 목소리는 남기지 않는다
+      console.log(
+        `[rec] ${step} 끝=${result.end} 길이 ${result.durationSec.toFixed(1)}s · 말소리 ${result.voiced ? `있음 (시작 ${((result.voiceStartMs ?? 0) / 1000).toFixed(1)}s · 가장 긴 쉼 ${(result.longestPauseMs / 1000).toFixed(1)}s)` : '없음'} · 가장 큰 소리 ${result.peakDb.toFixed(0)}dB · 바닥=${result.thresholds.floorDb === null ? '모름' : `${result.thresholds.floorDb.toFixed(0)}dB`} 기준=${result.thresholds.startDb.toFixed(0)}dB 크게=${result.thresholds.loudDb.toFixed(0)}dB`,
+      )
 
       // 개발용 — 목소리 크기를 정해 버린다 (가짜 마이크는 늘 같은 소리라 갈래를 못 본다)
       switch (voiceForceRef.current) {
         case 'loud':
           return { ...result, voiced: true, peakDb: 0 }
         case 'quiet':
-          return { ...result, voiced: true, peakDb: VOICE_LOUD_DB - 10 }
+          return { ...result, voiced: true, peakDb: result.thresholds.loudDb - 10 }
         case 'silent':
           return { ...result, voiced: false, peakDb: FLOOR_DB }
         default:
@@ -567,11 +585,11 @@ function SpeakFlow({
 
     /** "준비 완료!" 연습 — 목소리 크기로만 (받아쓰기 · 저장 안 함) */
     async function practice(): Promise<'loud' | 'quiet' | 'silent'> {
-      const r = await childTurn(RECORD_MAX_WORD_MS, 'practice')
+      const r = await childTurn(WORD_LIMITS, 'practice')
       busyRef.current = false
       if (!r) return 'loud' // 마이크 없이 넘김 (개발용)
       if (!r.voiced) return 'silent'
-      return r.peakDb >= VOICE_LOUD_DB ? 'loud' : 'quiet'
+      return r.peakDb >= r.thresholds.loudDb ? 'loud' : 'quiet'
     }
 
     /** 녹음 저장 → 받아쓰기. 시간 초과 · 실패는 통과로 본다 (cer 없음) */
@@ -646,8 +664,8 @@ function SpeakFlow({
     }
 
     /** 문장(또는 어절) 녹음 한 번 — 띵 → 녹음 → "잘 듣고 있어요". 마이크 없이 넘겼으면 null */
-    async function attempt(at: At, maxMs: number): Promise<Attempt | null> {
-      const r = await childTurn(maxMs, `line${at.turn + 1}-${at.part + 1}`, turnScene('06', at.turn))
+    async function attempt(at: At): Promise<Attempt | null> {
+      const r = await childTurn(LINE_LIMITS, `line${at.turn + 1}-${at.part + 1}`, turnScene('06', at.turn))
       if (!r) {
         busyRef.current = false
         return null
@@ -805,7 +823,7 @@ function SpeakFlow({
 
         attemptsRef.current = []
         await say(demoScene, text, key, LEAD)
-        const first = await attempt(at, RECORD_MAX_LINE_MS)
+        const first = await attempt(at)
         if (first) attemptsRef.current.push(first)
 
         // 첫 녹음이 통과하지 못했으면 다시 말하기 — 구간마다 1번만. 무음도 통과 못 함이다
@@ -817,7 +835,7 @@ function SpeakFlow({
           }
           await say(turnScene('11', turn), COMMON.retryLead, 'retry-lead', LEAD)
           await say(demoScene, text, key, LEAD)
-          const second = await attempt(at, RECORD_MAX_LINE_MS)
+          const second = await attempt(at)
           if (second) attemptsRef.current.push(second)
         }
         await finishPart(at)

@@ -39,7 +39,7 @@ import { positiveMessageFor } from '../report/copy'
 import { useSession } from '../store/session'
 import { PRINT_REQUEST_TIMEOUT_MS, PRINT_WAIT_MS } from '@shared/constants'
 import { targetLinesFor } from '@shared/jobs'
-import type { AgeGroup, JobId, ObservationResult, SendReportRequest, Session } from '@shared/types'
+import type { AgeGroup, JobId, ObservationResult, SendReportRequest, Session, SpeechLine } from '@shared/types'
 import '../styles/p07.css'
 
 /** M-02에 띄우는 인쇄 실패 문구 (v1 P-09와 같은 문구) */
@@ -173,8 +173,14 @@ async function sendReport(w: SessionWriter, request: SendReportRequest | null): 
   }
 }
 
+interface Analyzed {
+  observation: ObservationResult
+  /** 분석이 P-05에서 빠진 받아쓰기를 다시 채운 결과 (2026-12-06 · main/analysis.ts) — 회차 기록에 남긴다 */
+  speech: SpeechLine[]
+}
+
 /** B — 분석 한 번. 실패하면 null */
-async function analyzeOnce(session: Session, sessionId: string, ageGroup: AgeGroup, job: JobId): Promise<ObservationResult | null> {
+async function analyzeOnce(session: Session, sessionId: string, ageGroup: AgeGroup, job: JobId): Promise<Analyzed | null> {
   try {
     // main/analysis.ts — 사이드카 음소 판정 (scenario는 mock 전용 토글 — 실제 분석은 무시한다)
     const output = await window.api.analysis.run({
@@ -184,7 +190,7 @@ async function analyzeOnce(session: Session, sessionId: string, ageGroup: AgeGro
       speech: session.speech ?? [],
       scenario: useSession.getState().mockScenario,
     })
-    return output.observation
+    return { observation: output.observation, speech: output.speech ?? session.speech ?? [] }
   } catch {
     return null
   }
@@ -197,9 +203,10 @@ async function finishAnalysis(
   sessionId: string,
   ageGroup: AgeGroup,
   job: JobId,
-  observation: ObservationResult | null,
+  analyzed: Analyzed | null,
 ): Promise<void> {
   if (!w.alive()) return
+  const observation = analyzed?.observation ?? null
   const link = session.guardianLink
   const now = new Date()
   const createdAt = session.createdAt ?? now.toISOString()
@@ -217,7 +224,7 @@ async function finishAnalysis(
   await window.api.result
     .save({
       ...common,
-      speech: session.speech ?? [],
+      speech: analyzed?.speech ?? session.speech ?? [],
       analysis: observation ? 'done' : 'failed',
       ...(observation ? { observation } : {}),
       ...(link?.email ? { email: link.email } : {}),
@@ -505,7 +512,8 @@ export function P07AnalyzePrint(): ReactNode {
               />
             )}
 
-            {isB && (
+            {/* 분석이 두 번 다 실패하면 보내지 않으므로(2026-12-04) 메일 안내도 띄우지 않는다 — 실패했다는 말은 쓰지 않는다 (2026-12-06) */}
+            {isB && analysis?.status !== 'failed' && (
               <div className="p07-mail">
                 <p className="p07-mail__text">자세한 리포트는 보호자님 메일로 보내 드려요</p>
                 <PlaceholderTag label="메일 그림 · 문구 미확정" />
