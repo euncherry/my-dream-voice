@@ -1,5 +1,8 @@
 node_modules/
 out/
+# 보호자 리포트 40가지 점검 HTML (npm run report:gallery)
+report-gallery/
+.venv-gallery/
 dist/
 .env
 .env.local
