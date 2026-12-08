@@ -101,6 +101,9 @@ export const PAPER_ROLL_SHEETS = 400
 /** 이 장수 이하면 관리자 화면에서 빨갛게 — ⚠️ 임시값 */
 export const PAPER_LOW_SHEETS = 40
 
+/** 하루에 실제로 인쇄할 손님 네컷 수 기본값 (2026-12-08 사용자 "하루당 100장") — 관리자 화면에서 0~400으로 바꾼다 */
+export const DAILY_PRINT_LIMIT_DEFAULT = 100
+
 /** M-03 — 완료 창이 닫히기까지 */
 export const DONE_MODAL_SEC = 5
 

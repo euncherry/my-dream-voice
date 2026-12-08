@@ -255,7 +255,10 @@ export interface Session {
   // ── P-07 ──
   analysis?: AnalysisState
   reportSend?: { status: 'sending' | 'sent' | 'failed' }
-  print?: { status: 'printing' | 'done' | 'failed' }
+  /** skipped = 하루 인쇄 한도에 닿아 인쇄하지 않음 (B · 사진은 메일로 — 2026-12-08) */
+  print?: { status: 'printing' | 'done' | 'failed' | 'skipped' }
+  /** P-07 — 하루 인쇄 한도에 닿아 사진을 메일로만 보낸다 (B · 2026-12-08). 분석이 두 번 다 실패하면 false로 돌아가 인쇄한다 */
+  photoByMail?: boolean
 }
 
 // ────────────────────────────────────────────────────────────
@@ -543,6 +546,20 @@ export interface PrintRequest {
   pdfPath: string
   /** 미지정 시 OS 기본 프린터 */
   printerName?: string
+  /** 손님 네컷 (P-07) — 하루 인쇄 수에 센다. D-01 테스트 인쇄는 넣지 않는다 (2026-12-08) */
+  customer?: boolean
+}
+
+/** 하루 인쇄 한도 (2026-12-08 · SPEC 12-08) — 손님 네컷만 센다 */
+export interface DailyPrintStatus {
+  /** 키오스크 PC 날짜 YYYY-MM-DD */
+  day: string
+  /** 오늘 인쇄 요청이 성공한 손님 네컷 수 */
+  printed: number
+  /** 하루 한도 (관리자 화면 · 기본 100) */
+  limit: number
+  /** printed >= limit — A를 막고 B는 사진을 메일로만 */
+  reached: boolean
 }
 
 export interface PrintResult {
@@ -721,6 +738,8 @@ export interface AdminStatus {
   nextResendAt?: string
   /** 남은 용지 장수 (2026-12-03 · 앱이 세는 값) — 직원이 한 번도 맞추지 않았으면 없다 */
   paperLeft?: number
+  /** 오늘 인쇄 수 · 하루 한도 (2026-12-08) */
+  dailyPrint: DailyPrintStatus
   items: RetainedItem[]
 }
 
@@ -792,6 +811,7 @@ export const IPC = {
   ADMIN_STATUS: 'admin:status',
   ADMIN_SET_RETENTION: 'admin:setRetention',
   ADMIN_SET_PAPER_LEFT: 'admin:setPaperLeft',
+  ADMIN_SET_DAILY_PRINT_LIMIT: 'admin:setDailyPrintLimit',
   ADMIN_CHOOSE_DATA_DIR: 'admin:chooseDataDir',
   ADMIN_RESEND_NOW: 'admin:resendNow',
   ADMIN_DELETE_ALL: 'admin:deleteAll',
@@ -837,6 +857,8 @@ export const IPC = {
   ANALYSIS_RUN: 'analysis:run',
 
   PRINT_SILENT: 'print:silent',
+  /** 하루 인쇄 한도 — P-01 · P-07이 읽는다 (잠금 없음 · 읽기만) */
+  PRINT_DAILY: 'print:daily',
 
   // ── 백엔드 서버 (main/server.ts — 진짜 서버 또는 가짜 서버(mock) · main/config.ts serverTarget) ──
   SERVER_OPEN_SESSION: 'server:openSession',
@@ -885,6 +907,8 @@ export interface KioskApi {
     setRetentionDays(days: number): Promise<AdminStatus>
     /** 남은 용지 장수를 맞춘다 (새 롤 = 400) */
     setPaperLeft(sheets: number): Promise<AdminStatus>
+    /** 하루 인쇄 한도 (0~400 · 2026-12-08) */
+    setDailyPrintLimit(limit: number): Promise<AdminStatus>
     chooseDataDir(): Promise<AdminChooseDirResult>
     resendNow(): Promise<AdminResendSummary>
     deleteAll(): Promise<number>
@@ -939,6 +963,8 @@ export interface KioskApi {
   }
   print: {
     silent(req: PrintRequest): Promise<PrintResult>
+    /** 오늘 손님 네컷 인쇄 수 · 한도 (2026-12-08) */
+    daily(): Promise<DailyPrintStatus>
   }
   report: {
     /** D-01 — 리포트 PDF를 임시 폴더에 만들어 연다. 설치판에서는 실패한다 */

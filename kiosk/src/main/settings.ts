@@ -8,6 +8,8 @@
  *   dataDir        회차 폴더를 두는 곳 — 바꾸면 다시 시작할 때 적용 (없으면 기본 위치)
  *   pastDataDirs   예전 저장 폴더 — 남은 회차를 보관 일수에 맞춰 지우러 계속 들른다 (다 비면 목록에서 뺀다)
  *   paperLeft      남은 용지 장수 (0~400 · 2026-12-03) — 직원이 한 번도 맞추지 않았으면 없다("모름") · 인쇄할 때마다 print.ts가 1장씩 뺀다
+ *   dailyPrintLimit  하루에 실제로 인쇄할 손님 네컷 수 (0~400 · 기본 100 · 2026-12-08) — 닿으면 P-01의 A를 막고 B는 사진을 메일로만
+ *   printDay · printedToday  오늘(키오스크 PC 날짜 YYYY-MM-DD) 인쇄한 손님 네컷 수 — 날짜가 바뀌면 0부터
  *
  * ⚠️ 손님 데이터는 여기에 넣지 않는다.
  */
@@ -15,7 +17,8 @@
 import { app } from 'electron'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import { PAPER_ROLL_SHEETS } from '../shared/constants'
+import { DAILY_PRINT_LIMIT_DEFAULT, PAPER_ROLL_SHEETS } from '../shared/constants'
+import type { DailyPrintStatus } from '../shared/types'
 
 export const RETENTION_DAYS_DEFAULT = 3
 export const RETENTION_DAYS_MIN = 1
@@ -26,9 +29,17 @@ export interface KioskSettings {
   dataDir?: string
   pastDataDirs: string[]
   paperLeft?: number
+  dailyPrintLimit: number
+  printDay?: string
+  printedToday: number
 }
 
-let current: KioskSettings = { retentionDays: RETENTION_DAYS_DEFAULT, pastDataDirs: [] }
+let current: KioskSettings = {
+  retentionDays: RETENTION_DAYS_DEFAULT,
+  pastDataDirs: [],
+  dailyPrintLimit: DAILY_PRINT_LIMIT_DEFAULT,
+  printedToday: 0,
+}
 
 function settingsPath(): string {
   return join(app.getPath('userData'), 'settings.json')
@@ -45,17 +56,34 @@ function clampPaperLeft(value: unknown): number | undefined {
   return Math.min(PAPER_ROLL_SHEETS, Math.max(0, Math.round(value)))
 }
 
+export function clampDailyPrintLimit(value: unknown): number {
+  const n = Math.round(Number(value))
+  if (!Number.isFinite(n)) return DAILY_PRINT_LIMIT_DEFAULT
+  return Math.min(PAPER_ROLL_SHEETS, Math.max(0, n))
+}
+
+/** 키오스크 PC 날짜 (자정 기준 · 2026-12-08) */
+export function localDay(at: Date = new Date()): string {
+  const pad = (n: number): string => String(n).padStart(2, '0')
+  return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`
+}
+
 function sanitize(raw: Partial<KioskSettings>): KioskSettings {
   const dataDir = typeof raw.dataDir === 'string' && raw.dataDir.trim() ? raw.dataDir.trim() : undefined
   const past = Array.isArray(raw.pastDataDirs)
     ? [...new Set(raw.pastDataDirs.filter((d): d is string => typeof d === 'string' && d.trim() !== ''))]
     : []
   const paperLeft = clampPaperLeft(raw.paperLeft)
+  const printDay = typeof raw.printDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.printDay) ? raw.printDay : undefined
+  const printed = Math.round(Number(raw.printedToday))
   return {
     retentionDays: clampRetentionDays(raw.retentionDays ?? RETENTION_DAYS_DEFAULT),
     ...(dataDir ? { dataDir } : {}),
     pastDataDirs: past,
     ...(paperLeft !== undefined ? { paperLeft } : {}),
+    dailyPrintLimit: clampDailyPrintLimit(raw.dailyPrintLimit ?? DAILY_PRINT_LIMIT_DEFAULT),
+    ...(printDay ? { printDay } : {}),
+    printedToday: printDay && Number.isFinite(printed) && printed > 0 ? printed : 0,
   }
 }
 
@@ -98,4 +126,18 @@ export async function takePaperSheet(): Promise<void> {
   const { paperLeft } = current
   if (paperLeft === undefined || paperLeft <= 0) return
   await saveSettings({ paperLeft: paperLeft - 1 })
+}
+
+/** 오늘 인쇄한 손님 네컷 수 · 한도 (2026-12-08) — 저장된 날짜가 오늘이 아니면 0장 */
+export function dailyPrintStatus(): DailyPrintStatus {
+  const day = localDay()
+  const printed = current.printDay === day ? current.printedToday : 0
+  const limit = current.dailyPrintLimit
+  return { day, printed, limit, reached: printed >= limit }
+}
+
+/** 손님 네컷 1장 — 인쇄 요청이 성공했을 때만 (print.ts). 한도를 넘어도 센다 (분석이 실패해 넘겨 인쇄하는 경우) */
+export async function countCustomerPrint(): Promise<void> {
+  const { day, printed } = dailyPrintStatus()
+  await saveSettings({ printDay: day, printedToday: printed + 1 })
 }

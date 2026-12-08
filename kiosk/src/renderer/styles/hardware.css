@@ -377,6 +377,15 @@
   color: var(--c-danger);
 }
 
+/* 하루 인쇄 한도까지 남은 장수 (2026-12-08) — 마감이면 빨갛게 */
+.devbar .devbar__daily {
+  font-weight: 700;
+}
+
+.devbar .devbar__daily--reached {
+  color: var(--c-danger);
+}
+
 .devbar button:disabled,
 .devbar select:disabled {
   opacity: 0.4;

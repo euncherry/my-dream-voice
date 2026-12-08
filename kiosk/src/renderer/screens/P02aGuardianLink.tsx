@@ -287,6 +287,24 @@ export function P02aGuardianLink(): ReactNode {
   const [failCount, setFailCount] = useState(0)
   /** 개발용 — MOCK 서버 연결 상태 */
   const [mockNetwork, setMockNetwork] = useState<MockServerState['network'] | null>(null)
+  /**
+   * 하루 인쇄 한도에 닿았나 (2026-12-08 · SPEC 12-08 마감 안내) — 닿았으면 사진도 이 메일로 간다고 알린다.
+   * 묻기 전 · 묻기가 실패하면 평소 문구. 실제로 인쇄를 건너뛸지는 P-07이 다시 묻고 정한다
+   */
+  const [photoByMail, setPhotoByMail] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    window.api.print
+      .daily()
+      .then((daily) => {
+        if (!cancelled) setPhotoByMail(daily.reached)
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [])
   /** 개발용 — 진짜 서버로 보내는 중이면 MOCK 연결 상태는 뜻이 없다 (개발용 띠가 알려 준다) */
   const realServer = useSession((s) => s.serverTarget) === 'real'
 
@@ -546,7 +564,11 @@ export function P02aGuardianLink(): ReactNode {
       <>
         <h1 className="p02a-title p02a-title--sm">보호자님 이메일을 입력해 주세요</h1>
         <p className="p02a-legal">
-          <span className="p02a-legal__text">목소리 리포트는 보호자님 메일로 보내 드려요</span>
+          <span className="p02a-legal__text">
+            {photoByMail
+              ? '네컷 사진과 목소리 리포트는 보호자님 메일로 보내 드려요'
+              : '목소리 리포트는 보호자님 메일로 보내 드려요'}
+          </span>
           <PlaceholderTag label="이메일 입력 고지 문구 미확정 — 법무 (SPEC T-7)" />
         </p>
 
@@ -606,7 +628,7 @@ export function P02aGuardianLink(): ReactNode {
                 <span className="p02a-fit">{email}</span>
               </p>
               <p className="p02a-confirm__note">
-                체험이 끝나면 이 주소로 리포트가 가요{' '}
+                {photoByMail ? '체험이 끝나면 사진과 리포트가 가요' : '체험이 끝나면 이 주소로 리포트가 가요'}{' '}
                 <PlaceholderTag label="문구 미확정 (SPEC T-7)" />
               </p>
               {phase === 'sending' ? (

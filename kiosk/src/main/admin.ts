@@ -23,7 +23,7 @@ import { dirname, isAbsolute, join, parse, resolve, sep } from 'node:path'
 import { adminPassword, configStatus } from './config'
 import { getMainWindow } from './index'
 import { deleteAllRetained, getNextJobs, listRetained, pathKey, resendPending } from './retention'
-import { clampRetentionDays, getSettings, saveSettings } from './settings'
+import { clampDailyPrintLimit, clampRetentionDays, dailyPrintStatus, getSettings, saveSettings } from './settings'
 import { PAPER_ROLL_SHEETS } from '../shared/constants'
 import { defaultDataRoot, getDataRoot } from './storage'
 import type {
@@ -128,6 +128,7 @@ export async function adminStatus(): Promise<AdminStatus> {
     ...(chosen && pathKey(chosen) !== pathKey(current) ? { pendingDataDir: chosen } : {}),
     ...getNextJobs(),
     ...(settings.paperLeft !== undefined ? { paperLeft: settings.paperLeft } : {}),
+    dailyPrint: dailyPrintStatus(),
     items: await listRetained(),
   }
 }
@@ -146,6 +147,17 @@ export async function adminSetPaperLeft(sheets: unknown): Promise<AdminStatus> {
   }
   await saveSettings({ paperLeft: sheets })
   console.log(`[admin] 남은 용지 → ${sheets}장`)
+  return adminStatus()
+}
+
+/** 하루 인쇄 한도 (2026-12-08) — 0~400. 오늘 인쇄 수는 그대로 둔다 */
+export async function adminSetDailyPrintLimit(limit: unknown): Promise<AdminStatus> {
+  assertUnlocked()
+  if (typeof limit !== 'number' || !Number.isInteger(limit) || limit < 0 || limit > PAPER_ROLL_SHEETS) {
+    throw new Error(`한도는 0~${PAPER_ROLL_SHEETS}장이에요`)
+  }
+  await saveSettings({ dailyPrintLimit: clampDailyPrintLimit(limit) })
+  console.log(`[admin] 하루 인쇄 한도 → ${limit}장`)
   return adminStatus()
 }
 

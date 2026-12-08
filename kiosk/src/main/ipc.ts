@@ -25,6 +25,7 @@ import {
   adminLock,
   adminResendNow,
   adminRestart,
+  adminSetDailyPrintLimit,
   adminSetPaperLeft,
   adminSetRetentionDays,
   adminStatus,
@@ -33,7 +34,7 @@ import {
 import { configStatus, kioskId, serverTargetState, setServerTarget } from './config'
 import { getMainWindow } from './index'
 import { recordSendAttempt, runCleanup, saveResult } from './retention'
-import { getSettings } from './settings'
+import { dailyPrintStatus, getSettings } from './settings'
 import { runAnalysis } from './analysis'
 import { mockServerGet, mockServerSet } from './mock/server'
 import { transcribe } from './stt'
@@ -143,6 +144,7 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.ADMIN_STATUS, () => adminStatus())
   ipcMain.handle(IPC.ADMIN_SET_RETENTION, (_e, days: number) => adminSetRetentionDays(days))
   ipcMain.handle(IPC.ADMIN_SET_PAPER_LEFT, (_e, sheets: number) => adminSetPaperLeft(sheets))
+  ipcMain.handle(IPC.ADMIN_SET_DAILY_PRINT_LIMIT, (_e, limit: number) => adminSetDailyPrintLimit(limit))
   ipcMain.handle(IPC.ADMIN_CHOOSE_DATA_DIR, () => adminChooseDataDir())
   ipcMain.handle(IPC.ADMIN_RESEND_NOW, () => adminResendNow())
   ipcMain.handle(IPC.ADMIN_DELETE_ALL, () => adminDeleteAll())
@@ -192,6 +194,8 @@ export function registerIpcHandlers(): void {
     if (!pdfPath.toLowerCase().endsWith('.pdf')) throw new Error('print: PDF만 인쇄할 수 있습니다')
     return printSilent({ ...req, pdfPath })
   })
+  // 하루 인쇄 한도 (2026-12-08) — 손님 화면(P-01 · P-07)이 읽는다. 숫자만이라 잠금 없음
+  ipcMain.handle(IPC.PRINT_DAILY, () => dailyPrintStatus())
 
   // ── 백엔드 서버 (src/main/server.ts — 진짜 서버 또는 가짜 서버 · config.ts serverTarget) ──
   ipcMain.handle(IPC.SERVER_OPEN_SESSION, (_e, req: OpenSessionRequest) => openSession(req))

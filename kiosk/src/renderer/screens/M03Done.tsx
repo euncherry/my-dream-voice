@@ -33,6 +33,10 @@ function DoneCountdown(): ReactNode {
   const endSession = useSession((s) => s.endSession)
   /** 인쇄가 실패한 채로 온 경우(M-02를 닫은 뒤) — "사진이 나왔어요"라고 말하지 않는다 */
   const printFailed = useSession((s) => s.session.print?.status === 'failed')
+  /** 하루 인쇄 한도로 인쇄하지 않은 B (2026-12-08) — 사진은 메일로 간다 */
+  const photoByMail = useSession((s) => s.session.print?.status === 'skipped')
+  /** 그 메일을 실제로 보냈나 — 보냈으면 지난 일로 · 세 번 다 실패했으면 "보내 드려요"(다시 보내기로 나중에 간다 · 2026-12-08) */
+  const mailSent = useSession((s) => s.session.reportSend?.status === 'sent')
   const [left, setLeft] = useState(DONE_MODAL_SEC)
   /** endSession은 한 번만 — StrictMode · 재렌더로 effect가 다시 돌아도 두 번 부르지 않는다 */
   const ended = useRef(false)
@@ -56,6 +60,12 @@ function DoneCountdown(): ReactNode {
         {printFailed ? (
           // TODO: 인쇄가 실패했을 때의 완료 문구는 문서에 없다 — 정해지면 넣는다 (지금은 사진 안내 두 줄을 뺀다)
           <PlaceholderTag label="인쇄 실패 때 완료 문구 미확정" />
+        ) : photoByMail ? (
+          // 임시 문구 (2026-12-08)
+          <>
+            <strong className="m03-title">{mailSent ? '메일로 보냈어요!' : '사진은 메일로 보내 드려요!'}</strong>
+            <p className="m03-sub">{mailSent ? '보호자님 메일함을 확인해 주세요' : '조금 늦게 도착할 수 있어요'}</p>
+          </>
         ) : (
           <>
             <strong className="m03-title">사진이 나왔어요!</strong>

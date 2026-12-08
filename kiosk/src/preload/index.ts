@@ -29,6 +29,7 @@ import {
   type OpenSessionRequest,
   type OpenSessionResult,
   type PrintRequest,
+  type DailyPrintStatus,
   type PrinterInfo,
   type PrinterPaperInfo,
   type PrintResult,
@@ -75,6 +76,8 @@ const api: KioskApi = {
       ipcRenderer.invoke(IPC.ADMIN_SET_RETENTION, days),
     setPaperLeft: (sheets: number): Promise<AdminStatus> =>
       ipcRenderer.invoke(IPC.ADMIN_SET_PAPER_LEFT, sheets),
+    setDailyPrintLimit: (limit: number): Promise<AdminStatus> =>
+      ipcRenderer.invoke(IPC.ADMIN_SET_DAILY_PRINT_LIMIT, limit),
     chooseDataDir: (): Promise<AdminChooseDirResult> => ipcRenderer.invoke(IPC.ADMIN_CHOOSE_DATA_DIR),
     resendNow: (): Promise<AdminResendSummary> => ipcRenderer.invoke(IPC.ADMIN_RESEND_NOW),
     deleteAll: (): Promise<number> => ipcRenderer.invoke(IPC.ADMIN_DELETE_ALL),
@@ -128,6 +131,7 @@ const api: KioskApi = {
   },
   print: {
     silent: (req: PrintRequest): Promise<PrintResult> => ipcRenderer.invoke(IPC.PRINT_SILENT, req),
+    daily: (): Promise<DailyPrintStatus> => ipcRenderer.invoke(IPC.PRINT_DAILY),
   },
   // 진짜 서버 또는 가짜 서버(mock) — 어느 쪽인지는 메인이 정한다 (main/config.ts serverTarget)
   report: {

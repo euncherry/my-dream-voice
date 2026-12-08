@@ -15,7 +15,7 @@ import { promisify } from 'node:util'
 import { print as ptpPrint } from 'pdf-to-printer'
 import { getMainWindow } from './index'
 import { PRINT_PAPER_NAME } from '../shared/constants'
-import { getSettings, takePaperSheet } from './settings'
+import { countCustomerPrint, dailyPrintStatus, getSettings, takePaperSheet } from './settings'
 import type {
   PrintRequest,
   PrinterConnection,
@@ -205,6 +205,14 @@ export async function printSilent(req: PrintRequest): Promise<PrintResult> {
     // TODO(⑤): 큐 폴링(Win32_PrintJob / Get-Printer)으로 실제 완료·실패를 판정할 것.
     //           SPIKE_PLAN ⑤ "인쇄 실패(용지 없음 등) 시 에러를 감지한다" 는 이것까지 되어야 충족.
     void countSheet(req.printerName)
+    // 하루 인쇄 한도 (2026-12-08) — 손님 네컷만. 다음 손님의 P-01이 바로 읽으므로 기다렸다 돌려준다
+    if (req.customer) {
+      await countCustomerPrint().catch((e: unknown) =>
+        console.warn('[print] 오늘 인쇄 수를 세지 못함', (e as Error).message),
+      )
+      const daily = dailyPrintStatus()
+      console.log(`[print] 오늘 손님 네컷 ${daily.printed}장 / 하루 ${daily.limit}장`)
+    }
     return { ok: true, printerName: req.printerName }
   } catch (e) {
     // 앱을 죽이지 않는다 — 렌더러(P-07)가 M-02[오류·폴백 안내]를 띄우고 M-03[완료 안내]로 넘어간다

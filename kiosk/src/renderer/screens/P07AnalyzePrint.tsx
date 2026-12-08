@@ -19,6 +19,9 @@
  *   B: 분석 → (성공) 서버 전송을 뒤에서 시작(메인이 리포트 PDF를 만들어 보낸다) → 인쇄
  *            (실패) 인쇄를 시작하고 그동안 한 번 더 분석 (2026-12-04) — 되면 미리보기 · 전송, 또 안 되면 미리보기 · 전송 없이 끝낸다.
  *                   M-02를 띄우지 않는다
+ *   하루 인쇄 한도 (2026-12-08 · SPEC 12-08): 시작할 때 오늘 손님 네컷 인쇄가 한도에 닿았으면 B는 인쇄하지 않는다
+ *            (photoByMail · print.status = 'skipped' — 네컷은 원래대로 서버로 가서 메일에 붙는다).
+ *            분석이 두 번 다 실패하면 메일이 안 나가므로 한도를 넘겨도 인쇄한다. 전송만 실패하면 인쇄하지 않는다(다시 보내기).
  *   인쇄 실패만 M-02[오류·폴백 안내]를 띄운다. [확인]으로 닫히면 완료로 넘어간다
  *   완료: 인쇄가 끝나고 (B) 분석 · 전송까지 끝나면(성공이든 실패든) M-03[완료 안내]
  *         — 먼저 띄우면 리포트 데이터가 나가기 전에 세션이 지워진다
@@ -132,7 +135,8 @@ async function runPrint(
       // 그 사이 세션이 지워졌으면 인쇄하지 않는다
       if (!w.alive()) return
       const result = await withPrintTimeout(
-        window.api.print.silent({ pdfPath: pdf.path, printerName }),
+        // customer — 하루 인쇄 수에 센다 (2026-12-08 · D-01 테스트 인쇄는 세지 않는다)
+        window.api.print.silent({ pdfPath: pdf.path, printerName, customer: true }),
       )
       if (!result.ok) throw new Error(result.error ?? '인쇄 요청 실패')
       await sleep(PRINT_WAIT_MS)
@@ -255,13 +259,34 @@ async function runPipeline(sessionId: string): Promise<void> {
   }
 
   // ── B: 분석 → 전송(뒤에서) → 인쇄 ──
-  w.patch({ analysis: { status: 'running' } })
+  // 하루 인쇄 한도에 닿았으면 사진은 메일로만 (2026-12-08). 보낼 이메일이 없으면(개발용 건너뛰기) 그냥 인쇄한다. 묻기가 실패하면 인쇄한다
+  const daily = await window.api.print.daily().catch(() => null)
+  if (!w.alive()) return
+  const byMail = !!daily?.reached && !!session.guardianLink?.email
+  w.patch({ analysis: { status: 'running' }, ...(byMail ? { photoByMail: true } : {}) })
   const first = await analyzeOnce(session, sessionId, ageGroup, job)
   if (!w.alive()) return
   if (first) {
     await finishAnalysis(w, session, sessionId, ageGroup, job, first)
     // 손님이 바뀌었으면(개발용 화면 이동 등) 인쇄하지 않는다
-    if (w.alive()) await runPrint(w, sessionId, session.composedPhoto)
+    if (!w.alive()) return
+    if (byMail) w.patch({ print: { status: 'skipped' } })
+    else await runPrint(w, sessionId, session.composedPhoto)
+    return
+  }
+  if (byMail) {
+    // 한도 — 인쇄하지 않고 한 번 더 분석. 또 안 되면 메일이 안 나가므로 한도를 넘겨도 인쇄한다 (2026-12-08)
+    console.warn('[P-07] 분석 실패 — 하루 인쇄 한도라 인쇄 없이 한 번 더 분석한다')
+    const again = await analyzeOnce(session, sessionId, ageGroup, job)
+    await finishAnalysis(w, session, sessionId, ageGroup, job, again)
+    if (!w.alive()) return
+    if (again) {
+      w.patch({ print: { status: 'skipped' } })
+      return
+    }
+    console.warn('[P-07] 분석이 두 번 다 실패 — 메일이 안 나가 한도를 넘겨 인쇄한다')
+    w.patch({ photoByMail: false })
+    await runPrint(w, sessionId, session.composedPhoto)
     return
   }
   // 분석 실패 — 사진은 먼저 뽑고, 그동안 한 번 더 분석한다 (2026-12-04 사용자 확정)
@@ -419,7 +444,8 @@ export function P07AnalyzePrint(): ReactNode {
 
   // ── 완료 → M-03[완료 안내] ──
   // 인쇄: 끝났고(done), 실패했으면 M-02가 [확인]으로 닫힌 뒤 — M-02와 M-03이 겹치지 않는다
-  const printSettled = (print?.status === 'done' || print?.status === 'failed') && fallback === null
+  const printSettled =
+    (print?.status === 'done' || print?.status === 'failed' || print?.status === 'skipped') && fallback === null
   // B: 분석이 끝났고(성공이든 실패든), 성공했으면 전송도 끝났다(성공이든 실패든)
   const reportSettled =
     !isB ||
@@ -454,6 +480,17 @@ export function P07AnalyzePrint(): ReactNode {
   const analysisStep: StepState = analysisEnded ? 'done' : 'active'
   const printStep: StepState =
     print?.status === 'done' ? 'done' : print || !isB ? 'active' : 'todo'
+  // 하루 인쇄 한도 — 인쇄 대신 메일 단계 (2026-12-08). 전송이 실패해도 실패라고 쓰지 않는다 (다시 보내기로 나중에 간다)
+  const byMail = isB && session.photoByMail === true
+  const mailEnded = reportSend?.status === 'sent' || reportSend?.status === 'failed'
+  const mailStep: StepState = mailEnded ? 'done' : reportSend || analysis?.status === 'done' ? 'active' : 'todo'
+  /** 보내기에 성공했으면 지난 일로 쓴다 — "메일로 보냈어요!" (2026-12-08 사용자). 실패면 "보내 드려요" 그대로 */
+  const mailSent = reportSend?.status === 'sent'
+  const outText = mailSent
+    ? '메일로 보냈어요!'
+    : reportSend?.status === 'failed'
+      ? '오늘 사진은 보호자님 메일로 보내 드려요'
+      : '사진을 보호자님 메일로 보내고 있어요'
 
   return (
     <Screen
@@ -471,8 +508,12 @@ export function P07AnalyzePrint(): ReactNode {
                 </li>
               </>
             )}
-            {/* "프린트 완료"는 스케치에 없다 — "분석 완료"에 맞춘 임시 문구 */}
-            <Step state={printStep} label={printStep === 'done' ? '프린트 완료' : '프린트 중'} />
+            {/* "프린트 완료"는 스케치에 없다 — "분석 완료"에 맞춘 임시 문구 · 메일 단계 문구도 임시 (2026-12-08) */}
+            {byMail ? (
+              <Step state={mailStep} label={mailStep === 'done' ? '메일 보내기 완료' : '메일 보내는 중'} />
+            ) : (
+              <Step state={printStep} label={printStep === 'done' ? '프린트 완료' : '프린트 중'} />
+            )}
           </ol>
           {printMode === 'fake' && <PlaceholderTag label="가짜 인쇄 — 종이를 쓰지 않습니다" />}
         </div>
@@ -481,13 +522,21 @@ export function P07AnalyzePrint(): ReactNode {
           <div className="p07-col">
             <CaptureVideo path={session.captureVideo} />
 
-            <div className="p07-out">
-              <svg className="p07-out__arrow" viewBox="0 0 140 155" aria-hidden="true">
-                <path d="M45 0h50v75h45l-70 80l-70-80h45z" />
-              </svg>
-              <p className="p07-out__text">사진은 아래에서 나와요</p>
-              <PlaceholderTag label="문구 미확정" />
-            </div>
+            {byMail ? (
+              // 하루 인쇄 한도 — 사진은 메일로 (2026-12-08 · 임시 문구)
+              <div className="p07-out">
+                <p className="p07-out__text">{outText}</p>
+                <PlaceholderTag label="문구 미확정" />
+              </div>
+            ) : (
+              <div className="p07-out">
+                <svg className="p07-out__arrow" viewBox="0 0 140 155" aria-hidden="true">
+                  <path d="M45 0h50v75h45l-70 80l-70-80h45z" />
+                </svg>
+                <p className="p07-out__text">사진은 아래에서 나와요</p>
+                <PlaceholderTag label="문구 미확정" />
+              </div>
+            )}
           </div>
 
           <div className="p07-col">
@@ -515,7 +564,13 @@ export function P07AnalyzePrint(): ReactNode {
             {/* 분석이 두 번 다 실패하면 보내지 않으므로(2026-12-04) 메일 안내도 띄우지 않는다 — 실패했다는 말은 쓰지 않는다 (2026-12-06) */}
             {isB && analysis?.status !== 'failed' && (
               <div className="p07-mail">
-                <p className="p07-mail__text">자세한 리포트는 보호자님 메일로 보내 드려요</p>
+                <p className="p07-mail__text">
+                  {byMail
+                    ? mailSent
+                      ? '사진과 자세한 리포트를 보호자님 메일로 보냈어요'
+                      : '사진과 자세한 리포트는 보호자님 메일로 보내 드려요'
+                    : '자세한 리포트는 보호자님 메일로 보내 드려요'}
+                </p>
                 <PlaceholderTag label="메일 그림 · 문구 미확정" />
               </div>
             )}
@@ -527,7 +582,7 @@ export function P07AnalyzePrint(): ReactNode {
             <span>분석 {isB ? (analysis?.status ?? '—') : '없음(A)'}</span>
             <span>전송 {isB ? (reportSend?.status ?? '—') : '없음(A)'}</span>
             <span>
-              인쇄 {print?.status ?? '—'} ({printMode === 'fake' ? '가짜' : '실제'})
+              인쇄 {print?.status ?? '—'} ({printMode === 'fake' ? '가짜' : '실제'}){byMail ? ' · 하루 한도 — 사진은 메일로' : ''}
             </span>
             {isB && <span>MOCK 시나리오 {mockScenario}</span>}
           </DevStrip>

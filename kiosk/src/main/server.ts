@@ -23,6 +23,7 @@ import { serverUrl } from './config'
 import { MockNetworkError, mockBackend } from './mock/server'
 import { keptAudios, looksLikeWav } from './reportAudio'
 import { renderReportPdf } from './reportPdf'
+import { ServerHttpError, withSendRetries } from './sendRetry'
 import { assertSessionId, composedPhotoPath, fileSize, getDataRoot, resultPathFor } from './storage'
 import type {
   AgeGroup,
@@ -53,6 +54,21 @@ function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
       },
     )
   })
+}
+
+/**
+ * 그 자리에서 다시 보낼 실패인가 (2026-12-08 · sendRetry.ts) — 서버 5xx · 연결 실패 · 시간 초과.
+ * 4xx는 보낸 것이 잘못돼 다시 보내도 같고, PDF 실패는 전송 문제가 아니다
+ */
+function retryableSendError(e: unknown): boolean {
+  if (e instanceof ServerHttpError) return e.status >= 500
+  const err = e as Error
+  return (
+    err instanceof TimeoutError ||
+    err.name === 'TimeoutError' ||
+    err instanceof MockNetworkError ||
+    err.name === 'TypeError'
+  )
 }
 
 function failure(e: unknown): { ok: false; reason: ServerFailReason; error: string } {
@@ -259,7 +275,7 @@ async function sendReportHttp(req: SendReportRequest, url: string, pdf: Buffer, 
     // 요청이 더 살아 있으면, 실패로 적은 뒤에 서버가 받는 틈이 생긴다 (2026-12-03)
     signal: AbortSignal.timeout(Math.max(1, REPORT_SEND_TIMEOUT_MS - (Date.now() - startedAt))),
   })
-  if (!res.ok) throw new Error(`서버 오류 ${res.status}`)
+  if (!res.ok) throw new ServerHttpError(res.status)
   // 이미 받은 회차(앞선 요청이 닿았는데 실패로 적힌 것)도 200 — 서버가 메일을 다시 보내지 않는다
   const body = (await res.json().catch(() => null)) as { alreadyProcessed?: unknown } | null
   if (body?.alreadyProcessed === true) console.log(`[server] 이미 처리된 회차 — ${req.sessionId}`)
@@ -275,6 +291,7 @@ async function sendReportMock(req: SendReportRequest, pdf: Buffer, root?: string
  * 분석이 끝나면 바로 부른다. 인쇄와 나란히 돌고, 결과와 무관하게 인쇄는 그대로 간다.
  * 2026-12-02: 실패하면 회차 폴더의 result.json으로 retention.ts가 하루 간격으로 다시 보낸다 (SPEC §6-1 · §6-5).
  * 다시 보내기도 이 함수를 그대로 쓴다.
+ * 2026-12-08: 실패하면 그 자리에서 2번 더 보낸다 (5xx · 연결 실패 · 시간 초과만 — sendRetry.ts) — 계속 시간 초과면 최대 약 52초.
  */
 export async function sendReport(req: SendReportRequest, options: SendOptions = {}): Promise<SendReportResult> {
   // 설치판인데 서버 주소가 없다(설정 파일이 없거나 지워짐) — 가짜 서버에 "보냄"으로 적으면 메일은 안 나갔는데 다시 보내지도 않는다.
@@ -291,8 +308,15 @@ export async function sendReport(req: SendReportRequest, options: SendOptions = 
     const pdf = await renderReportPdf({ ...req, sounds: req.observation.sounds }).catch((e: unknown) => {
       throw new ReportPdfError((e as Error).message)
     })
-    const work = url ? sendReportHttp(req, url, pdf, options.root) : sendReportMock(req, pdf, options.root)
-    await withTimeout(work, REPORT_SEND_TIMEOUT_MS)
+    // 한 번에 15초 · 실패하면 2초 · 5초 쉬고 2번 더 (2026-12-08 — 5xx · 연결 실패 · 시간 초과만 · sendRetry.ts)
+    await withSendRetries(
+      () =>
+        withTimeout(
+          url ? sendReportHttp(req, url, pdf, options.root) : sendReportMock(req, pdf, options.root),
+          REPORT_SEND_TIMEOUT_MS,
+        ),
+      retryableSendError,
+    )
     return { ok: true, target }
   } catch (e) {
     const failed = failure(e)
