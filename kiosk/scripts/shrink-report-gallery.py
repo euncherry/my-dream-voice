@@ -14,6 +14,7 @@ scripts/shrink-report-gallery.py — 보호자 리포트 40가지 HTML 한 파�
 import base64
 import gzip
 import io
+import os
 import re
 import sys
 
@@ -23,8 +24,9 @@ from PIL import Image
 
 DATA = re.compile(r"data:([a-z0-9/+.-]+);base64,([A-Za-z0-9+/=]+)")
 # 그림의 긴 변 최대 픽셀 — 갤러리는 화면에 맞춰 줄여 보이므로 이 정도면 충분하다
-MAX_SIDE = 260
+MAX_SIDE = int(os.environ.get("MDV_GALLERY_MAX_SIDE", "190"))  # 2026-12-08 진짜 디자인으로 그림이 늘어 260 → 190 (500KB 안) · 크게 보려면 MDV_GALLERY_MAX_SIDE=2000 (500KB를 넘는다)
 WEBP_QUALITY = 55
+ALPHA_QUALITY = 40
 
 
 def page_text(html: str) -> str:
@@ -64,7 +66,8 @@ def shrink_image(raw: bytes) -> bytes:
     if im.mode not in ("RGB", "RGBA"):
         im = im.convert("RGBA" if "A" in im.getbands() else "RGB")
     out = io.BytesIO()
-    im.save(out, "WEBP", quality=WEBP_QUALITY, method=6)
+    # 투명도(가림판)는 기본이 무손실이라 그림보다 커진다 — 점검용이라 가장자리가 조금 거칠어도 된다
+    im.save(out, "WEBP", quality=WEBP_QUALITY, alpha_quality=ALPHA_QUALITY, method=6)
     return out.getvalue()
 
 

@@ -100,6 +100,10 @@ export interface ReportFront {
 }
 
 export interface ReportContent extends ReportFront {
+  /** 1쪽 머리 맨 위 작은 글자 (2026-12-08 디자인 — 예전: 로고 그림) */
+  brand: string
+  /** 2쪽 머리 제목 (2026-12-08 디자인) */
+  guardianTitle: string
   observation: {
     title: string
     items: { sound: TargetSound; caption: string; well: boolean; text: string }[]
@@ -107,7 +111,7 @@ export interface ReportContent extends ReportFront {
   }
   /** 인식 안 된 소리가 있을 때만 */
   reason?: { title: string; items: { label: string; text: string }[]; note: string }
-  practice?: { title: string; body: string; sentences: MarkedPart[][]; tipTitle: string; tip: string }
+  practice?: { title: string; body: string; readAloud: string; sentences: MarkedPart[][]; tipTitle: string; tip: string }
   hearing: {
     title: string
     body: string
@@ -251,6 +255,8 @@ export function buildReport(input: ReportInput): ReportContent {
 
   const content: ReportContent = {
     ...buildReportFront(input),
+    brand: 'MY DREAM VOICE',
+    guardianTitle: '보호자님께',
     observation: {
       title: '오늘의 관찰 결과',
       items: observed,
@@ -296,6 +302,7 @@ export function buildReport(input: ReportInput): ReportContent {
     content.practice = {
       title: '집에서 가볍게 들어 보세요',
       body: `아래 문장에는 ${missed.join(', ')} 소리가 여러 번 들어 있어요. 보호자가 또박또박 읽어 주고 아이가 따라 말해 보게 하면, 편안한 상태에서 아이가 ${these} 어떻게 내는지 들어 볼 수 있어요. 아이가 따라 하지 않아도 괜찮아요. 다르게 말하더라도 고쳐 주기보다, 바른 소리로 다시 여러 번 들려주세요.`,
+      readAloud: '아이에게 읽어 주세요',
       sentences: PRACTICE[missed.length > 1 ? 'both' : firstMissed].map(markedText),
       tipTitle: '동화책 따라 읽기도 좋아요',
       tip: '같은 방법으로 아이가 좋아하는 동화책을 한 문장씩 읽어 주며 바른 소리를 자주 들려주세요. 매일 짧게, 즐겁게 하는 것이 좋아요.',
