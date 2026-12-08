@@ -155,6 +155,25 @@
 .d02-list {
   margin-top: 16px;
 }
+.d02-paper {
+  margin-bottom: 16px;
+}
+.d02-paper h2 {
+  white-space: nowrap;
+}
+.d02-paper .d02-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.d02-paper .d02-help {
+  margin-bottom: 0;
+}
+.d02-actions .d02-sheets {
+  align-self: center;
+  min-width: 96px;
+  font-size: 28px;
+  text-align: center;
+}
 .d02-list__head {
   display: flex;
   align-items: center;

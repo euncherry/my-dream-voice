@@ -25,11 +25,14 @@
  *   전에 있던 두 가지를 화면에서 뺐다 —
  *     · A 안내("사진과 촬영 영상은 이 기기에서만 쓰고 체험이 끝나면 지워요 · 보호자와 함께 이용해 주세요")
  *     · B의 받는 방법("보호자 메일로 목소리 리포트 (카카오 로그인 또는 이메일 입력)")
+ * 하루 인쇄 한도 (2026-12-08 · SPEC 12-08 마감 안내 "1안") — 오늘 손님 네컷 인쇄가 한도(기본 100장 · D-02)에 닿으면
+ *   A 카드를 빼고 B 카드 하나를 가운데에 둔다 · 제목이 마감 안내로 바뀌고 그 아래 노란 띠 · B 카드에 "메일로 받기" 배지.
+ *   B 카드를 누르면 확인 창 — [처음으로] → P-00 / [메일로 받을게요] → P-02. 문구는 아래 LIMIT_COPY (임시 · 시안 없음).
  * ⚠️ A는 동의 화면을 거치지 않는다 — A 안내를 뺀 지금은 A모드에 고지가 어디에도 없다.
  *    고지가 필요한지 · 필요하면 어디에 둘지는 법무 확인 (SPEC §10-3 · T-7). B는 P-02[동의] · P-02a[보호자 연결]에서 안내한다.
  */
 
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import type { KioskMode } from '@shared/types'
 import { BackButton } from '../components/BackButton'
 import { Blob } from '../components/Blob'
@@ -84,21 +87,84 @@ function Star({ className, src }: { className: string; src: string }): ReactNode
   )
 }
 
+/**
+ * 하루 인쇄 한도 (2026-12-08 · SPEC 12-08) — 오늘 손님 네컷 인쇄가 한도에 닿으면 A를 뺀다.
+ * A는 이메일을 받지 않아 사진을 보낼 길이 없고, B는 사진을 메일로 받는다.
+ * 묻기 전 · 묻기가 실패하면 막지 않는다 (평소 화면). 숫자는 화면에 보이지 않는다.
+ * ⚠️ 문구는 임시 — 정해지면 바꾼다.
+ */
+const LIMIT_COPY = {
+  title: '오늘 사진 인쇄는 마감되었어요',
+  notice: '목소리 체험을 하면 사진을 메일로 보내 드려요',
+  bDesc: '사진과 목소리 리포트를 메일로 받아요.',
+  badge: '메일로 받기',
+  confirmTitle: '오늘은 사진이 인쇄되지 않아요',
+  confirmBody: ['네컷 사진과 목소리 리포트를', '보호자님 메일로 보내 드려요'],
+  confirmNote: '다음 화면에서 보호자님 이메일을 입력해요',
+  confirmBack: '처음으로',
+  confirmGo: '메일로 받을게요',
+} as const
+
+/** 편지 봉투 — 노란 띠 · 배지 안의 작은 그림 (그림 파일 없이 코드로) */
+function MailIcon({ className }: { className: string }): ReactNode {
+  return (
+    <svg className={className} viewBox="0 0 48 36" aria-hidden="true" focusable="false">
+      <rect x="2.5" y="2.5" width="43" height="31" rx="6" fill="currentColor" opacity="0.16" />
+      <rect x="2.5" y="2.5" width="43" height="31" rx="6" fill="none" stroke="currentColor" strokeWidth="4" />
+      <path
+        d="M6 8l18 13 18-13"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
 export function P01ModeSelect(): ReactNode {
   const setMode = useSession((s) => s.setMode)
   const next = useSession((s) => s.next)
   const back = useSession((s) => s.back)
+  const [limitReached, setLimitReached] = useState(false)
+  /** 마감일 때 B 카드를 누르면 뜨는 확인 창 */
+  const [confirmOpen, setConfirmOpen] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    window.api.print
+      .daily()
+      .then((daily) => {
+        if (!cancelled) setLimitReached(daily.reached)
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   function pick(mode: KioskMode): void {
     // P-00은 화면 아무 곳이나 터치하면 넘어온다 — 연달아 두드린 터치가 이 화면의 카드에 들어가지 않게 한다
     if (justChangedScreen()) return
+    if (limitReached) {
+      // 마감 — A는 화면에 없다. B는 "인쇄되지 않아요"를 확인 창으로 한 번 더 알리고 들어간다
+      if (mode === 'B') setConfirmOpen(true)
+      return
+    }
+    go(mode)
+  }
+
+  function go(mode: KioskMode): void {
     setMode(mode)
     next() // A → P-04 · B → P-02
   }
 
+  const cards = limitReached ? MODE_CARDS.filter((card) => card.mode === 'B') : MODE_CARDS
+
   return (
     <Screen id="P-01" designed>
-      <div className="p01">
+      <div className={limitReached ? 'p01 p01--limit' : 'p01'}>
         <Stage background={skyUrl}>
           <img className="p01-logo" src={logoEnUrl} alt="MY DREAM VOICE" draggable={false} />
 
@@ -107,48 +173,94 @@ export function P01ModeSelect(): ReactNode {
           <Star className="p01-star p01-star--yellow" src={starYellowUrl} />
           <Star className="p01-star p01-star--coral" src={starCoralUrl} />
 
-          <h1 className="p01-title">어떤 체험을 해볼까요?</h1>
-          <p className="p01-sub">원하는 체험을 골라 주세요</p>
+          {limitReached ? (
+            <>
+              <h1 className="p01-title">{LIMIT_COPY.title}</h1>
+              <p className="p01-notice">
+                <MailIcon className="p01-notice__icon" />
+                {LIMIT_COPY.notice}
+              </p>
+            </>
+          ) : (
+            <>
+              <h1 className="p01-title">어떤 체험을 해볼까요?</h1>
+              <p className="p01-sub">원하는 체험을 골라 주세요</p>
+            </>
+          )}
 
-          {MODE_CARDS.map((card) => (
-            <button
-              key={card.mode}
-              type="button"
-              className={`p01-card p01-card--${card.mode === 'A' ? 'a' : 'b'}`}
-              onClick={() => pick(card.mode)}
-            >
-              {/* 그림 — 색 덩어리 위에 캐릭터. 캐릭터는 덩어리 아랫줄에서 잘리고 위로는 카드 밖까지 올라온다 */}
-              <span className="p01-art" aria-hidden="true">
-                <Blob className="p01-art__blob" />
-                <Star className="p01-art__star" src={starYellowUrl} />
-                <span className="p01-art__clip">
-                  <img className="p01-art__char" src={card.art} alt="" draggable={false} />
+          {cards.map((card) => {
+            const desc = limitReached ? LIMIT_COPY.bDesc : card.desc
+            return (
+              <button
+                key={card.mode}
+                type="button"
+                className={`p01-card p01-card--${card.mode === 'A' ? 'a' : 'b'}`}
+                onClick={() => pick(card.mode)}
+              >
+                {/* 그림 — 색 덩어리 위에 캐릭터. 캐릭터는 덩어리 아랫줄에서 잘리고 위로는 카드 밖까지 올라온다 */}
+                <span className="p01-art" aria-hidden="true">
+                  <Blob className="p01-art__blob" />
+                  <Star className="p01-art__star" src={starYellowUrl} />
+                  <span className="p01-art__clip">
+                    <img className="p01-art__char" src={card.art} alt="" draggable={false} />
+                  </span>
                 </span>
-              </span>
 
-              <span className="p01-card__name">
-                <em>{card.name.em}</em>
-                {card.name.rest}
-              </span>
-              <span className="p01-card__desc">{card.desc}</span>
-
-              <span className="p01-go">
-                <span className="p01-go__label">선택하기</span>
-                <span className="p01-go__arrow" aria-hidden="true">
-                  <svg viewBox="0 0 48 48" width="100%" height="100%" focusable="false">
-                    <path
-                      d="M11 24h25M26 13l11 11-11 11"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="6.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
+                <span className="p01-card__name">
+                  <em>{card.name.em}</em>
+                  {card.name.rest}
                 </span>
-              </span>
-            </button>
-          ))}
+                <span className="p01-card__desc">{desc}</span>
+
+                {limitReached && (
+                  <span className="p01-badge">
+                    <MailIcon className="p01-badge__icon" />
+                    {LIMIT_COPY.badge}
+                  </span>
+                )}
+
+                <span className="p01-go">
+                  <span className="p01-go__label">선택하기</span>
+                  <span className="p01-go__arrow" aria-hidden="true">
+                    <svg viewBox="0 0 48 48" width="100%" height="100%" focusable="false">
+                      <path
+                        d="M11 24h25M26 13l11 11-11 11"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="6.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </span>
+                </span>
+              </button>
+            )
+          })}
+
+          {/* 마감 확인 창 — 보호자가 "인쇄 안 됨 · 메일로 받음"을 알고 들어오게 (SPEC 12-08 · 시안 없음 — P-02a 주소 확인 창과 같은 꼴) */}
+          {confirmOpen && (
+            <div className="p01-scrim" role="dialog" aria-modal="true" aria-label={LIMIT_COPY.confirmTitle}>
+              <div className="p01-confirm">
+                <MailIcon className="p01-confirm__icon" />
+                <strong className="p01-confirm__title">{LIMIT_COPY.confirmTitle}</strong>
+                <p className="p01-confirm__body">
+                  {LIMIT_COPY.confirmBody[0]}
+                  <br />
+                  {LIMIT_COPY.confirmBody[1]}
+                </p>
+                <p className="p01-confirm__note">{LIMIT_COPY.confirmNote}</p>
+                <div className="p01-confirm__actions">
+                  <button type="button" className="p01-pill" onClick={back}>
+                    {LIMIT_COPY.confirmBack}
+                  </button>
+                  <button type="button" className="p01-pill p01-pill--blue" onClick={() => go('B')}>
+                    {LIMIT_COPY.confirmGo}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </Stage>
       </div>
     </Screen>

@@ -63,12 +63,14 @@ export function useDevices(): {
   const refresh = useCallback(async () => {
     const list = await navigator.mediaDevices.enumerateDevices()
     const seen = seenRef.current
-    const nowIds = new Set(list.map((d) => d.deviceId))
+    // 마이크와 스피커가 같은 deviceId(default · communications)를 쓴다 — 종류까지 붙여 구분한다 (2026-12-04 · 마이크 줄에 스피커 이름이 덮이던 것)
+    const key = (d: { kind: string; deviceId: string }): string => `${d.kind}:${d.deviceId}`
+    const nowIds = new Set(list.map(key))
 
     for (const d of list) {
-      const prev = seen.get(d.deviceId)
+      const prev = seen.get(key(d))
       if (!prev) {
-        seen.set(d.deviceId, {
+        seen.set(key(d), {
           kind: d.kind,
           label: d.label || '(라벨 없음 — 권한 필요)',
           deviceId: d.deviceId,
@@ -80,7 +82,7 @@ export function useDevices(): {
         say(`+ 연결 ${d.kind} · ${d.label || '(라벨 없음)'}`)
       } else if (!prev.present) {
         // 같은 deviceId로 돌아왔다 = 포트를 바꿔도 설정이 살아남는다
-        seen.set(d.deviceId, {
+        seen.set(key(d), {
           ...prev,
           present: true,
           returnedSameId: true,
@@ -88,7 +90,7 @@ export function useDevices(): {
         })
         say(`↻ 같은 deviceId로 복귀 ✅ ${prev.label}`)
       } else if (d.label && d.label !== prev.label) {
-        seen.set(d.deviceId, { ...prev, label: d.label })
+        seen.set(key(d), { ...prev, label: d.label })
       }
     }
 

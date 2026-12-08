@@ -21,9 +21,12 @@ import {
   adminChooseDataDir,
   assertMayOpenFolders,
   adminDeleteAll,
+  adminKeepAlive,
   adminLock,
   adminResendNow,
   adminRestart,
+  adminSetDailyPrintLimit,
+  adminSetPaperLeft,
   adminSetRetentionDays,
   adminStatus,
   adminUnlock,
@@ -31,11 +34,13 @@ import {
 import { configStatus, kioskId, serverTargetState, setServerTarget } from './config'
 import { getMainWindow } from './index'
 import { recordSendAttempt, runCleanup, saveResult } from './retention'
-import { getSettings } from './settings'
+import { dailyPrintStatus, getSettings } from './settings'
 import { runAnalysis } from './analysis'
 import { mockServerGet, mockServerSet } from './mock/server'
 import { transcribe } from './stt'
 import { renderPhotoPdf } from './pdf'
+import { openReportSample } from './reportPdf'
+import { exportLogs } from './logFile'
 import { listPrinters, printSilent, readPrinterPaper } from './print'
 import { closeSession, openSession, sendReport } from './server'
 import {
@@ -57,6 +62,7 @@ import {
 import {
   IPC,
   type AnalysisInput,
+  type ReportInput,
   type CameraCaptureRequest,
   type EnvInfo,
   type MockServerState,
@@ -134,12 +140,19 @@ export function registerIpcHandlers(): void {
   // ── D-02 [관리자] — 비밀번호 확인은 메인이 한다 (admin.ts) ──
   ipcMain.handle(IPC.ADMIN_UNLOCK, (_e, password: string) => adminUnlock(password))
   ipcMain.handle(IPC.ADMIN_LOCK, () => adminLock())
+  ipcMain.handle(IPC.ADMIN_KEEP_ALIVE, () => adminKeepAlive())
   ipcMain.handle(IPC.ADMIN_STATUS, () => adminStatus())
   ipcMain.handle(IPC.ADMIN_SET_RETENTION, (_e, days: number) => adminSetRetentionDays(days))
+  ipcMain.handle(IPC.ADMIN_SET_PAPER_LEFT, (_e, sheets: number) => adminSetPaperLeft(sheets))
+  ipcMain.handle(IPC.ADMIN_SET_DAILY_PRINT_LIMIT, (_e, limit: number) => adminSetDailyPrintLimit(limit))
   ipcMain.handle(IPC.ADMIN_CHOOSE_DATA_DIR, () => adminChooseDataDir())
   ipcMain.handle(IPC.ADMIN_RESEND_NOW, () => adminResendNow())
   ipcMain.handle(IPC.ADMIN_DELETE_ALL, () => adminDeleteAll())
   ipcMain.handle(IPC.ADMIN_RESTART, () => adminRestart())
+  ipcMain.handle(IPC.ADMIN_EXPORT_LOGS, () => {
+    assertMayOpenFolders() // 설치판은 관리자 화면을 연 뒤에만
+    return exportLogs()
+  })
 
   // ── 녹음 (리샘플·WAV 작성은 메인에서 — CLAUDE.md 금지사항 2) ──
   ipcMain.handle(IPC.RECORDING_SAVE_WAV, (_e, req: SaveWavRequest) => saveWav(req))
@@ -181,6 +194,8 @@ export function registerIpcHandlers(): void {
     if (!pdfPath.toLowerCase().endsWith('.pdf')) throw new Error('print: PDF만 인쇄할 수 있습니다')
     return printSilent({ ...req, pdfPath })
   })
+  // 하루 인쇄 한도 (2026-12-08) — 손님 화면(P-01 · P-07)이 읽는다. 숫자만이라 잠금 없음
+  ipcMain.handle(IPC.PRINT_DAILY, () => dailyPrintStatus())
 
   // ── 백엔드 서버 (src/main/server.ts — 진짜 서버 또는 가짜 서버 · config.ts serverTarget) ──
   ipcMain.handle(IPC.SERVER_OPEN_SESSION, (_e, req: OpenSessionRequest) => openSession(req))
@@ -190,6 +205,7 @@ export function registerIpcHandlers(): void {
     await recordSendAttempt(req.sessionId, result)
     return result
   })
+  ipcMain.handle(IPC.REPORT_OPEN_SAMPLE, (_e, input: ReportInput) => openReportSample(input))
   ipcMain.handle(IPC.SERVER_CLOSE_SESSION, (_e, sessionToken: string) => closeSession(sessionToken))
   ipcMain.handle(IPC.SERVER_MOCK_GET, () => mockServerGet())
   ipcMain.handle(IPC.SERVER_MOCK_SET, (_e, state: Partial<MockServerState>) =>

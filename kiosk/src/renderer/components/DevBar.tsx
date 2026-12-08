@@ -3,13 +3,15 @@
  *
  * 운영 빌드에는 넣지 않는다 (D-01 [하드웨어 체크]와 같은 취급). 근거: V2_PLAN §3 D-01 행 · §5 · §6
  *  - 화면 이동: PAGE_SPEC v0.3 화면 번호 전체 (SCREEN_ORDER) · [D-01] 바로 가기
- *  - MOCK 분석 시나리오: 리포트 갈래(전부 잘 인식됨 / 일부 다르게 인식됨 / 전부 판단 보류 / 분석 실패) 확인
+ *  - MOCK 분석 시나리오 (⚠️ 실제 분석은 이 값을 무시한다): 리포트 갈래(전부 잘 인식됨 / 일부 다르게 인식됨 / 전부 판단 보류 / 분석 실패) 확인
  *  - MOCK 받아쓰기: P-05 [발화] 다시 말하기 흐름 (직접 고르기 / 항상 통과 / 항상 실패)
  *  - 서버: 가짜 / 진짜 (2026-12-03 · V2_BUILD_CHECKLIST 9-5) — 개발 실행은 늘 가짜로 시작한다. 진짜는 설정 파일
  *    (kiosk.config.json)의 주소로 보내고 **보호자 메일이 실제로 나간다** — 켜져 있는 동안 접힌 띠에도 빨갛게 보인다.
  *    설치판에서는 바뀌지 않는다 (늘 설정 파일대로 — 메인이 막는다 · main/config.ts)
  *  - MOCK 서버: 연결됨 / 끊김 — P-02a [보호자 연결] 실패 경로 · P-07 전송 실패 경로 (가짜 서버일 때만 뜻이 있다)
  *  - 인쇄: 실제 / 가짜 (가짜는 종이를 쓰지 않는다)
+ *  - 오늘 인쇄 · 남은 장수 (2026-12-08 · V2_BUILD_CHECKLIST 16단계) — 하루 인쇄 한도까지 남은 손님 네컷 장수.
+ *    실제로 인쇄를 맡긴 손님 네컷만 센다 (가짜 인쇄 · D-01 시험 인쇄는 세지 않는다). 한도는 D-02에서 바꾼다
  *  - 화면 방향 토글: 가로 확정(SPEC T-2)이지만 세로 오버라이드를 눈으로 확인할 수 있게 남겨 둔다
  *
  * 손님 화면의 버튼을 가리지 않게 기본은 한 줄 요약이고, [펼치기]를 눌러야 조작이 나온다.
@@ -17,7 +19,15 @@
 
 import { useEffect, useState, type ReactNode } from 'react'
 import { SCREEN_ORDER, SCREEN_TITLES, useSession, type MockSttMode, type ScreenId } from '../store/session'
-import type { AgeGroup, AnalysisScenario, JobId, MockServerState, ServerTargetState, Session } from '@shared/types'
+import type {
+  AgeGroup,
+  AnalysisScenario,
+  DailyPrintStatus,
+  JobId,
+  MockServerState,
+  ServerTargetState,
+  Session,
+} from '@shared/types'
 
 // ⚠️ 개발용 — 아래 목록 가운데 분석 시나리오는 지금 쓰이지 않는다 (실제 분석 main/analysis.ts는 이 값을 무시한다).
 
@@ -72,6 +82,8 @@ export function DevBar(): ReactNode {
   const [server, setServer] = useState<ServerTargetState | null>(null)
   /** 다른 화면(D-02 · P-02a)도 지금 어느 서버인지 바로 알게 스토어에도 적는다 */
   const setServerTarget = useSession((s) => s.setServerTarget)
+  /** 오늘 인쇄 · 하루 한도 — 메인(settings.json)이 갖고 있다. null = 아직 못 읽음 */
+  const [daily, setDaily] = useState<DailyPrintStatus | null>(null)
   const [jumping, setJumping] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -91,6 +103,13 @@ export function DevBar(): ReactNode {
         if (cancelled) return
         setServer(state)
         setServerTarget(state.target)
+      })
+      .catch(() => undefined)
+    // 인쇄가 끝나면 화면이 바뀌므로(P-07 → M-03) 화면마다 다시 읽으면 늘 지금 값이다
+    window.api.print
+      .daily()
+      .then((status) => {
+        if (!cancelled) setDaily(status)
       })
       .catch(() => undefined)
     return () => {
@@ -211,13 +230,23 @@ export function DevBar(): ReactNode {
           ? '서버: 가짜 — 누르면 진짜로'
           : '서버: 가짜 (설정 파일에 주소 없음)'
   const printLabel = printMode === 'real' ? '실제' : '가짜'
+  const remaining = daily ? Math.max(0, daily.limit - daily.printed) : null
+  /** 접힌 띠의 한 줄 — 한도에 닿으면 마감이라고 적는다 */
+  const dailyShort = !daily
+    ? '남은 …'
+    : daily.reached
+      ? `남은 0장 (오늘 마감 · ${daily.printed}/${daily.limit})`
+      : `남은 ${remaining}장 (${daily.printed}/${daily.limit})`
 
   if (!open) {
     return (
       <div className="devbar devbar--closed">
         <span className="devbar__summary">
           DEV · {screen} · 분석 {scenario?.short} · 받아쓰기 {stt?.short} · 서버 {serverShort} · 인쇄{' '}
-          {printLabel}
+          {printLabel} ·{' '}
+          <span className={daily?.reached ? 'devbar__daily devbar__daily--reached' : 'devbar__daily'}>
+            {dailyShort}
+          </span>
         </span>
         {warnReal && <span className="devbar__real">진짜 서버 — 메일이 실제로 나가요</span>}
         <button onClick={() => void jump('D-01')}>← 점검 화면 (D-01)</button>
@@ -277,6 +306,15 @@ export function DevBar(): ReactNode {
           인쇄: {printMode === 'real' ? '실제 (종이 씀)' : '가짜 (종이 안 씀)'}
         </button>
         <button onClick={toggleOrientation}>방향: {portrait ? '세로' : '가로'} (T-2)</button>
+      </div>
+
+      <div className="devbar__row">
+        <span className={daily?.reached ? 'devbar__daily devbar__daily--reached' : 'devbar__daily'}>
+          {daily
+            ? `오늘(${daily.day}) 손님 네컷 ${daily.printed}장 인쇄 · 하루 ${daily.limit}장 · 남은 ${remaining}장${daily.reached ? ' — 마감: A 막힘 · B는 사진을 메일로' : ''}`
+            : '오늘 인쇄: …'}
+        </span>
+        <span className="devbar__label">가짜 인쇄는 세지 않음 · 한도는 D-02</span>
       </div>
 
       {error && <div className="devbar__error">{error}</div>}

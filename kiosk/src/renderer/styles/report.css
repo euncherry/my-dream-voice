@@ -1,0 +1,1345 @@
+/*
+ * report.css — 보호자 리포트 PDF (A4 세로 2쪽 · report/ReportPage.tsx)
+ *
+ * 2026-12-08 받은 디자인 개선안(보호자-리포트-디자인개선.html — 진행방법 배너 디자인 시스템)을 옮겼다.
+ * 그 파일의 비교용 선택지 가운데 사용자가 고른 것만 남겼다: 카드 = 연한 파랑 그림자 · 2쪽 캐릭터 = 상반신 따봉 ·
+ * 소리 파일 칩 = 연한 하늘색 · 마무리 = 레이어형(배경 + 아이 둘 + 말풍선) · 분홍 구름 없음.
+ * 단위 mm · pt. 그림에 CSS filter(drop-shadow)를 걸지 않는다 — PDF에서 그 그림 전체가 비트맵으로 굳어 커진다
+ * (아이 · 탈것 그림자는 그림 안에 미리 그렸다 · scripts/split-report-art.py).
+ */
+
+:root {
+  /* 색 */
+  --navy: #0e2755;
+  --ink: #26324a;
+  --soft: #5a6780;
+  --sky: #6ed2fe;
+  --sky-pale: #daf1fd;
+  --row: #eef7ff;
+  --line: #d3e6f6;
+  --coral: #fe6a4e;
+  --pink: #fdbed4;
+  --purple-pale: #f4effe;
+  --paper: #fff;
+  --page: #f2f9ff;
+  /* 살펴본 소리 — 색 + 밑줄 모양(실선/점선)으로 나눈다 */
+  --r-text: #0a5fd0;
+  --r-bg: #cfe4ff;
+  --s-text: #c8401e;
+  --s-bg: #ffdcd2;
+  /* 글꼴 */
+  --title: 'SchoolSafetyRoundedSmile', sans-serif;
+  --body: 'Pretendard', sans-serif;
+  --text: 10.5pt;
+  --fine: 9pt;
+  /* 여백 */
+  --side: 13mm;
+  --gap: 4.2mm;
+  --pad: 4.2mm;
+  --radius: 5.5mm;
+  /* 흰 카드 — 연한 파랑 그림자 (아래 하늘색 두께 + 옅은 파랑 번짐 · 2026-12-08 사용자가 고른 안).
+   * ⚠️ 흐린 그림자(blur)는 PDF에서 그 칸 크기만 한 비트맵이 된다 — 흐린 겹을 늘리면 PDF가 바로 커진다 (진한 그림자 안 = 3겹 · 1장 1.7MB) */
+  --card-shadow: 0 0.55mm 0 #d6eafb, 0 2mm 5mm rgb(37 120 200 / 0.13);
+}
+
+@page {
+  size: A4;
+  margin: 0;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+html,
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 var(--text) / 1.6 var(--body);
+  word-break: keep-all;
+  text-wrap: pretty; /* 마지막 줄에 낱말 하나만 남지 않게 */
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+img,
+svg {
+  display: block;
+}
+
+/* 별 색(radialGradient)만 담은 SVG — 자리를 차지하지 않는다 */
+.defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+/* JPEG + 가림판 — ReportPage.tsx Cutout
+   크로미움은 CSS mask를 PDF에 '뒤집은 가림판으로 한 번 + 가림판으로 한 번' 두 번 그린다 — 요소 테두리가
+   화면 점 사이에 걸리면 첫 번째에서 그림 맨 끝 한 줄이 가는 선으로 샌다. 그래서 그림 둘레에 빈 여백(padding)을
+   두고 같은 만큼 margin을 당겨 자리는 그대로 둔다 — 새는 줄이 빈 여백이라 아무것도 보이지 않는다 */
+.cutout {
+  --bleed: 0.5mm;
+  box-sizing: content-box;
+  padding: var(--bleed);
+  margin: calc(-1 * var(--bleed));
+  mask: 0 0 / 100% 100% no-repeat content-box;
+}
+
+/* ── 쪽 ── 크로미움이 쪽 높이를 살짝 내림한다 — 딱 맞추면 빈 쪽이 하나 더 생긴다 */
+.page {
+  position: relative;
+  width: 210mm;
+  min-height: calc(297mm - 1px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: linear-gradient(180deg, var(--page), #f8fcff 55%, #eef8ff);
+  break-after: page;
+}
+
+.page:last-child {
+  break-after: auto;
+}
+
+.page main {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  padding: 0 var(--side);
+}
+
+/* ── 여러 블록이 같이 쓰는 것 ── */
+
+/* 흰 카드 + 왼쪽 위 남색 번호 (1쪽) · 코랄 하트 (2쪽) */
+.card {
+  position: relative;
+  padding: 3.6mm var(--pad) 3.8mm;
+  border-radius: var(--radius);
+  background: var(--paper);
+  box-shadow: var(--card-shadow);
+}
+
+.card > h2 {
+  display: flex;
+  align-items: center;
+  min-height: 7mm;
+  margin-bottom: 2.4mm;
+  padding-left: 7mm;
+  font: 700 14pt/1.25 var(--title);
+  color: var(--navy);
+}
+
+.hl {
+  background: linear-gradient(var(--pink), var(--pink)) 0 92% / 100% 34% no-repeat;
+}
+
+.num {
+  position: absolute;
+  left: -2.6mm;
+  top: -2.6mm;
+  display: grid;
+  place-items: center;
+  width: 9.4mm;
+  height: 9.4mm;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #3a5fae, var(--navy) 70%);
+  color: #fff;
+  font: 700 13pt/1 var(--title);
+  box-shadow: 0 0 0 0.8mm #fff, 0 1mm 2mm rgb(14 39 85 / 0.35);
+}
+
+.icon-h2 {
+  position: absolute;
+  left: 3.6mm;
+  top: 4.1mm;
+  width: 6mm;
+  height: 6mm;
+}
+
+h3 {
+  font-size: 1.04em;
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--navy);
+}
+
+.pair {
+  display: flex;
+  gap: 4mm;
+}
+
+.pair > * {
+  flex: 1 1 0;
+}
+
+.fine {
+  font-size: var(--fine);
+  color: var(--soft);
+}
+
+mark {
+  padding: 0 0.06em;
+  border-radius: 0.14em;
+  border-bottom: max(0.09em, 0.4mm) solid;
+  background: none;
+  color: inherit;
+}
+
+mark[data-tone='r'] {
+  color: var(--r-text);
+  background: var(--r-bg);
+}
+
+mark[data-tone='s'] {
+  color: var(--s-text);
+  background: var(--s-bg);
+  border-bottom-style: dotted;
+}
+
+/* 문장 말풍선 */
+.sentences {
+  display: flex;
+  flex-direction: column;
+  gap: 2mm;
+}
+
+.sentence {
+  position: relative;
+  display: flex;
+  padding: 1.7mm 4.6mm;
+  border-radius: 6mm;
+  background: var(--row);
+  box-shadow: inset 0 0 0 0.35mm #cfe6fb;
+  font: 700 15.5pt/1.35 var(--title);
+  color: var(--navy);
+}
+
+.tile {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 14mm;
+  height: 14mm;
+  border-radius: 4.2mm;
+  font: 700 19pt/1 var(--body);
+  white-space: nowrap;
+  box-shadow: inset 0 -0.8mm 0 rgb(0 0 0 / 0.06);
+}
+
+.tile[data-tone='r'] {
+  color: var(--r-text);
+  background: var(--r-bg);
+}
+
+.tile[data-tone='s'] {
+  color: var(--s-text);
+  background: var(--s-bg);
+  font-size: 13.5pt;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1.6mm;
+}
+
+.chip {
+  padding: 0.6mm 3.4mm;
+  border-radius: 5mm;
+  background: #edf5fb;
+  box-shadow: inset 0 0 0 0.35mm var(--line), 0 0.5mm 0 #dbeafa;
+  color: var(--navy);
+  font-weight: 700;
+}
+
+.memo {
+  display: flex;
+  gap: 2.6mm;
+  align-items: flex-start;
+  padding: 2.5mm var(--pad);
+  border-radius: 4.5mm;
+  background: var(--purple-pale);
+}
+
+.memo__icon {
+  flex: none;
+  width: 7mm;
+  height: 7mm;
+  margin-top: 0.3mm;
+}
+
+/* 노란 별 장식 */
+.star {
+  position: absolute;
+  filter: drop-shadow(0 0.8mm 0.8mm rgb(200 140 0 / 0.3));
+}
+
+/* 머리띠 아래 입체 구름 (ReportPage.tsx HeadClouds · BandClouds) */
+.c3d {
+  position: absolute;
+  bottom: 0;
+  pointer-events: none;
+}
+
+.fadeout {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -0.2mm;
+  height: 9mm;
+  background: linear-gradient(rgb(252 254 255 / 0), #fcfeff);
+  z-index: 3;
+  pointer-events: none;
+}
+
+.white-cloud {
+  position: absolute;
+  fill: #fff;
+  opacity: 0.9;
+}
+
+/* ── 1쪽 머리 ── */
+.head {
+  position: relative;
+  z-index: 1;
+  height: 56mm;
+  padding: 6.4mm var(--side) 0;
+  overflow: hidden;
+  background: linear-gradient(180deg, #6fcbfc 0%, #93d8fc 45%, #bfe8fd 75%, #fcfeff 100%);
+}
+
+.head .star {
+  z-index: 3;
+}
+
+.brand {
+  position: relative;
+  z-index: 3;
+  font: 700 11.5pt/1 var(--title);
+  letter-spacing: 0.25mm;
+  color: #fff;
+  text-shadow: 0 0.3mm 0 rgb(30 90 180 / 0.15);
+}
+
+.brand b {
+  color: #1f6fe0;
+}
+
+.head h1 {
+  position: relative;
+  z-index: 3;
+  margin-top: 2.2mm;
+  font: 700 28pt/1.15 var(--title);
+  color: var(--navy);
+}
+
+.head h1 .hl {
+  background-position: 0 90%;
+  background-size: 100% 30%;
+}
+
+.head__sub {
+  position: relative;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 2mm;
+  margin-top: 3.4mm;
+  padding: 1.5mm 4.2mm 1.5mm 3mm;
+  border-radius: 6mm;
+  background: #fff;
+  box-shadow: 0 0.6mm 0 #cde6fa, 0 1.6mm 3.4mm rgb(30 90 170 / 0.16);
+  font: 700 10.5pt/1.2 var(--body);
+  color: var(--navy);
+}
+
+.head__sub svg {
+  width: 5mm;
+  height: 5mm;
+}
+
+.head__halo {
+  position: absolute;
+  right: 13mm;
+  bottom: 10mm;
+  width: 42mm;
+  height: 42mm;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(255 255 255 / 0.75), rgb(255 255 255 / 0.25) 62%, rgb(255 255 255 / 0) 70%);
+}
+
+.head__art {
+  position: absolute;
+  right: 12mm;
+  bottom: 9mm;
+  height: 43mm;
+  z-index: 2;
+}
+
+.page--1 {
+  background: linear-gradient(180deg, #fcfeff 56mm, #f8fcff 60%, #eef8ff);
+}
+
+.page--1 main {
+  z-index: 2;
+  margin-top: -11mm;
+  justify-content: space-between;
+}
+
+/* ── ① 오늘 참여한 직업 + 말한 문장 ── */
+.record {
+  display: flex;
+  align-items: center;
+  gap: 5mm;
+}
+
+.record__card-wrap {
+  position: relative;
+  flex: none;
+  width: 37mm;
+  height: 45mm;
+  margin-left: -0.5mm;
+}
+
+.record__blob {
+  position: absolute;
+  inset: 4mm -2mm 0 -2mm;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--sky-pale), rgb(218 241 253 / 0) 70%);
+}
+
+.record__card {
+  position: relative;
+  width: 33mm;
+  margin: 1.6mm auto 0;
+  border-radius: 4mm;
+  transform: rotate(-3deg);
+  box-shadow: 0 0 0 1.2mm #fff, 0 2mm 4mm rgb(30 80 160 / 0.25);
+}
+
+.record__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2.4mm;
+}
+
+.job__line {
+  display: flex;
+  align-items: center;
+  gap: 2mm;
+  font-size: 12.5pt;
+  font-weight: 700;
+  color: var(--navy);
+}
+
+.job__line .badge {
+  flex: none;
+  padding: 0.5mm 2.6mm;
+  border-radius: 4mm;
+  background: var(--navy);
+  color: #fff;
+  font-size: 10pt;
+}
+
+.sub-title {
+  display: flex;
+  align-items: center;
+  gap: 1.8mm;
+  margin-bottom: 1.8mm;
+  font: 700 11.5pt/1.2 var(--title);
+  color: var(--navy);
+}
+
+.sub-title::before {
+  content: '';
+  width: 1.8mm;
+  height: 1.8mm;
+  border-radius: 50%;
+  background: var(--coral);
+}
+
+.legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2.4mm;
+  margin-top: 2mm;
+  font-size: var(--fine);
+  color: var(--soft);
+}
+
+.legend mark {
+  font-weight: 700;
+  padding: 0 1.2mm;
+}
+
+/* ── ② 오늘 살펴본 소리 ── */
+.sound {
+  padding: 2.8mm 3.6mm;
+  border-radius: 4.5mm;
+  background: var(--tone-pale);
+}
+
+/* 낱자 풀이 색은 카드의 소리(data-tone)를 따른다 — 자음은 칠한 칸 · 모음은 테두리 칸 */
+.sound[data-tone='r'] {
+  --tone: var(--r-text);
+  --tone-pale: #f1f7ff;
+}
+
+.sound[data-tone='s'] {
+  --tone: var(--s-text);
+  --tone-pale: #fff5f2;
+}
+
+.sound__head {
+  display: flex;
+  align-items: center;
+  gap: 3mm;
+  margin-bottom: 2mm;
+}
+
+.sound__head .tile {
+  background: #fff;
+}
+
+.sound__head p {
+  color: var(--soft);
+  font-size: 9.5pt;
+  line-height: 1.4;
+}
+
+.words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.8mm;
+}
+
+.word {
+  display: flex;
+  align-items: center;
+  gap: 1.8mm;
+  padding: 0.9mm 1.2mm 0.9mm 3mm;
+  border-radius: 5mm;
+  background: var(--paper);
+  box-shadow: 0 0.4mm 0 rgb(0 0 0 / 0.05), inset 0 0 0 0.3mm var(--line);
+}
+
+.word__text {
+  color: var(--navy);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.word__jamo {
+  display: flex;
+  gap: 1.6mm;
+}
+
+.letters {
+  display: inline-flex;
+  gap: 0.5mm;
+}
+
+.letter {
+  display: grid;
+  place-items: center;
+  min-width: 5.2mm;
+  height: 5.2mm;
+  padding: 0 0.8mm;
+  border: 0.35mm solid var(--tone);
+  border-radius: 1.5mm;
+  font: 700 9pt/1 var(--body);
+  color: var(--tone);
+  background: var(--paper);
+}
+
+.letter[data-role='consonant'] {
+  color: var(--paper);
+  background: var(--tone);
+}
+
+/* 열쇠 — 카드 머리 설명 아래에 "모음 · ㄹ · 모음"처럼 한 번 */
+.letters--key {
+  margin-top: 1mm;
+}
+
+.letters--key .letter {
+  height: 4.6mm;
+  padding: 0 1.2mm;
+  font-size: 7.5pt;
+}
+
+.sounds .memo {
+  margin-top: 2.6mm;
+}
+
+/* 만 4세 — 소리가 하나라 칸을 가로로 쓴다 */
+.sound:only-child {
+  display: flex;
+  align-items: center;
+  gap: 8mm;
+}
+
+.sound:only-child .sound__head {
+  margin: 0;
+}
+
+/* ── ③ 오늘의 관찰 결과 ── */
+.result {
+  display: flex;
+  align-items: center;
+  gap: 3.2mm;
+  padding: 2.6mm 3.6mm;
+  border-radius: 4.5mm;
+  background: var(--row);
+}
+
+.result .tile {
+  background: var(--paper);
+}
+
+.result__text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.result strong {
+  font: 700 14.5pt/1.35 var(--title);
+  color: var(--navy);
+}
+
+.result span:not(.tile) {
+  font-size: var(--fine);
+  color: var(--soft);
+}
+
+.result--well {
+  background: linear-gradient(100deg, #fffbe6, #eef7ff 70%);
+}
+
+.result__star {
+  flex: none;
+  width: 11mm;
+  height: 11mm;
+  filter: drop-shadow(0 0.8mm 0.8mm rgb(200 140 0 / 0.35));
+}
+
+.observation .fine {
+  margin-top: 2mm;
+  line-height: 1.5;
+}
+
+/* ── 2쪽 머리 (보호자님께) ── */
+.band {
+  position: relative;
+  z-index: 1;
+  height: 35mm;
+  padding: 6.4mm var(--side) 0;
+  overflow: hidden;
+  background: linear-gradient(180deg, #6fcbfc 0%, #93d8fc 45%, #bfe8fd 75%, #fcfeff 100%);
+}
+
+.band .star {
+  z-index: 3;
+}
+
+.band h1 {
+  position: relative;
+  z-index: 3;
+  font: 700 21pt/1.15 var(--title);
+  color: var(--navy);
+}
+
+.band h1 .hl {
+  background-size: 100% 32%;
+}
+
+.band__art {
+  position: absolute;
+  right: 14mm;
+  bottom: 6mm;
+  height: 29mm;
+  z-index: 2;
+}
+
+.page--2 {
+  --text: 10pt;
+  --fine: 8.6pt;
+  --gap: 3.6mm;
+  font-size: var(--text);
+}
+
+.page--2 main {
+  z-index: 2;
+  margin-top: -7mm;
+}
+
+.page--2 .card {
+  padding: 3.2mm 4mm 3.4mm;
+}
+
+.page--2 .card > h2 {
+  font-size: 13pt;
+  margin-bottom: 2mm;
+  min-height: 6.4mm;
+}
+
+/* ── 이유 — 아이콘 + 굵은 제목 + 설명 ── */
+.whys {
+  display: flex;
+  gap: 4mm;
+}
+
+.why {
+  flex: 1 1 0;
+  display: flex;
+  gap: 2.4mm;
+  align-items: flex-start;
+  padding: 2.4mm 3mm;
+  border-radius: 4.5mm;
+  background: var(--row);
+}
+
+.why__icon {
+  flex: none;
+  width: 8mm;
+  height: 8mm;
+}
+
+.reason__note {
+  margin-top: 2mm;
+}
+
+/* ── 집에서 들어 보기 — 카드 오른쪽 위 '아이에게 읽어 주세요' 말풍선 ── */
+.read-bubble {
+  position: absolute;
+  right: 4mm;
+  top: 3mm;
+  display: inline-flex;
+  align-items: center;
+  gap: 1.6mm;
+  padding: 1.1mm 3.6mm 1.1mm 2.6mm;
+  font-size: 9.5pt;
+  border-radius: 5mm;
+  background: #fff;
+  box-shadow: inset 0 0 0 0.35mm var(--line), 0 0.6mm 0 #d6eafb;
+  font-weight: 700;
+  color: var(--navy);
+}
+
+.read-bubble svg {
+  width: 5.4mm;
+  height: 5.4mm;
+}
+
+.read-bubble::after {
+  content: '';
+  position: absolute;
+  left: 6mm;
+  bottom: -1.6mm;
+  width: 3.4mm;
+  height: 3.4mm;
+  background: #fff;
+  transform: rotate(45deg);
+  box-shadow: 0.35mm 0.35mm 0 0 var(--line);
+}
+
+.practice .sentences {
+  flex-direction: row;
+  gap: 4mm;
+  margin: 2.4mm 0;
+}
+
+.practice .sentence {
+  flex: 1;
+  padding: 1.4mm 4.4mm;
+  font-size: 13pt;
+}
+
+/* ── 소리 듣기 확인 ── */
+.hearing__files {
+  margin: 1.8mm 0;
+}
+
+.hearing__files .label {
+  display: inline-flex;
+  align-items: center;
+  gap: 1.4mm;
+  margin-right: 1mm;
+  color: var(--soft);
+}
+
+.hearing__files .label svg {
+  width: 4.6mm;
+  height: 4.6mm;
+}
+
+.hearing ol {
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.hearing li {
+  position: relative;
+  padding-left: 7mm;
+  margin-top: 0.4mm;
+  counter-increment: step;
+}
+
+.hearing li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: 0.18em;
+  width: 1.6em;
+  height: 1.6em;
+  border-radius: 50%;
+  background: var(--navy);
+  color: #fff;
+  font: 700 0.78em/1.6em var(--title);
+  text-align: center;
+  box-shadow: 0 0 0 0.5mm #fff, 0 0.5mm 1mm rgb(14 39 85 / 0.3);
+}
+
+/* 들려주기 전에 봐야 하는 주의 — 작은 글씨로 묻히지 않게 */
+.hearing__caution {
+  display: flex;
+  gap: 2.2mm;
+  align-items: center;
+  margin-top: 2mm;
+  padding: 1.8mm 4mm;
+  border-radius: 4mm;
+  background: var(--sky-pale);
+  color: var(--navy);
+  font-weight: 700;
+}
+
+.hearing__caution svg {
+  flex: none;
+  width: 5.2mm;
+  height: 5.2mm;
+}
+
+/* ── 마무리 장면 — 남은 자리를 채운다 (@container는 쓰지 않는다 — printToPDF에서 블록이 통째로 사라졌다) ──
+ * 배경은 폭에 맞추고 아래 기준 → 카드가 높으면 전체가, 낮으면 위쪽이 잘린다. 아이 · 말풍선은 카드 높이(%)를 따라 커진다 */
+.closing {
+  position: relative;
+  flex: 1;
+  min-height: 30mm;
+  overflow: hidden;
+  border-radius: var(--radius);
+  box-shadow: var(--card-shadow);
+}
+
+.cl-bg {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: auto;
+}
+
+.cl-kid {
+  position: absolute;
+  width: auto;
+}
+
+.cl-car {
+  position: absolute;
+  left: 50.5%;
+  bottom: 0;
+  height: 60%;
+  width: auto;
+  z-index: 3;
+}
+
+.cl-fly {
+  position: absolute;
+  z-index: 1;
+  width: auto;
+}
+
+/* 말풍선 — 꼬리 없이 크고 둥근 흰 덩어리 + 굵은 파랑 테두리 */
+.cl-bubble {
+  position: absolute;
+  right: 2%;
+  top: 14%;
+  bottom: 4%;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.14em;
+  font-size: 4.3mm;
+  padding: 0.7em 2.1em 0.55em;
+  font-family: var(--title);
+  font-weight: 700;
+  color: #14307a;
+  line-height: 1.1;
+  text-align: center;
+  white-space: nowrap;
+  background: radial-gradient(120% 110% at 40% 30%, #fff 0%, #fff 60%, #eef4fe 100%);
+  border: max(0.9mm, 0.3em) solid #1f5fd6;
+  border-radius: 50%;
+  box-shadow: 0 0 0 0.7mm #cfe2ff, 0 0.9mm 1.6mm rgb(20 60 150 / 0.3);
+}
+
+.cl-badge-wrap {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 2.5em;
+  transform: translate(-50%, -60%);
+}
+
+.cl-badge {
+  width: 100%;
+}
+
+.cl-ray {
+  position: absolute;
+  width: 0.22em;
+  height: 0.7em;
+  border-radius: 1em;
+  background: #ffd23f;
+  box-shadow: 0 0.05em 0 #f0b400;
+}
+
+.cl-ray.r1 {
+  left: -0.75em;
+  top: -0.1em;
+  transform: rotate(-40deg);
+}
+
+.cl-ray.r2 {
+  left: -0.25em;
+  top: -0.65em;
+  transform: rotate(-15deg);
+}
+
+.cl-ray.r3 {
+  right: -0.25em;
+  top: -0.65em;
+  transform: rotate(15deg);
+}
+
+.cl-ray.r4 {
+  right: -0.75em;
+  top: -0.1em;
+  transform: rotate(40deg);
+}
+
+.cl-l1 {
+  font-size: 1em;
+}
+
+.cl-l2 b {
+  display: inline-block;
+  padding: 0.14em 0.6em 0.08em;
+  border-radius: 1em;
+  background: linear-gradient(#ffe25a, #ffc81e);
+  box-shadow: inset 0 -0.12em 0 #eaa800, 0 0.06em 0.1em rgb(160 110 0 / 0.3);
+  font-size: 1.32em;
+}
+
+.cl-l3 {
+  font-size: 1.62em;
+  letter-spacing: 0.02em;
+}
+
+.cl-line {
+  display: block;
+  width: 3.6em;
+  height: 0.24em;
+  margin-top: 0.12em;
+  border-radius: 1em;
+  background: #ffd23f;
+  transform: rotate(-2deg);
+}
+
+/* 구름 말풍선 (아이돌 · 크리에이터) — 테두리 · 바탕은 SVG가 그린다 */
+.cl-bubble--cloud {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  isolation: isolate;
+  gap: 0.22em;
+  padding: 1.1em 2.6em 0.9em;
+  color: #1d2687;
+}
+
+.cl-cloud {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  overflow: visible;
+  filter: drop-shadow(0 0.9mm 1.4mm rgb(70 30 140 / 0.35));
+}
+
+.cl-cloud path {
+  fill: #fff;
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+}
+
+.cl-cloud .o {
+  stroke: #ece4ff;
+  stroke-width: 9px;
+}
+
+.cl-cloud .i {
+  stroke: #a688f0;
+  stroke-width: 4.5px;
+}
+
+.cl-row {
+  display: flex;
+  align-items: center;
+  font-size: 1.34em;
+  letter-spacing: 0.01em;
+}
+
+.cl-pill {
+  display: inline-block;
+  padding: 0.08em 0.45em 0.02em;
+  margin: 0 0.04em 0 0.3em;
+  border-radius: 0.6em;
+  background: linear-gradient(#9363f2, #6c3fd6);
+  color: #ffe33d;
+  box-shadow: inset 0 -0.1em 0 #5a2fc0, 0 0.06em 0.12em rgb(60 20 140 / 0.35);
+}
+
+.cl-st {
+  margin: calc(-1 * var(--bleed)) calc(0.28em - var(--bleed)); /* .cutout 여백만큼 당긴다 */
+  height: 0.95em;
+  width: auto;
+}
+
+.cl-bubble--cloud .cl-line {
+  width: 6.5em;
+  margin-top: 0.2em;
+  background: #ffc81e;
+}
+
+/* 경찰관 — 파란 하늘 · 남자아이 앞 · 왼쪽, 여자아이 뒤 · 오른쪽 · 경찰차 */
+.closing--police {
+  background: linear-gradient(180deg, #3d8af5, #6fb3fb);
+}
+
+.page--2:not(.page--roomy) .closing--police .cl-bg {
+  bottom: -11mm; /* 낮은 카드: 배경을 내려 '경찰서' 간판이 보이게 */
+}
+
+.cl-boy {
+  left: 5%;
+  bottom: -17mm;
+  height: 152%;
+  z-index: 5;
+}
+
+.cl-girl {
+  left: 21.5%;
+  bottom: -17mm;
+  height: 144%;
+  z-index: 4;
+}
+
+.page--roomy .cl-boy {
+  left: 1%;
+  bottom: -17mm;
+  height: 110mm;
+}
+
+.page--roomy .cl-girl {
+  left: 26.5%;
+  bottom: -17mm;
+  height: 104mm;
+}
+
+.page--roomy .cl-car {
+  left: 52%;
+  bottom: 5%;
+  height: 30mm;
+}
+
+.page--roomy .cl-bubble {
+  font-size: 5.4mm;
+  top: 50%;
+  bottom: auto;
+  right: 3%;
+  transform: translateY(-44%);
+  padding: 1.5em 2.1em 1.2em;
+}
+
+/* 우주비행사 — 우주 배경 · 보라 테두리 말풍선 · 로켓 · 별 */
+.closing--astronaut {
+  background: linear-gradient(180deg, #120a6e, #2a2fb8);
+}
+
+.page--2:not(.page--roomy) .closing--astronaut .cl-bg {
+  bottom: -4mm;
+}
+
+.closing--astronaut .cl-bubble {
+  border-color: #6a4fe0;
+  box-shadow: 0 0 0 0.7mm #e3dbff, 0 0.9mm 1.6mm rgb(40 20 120 / 0.4);
+}
+
+.closing--astronaut .cl-l1,
+.closing--astronaut .cl-l3 {
+  color: #2a1f7a;
+}
+
+.closing--astronaut .cl-badge-wrap {
+  width: 2.7em;
+  transform: translate(-50%, -62%);
+}
+
+.closing--astronaut .cl-ray {
+  display: none;
+}
+
+.closing--astronaut .cl-car {
+  left: 48%;
+  bottom: 3%;
+  height: 62%;
+}
+
+.page--roomy .closing--astronaut .cl-car {
+  left: 53%;
+  bottom: 4%;
+  height: 34mm;
+}
+
+.closing--astronaut .cl-boy {
+  left: 2%;
+  bottom: -14mm;
+  height: 128%;
+}
+
+.closing--astronaut .cl-girl {
+  left: 18%;
+  bottom: -14mm;
+  height: 122%;
+}
+
+.page--roomy .closing--astronaut .cl-boy {
+  left: 0;
+  bottom: -14mm;
+  height: 84mm;
+}
+
+.page--roomy .closing--astronaut .cl-girl {
+  left: 24%;
+  bottom: -14mm;
+  height: 78mm;
+}
+
+.closing--astronaut .cl-fly {
+  left: 40%;
+  top: 5%;
+  height: 26%;
+  transform: rotate(-12deg);
+}
+
+.page--roomy .closing--astronaut .cl-fly {
+  left: 43%;
+  top: 11%;
+  height: 14mm;
+}
+
+/* 아이돌 — 노랑 무대 · 구름 말풍선 + 보라 알약 · 여자아이 왼쪽 · 남자아이 오른쪽 */
+.closing--singer {
+  background: linear-gradient(180deg, #8a4fd8, #ffc63a);
+}
+
+.page--2:not(.page--roomy) .closing--singer .cl-bg {
+  bottom: -6mm;
+}
+
+.closing--singer .cl-badge-wrap {
+  width: 2.6em;
+  transform: translate(-50%, -50%);
+}
+
+.closing--singer .cl-bubble {
+  top: 19%;
+  bottom: 5%;
+}
+
+.page--roomy .closing--singer .cl-bubble {
+  top: 50%;
+  bottom: auto;
+  font-size: 4.7mm;
+  padding: 1.4em 2.1em 1.15em;
+}
+
+.closing--singer .cl-ray {
+  background: #ffe15a;
+  box-shadow: 0 0.05em 0 #f0a800;
+}
+
+.closing--singer .cl-girl {
+  left: 4%;
+  bottom: -14mm;
+  height: 126%;
+}
+
+.closing--singer .cl-boy {
+  left: 15.5%;
+  bottom: -14mm;
+  height: 128%;
+}
+
+.page--roomy .closing--singer .cl-girl {
+  left: 0;
+  bottom: -12mm;
+  height: 82mm;
+}
+
+.page--roomy .closing--singer .cl-boy {
+  left: 16%;
+  bottom: -12mm;
+  height: 78mm;
+}
+
+/* 크리에이터 — 분홍 방 · 분홍 테두리 구름 말풍선 + 분홍 알약 · 하트 */
+.closing--creator {
+  background: linear-gradient(180deg, #c99be8, #f6b8cf);
+}
+
+.page--2:not(.page--roomy) .closing--creator .cl-bg {
+  bottom: -4mm;
+}
+
+.closing--creator .cl-bubble {
+  top: 19%;
+  bottom: 5%;
+  right: 2%;
+  font-size: 3.9mm;
+}
+
+.page--roomy .closing--creator .cl-bubble {
+  top: 50%;
+  bottom: auto;
+  font-size: 4.4mm;
+  padding: 1.4em 2.1em 1.15em;
+}
+
+.closing--creator .cl-cloud {
+  filter: drop-shadow(0 0.9mm 1.4mm rgb(160 40 110 / 0.32));
+}
+
+.closing--creator .cl-cloud .o {
+  stroke: #ffe1ee;
+}
+
+.closing--creator .cl-cloud .i {
+  stroke: #f27aaf;
+}
+
+.closing--creator .cl-pill {
+  background: linear-gradient(#ff7fb6, #ec4f97);
+  color: #fff;
+  box-shadow: inset 0 -0.1em 0 #d23b82, 0 0.06em 0.12em rgb(160 30 90 / 0.35);
+}
+
+.closing--creator .cl-bubble--cloud .cl-line {
+  background: #ff9cc6;
+}
+
+.closing--creator .cl-badge-wrap {
+  width: 2.6em;
+  transform: translate(-50%, -50%);
+}
+
+.closing--creator .cl-ray {
+  background: #ff8fbf;
+  box-shadow: 0 0.05em 0 #e5609c;
+}
+
+.closing--creator .cl-girl {
+  left: 3%;
+  bottom: -14mm;
+  height: 128%;
+}
+
+.closing--creator .cl-boy {
+  left: 16%;
+  bottom: -14mm;
+  height: 126%;
+}
+
+.page--roomy .closing--creator .cl-girl {
+  left: 0;
+  bottom: -12mm;
+  height: 82mm;
+}
+
+.page--roomy .closing--creator .cl-boy {
+  left: 17%;
+  bottom: -12mm;
+  height: 78mm;
+}
+
+/* ── 모두 잘 인식됨 — 2쪽에 듣기 확인 · 마무리만 있어 글을 크게, 넓게 ── */
+.page--roomy {
+  --text: 12pt;
+  --fine: 10pt;
+  --gap: 7mm;
+}
+
+.page--roomy main {
+  line-height: 1.75;
+}
+
+.page--roomy .hearing__files,
+.page--roomy .hearing__caution {
+  margin-top: 4mm;
+  margin-bottom: 4mm;
+}
+
+.page--roomy .hearing li {
+  margin-top: 2mm;
+}
+
+.page--roomy .closing {
+  max-height: 124mm;
+  margin-top: auto;
+}
+
+/* ── 안내 · 쪽 번호 ── */
+.foot {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 10mm;
+  padding: 3mm var(--side) 6.5mm;
+  font-size: 9pt;
+  line-height: 1.5;
+  color: var(--soft);
+}
+
+.foot span {
+  flex: none;
+  padding: 0.4mm 2.6mm;
+  border-radius: 3mm;
+  background: #fff;
+  box-shadow: inset 0 0 0 0.3mm var(--line);
+  font-weight: 700;
+  color: var(--navy);
+}

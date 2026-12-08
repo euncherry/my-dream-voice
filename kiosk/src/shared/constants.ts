@@ -93,10 +93,21 @@ export const CUT_COUNT = 4
 /** P-06 — 컷마다 카운트다운 7초 (2026-11-18) */
 export const CAPTURE_INTERVAL_SEC = 7
 
+/**
+ * 남은 용지 (D-02 · 2026-12-03 사용자 결정) — 프린터에서 읽지 않고 앱이 인쇄한 장수를 세어 뺀다.
+ * 한 롤 = DS620A 4×6 400장 (SPEC §7).
+ */
+export const PAPER_ROLL_SHEETS = 400
+/** 이 장수 이하면 관리자 화면에서 빨갛게 — ⚠️ 임시값 */
+export const PAPER_LOW_SHEETS = 40
+
+/** 하루에 실제로 인쇄할 손님 네컷 수 기본값 (2026-12-08 사용자 "하루당 100장") — 관리자 화면에서 0~400으로 바꾼다 */
+export const DAILY_PRINT_LIMIT_DEFAULT = 100
+
 /** M-03 — 완료 창이 닫히기까지 */
 export const DONE_MODAL_SEC = 5
 
-/** P-07 — 서버 전송 타임아웃 (SPEC §6-1) */
+/** P-07 — 서버 전송 타임아웃 (SPEC §6-1). 리포트 PDF를 만드는 시간은 따로 센다 (main/reportPdf.ts) */
 export const REPORT_SEND_TIMEOUT_MS = 15_000
 
 /**
@@ -142,17 +153,56 @@ export const DING_TO_RECORD_MS = 150
 export const RECORD_MAX_WORD_MS = 4_000
 export const RECORD_MAX_LINE_MS = 6_000
 
+/**
+ * 말하는 중일 때의 녹음 최대 시간 (2026-12-06) — 위 값(4초 · 6초)은 **아예 말이 없을 때만** 끝낸다.
+ * 전에는 말하는 중에도 6초에 끊겨, 늦게 시작하거나 천천히 말한 긴 문장(만 6세+ 12~13음절)의 뒤가 잘렸다.
+ * 말을 시작한 뒤에는 조용해질 때(SILENCE_END_MS)까지 기다리되, 주변 소음이 커서 조용해지지 않는 경우를 위해 여기서 끊는다.
+ */
+export const RECORD_SPEAKING_MAX_WORD_MS = 8_000
+export const RECORD_SPEAKING_MAX_LINE_MS = 12_000
+
 /** 말을 시작한 뒤 이만큼 조용하면 녹음이 저절로 끝난다 (시나리오 §0 — 약 1초) */
 export const SILENCE_END_MS = 1_000
 
 /**
  * 목소리 크기 기준 — 마이크에 들어온 소리 크기(dBFS: 마이크가 받을 수 있는 가장 큰 소리 = 0, 작을수록 음수).
- * 짧은 구간(약 40ms)마다 잰다. ⚠️ 임시값 — 키오스크에서 D-01 [목소리 크기 재기]로 실제 아이 목소리를 재 보고 맞춘다.
- *   VOICE_START_DB — 이보다 크면 "말소리"로 친다 (주변 소음보다 커야 한다)
- *   VOICE_LOUD_DB  — 말한 부분 중 가장 큰 소리가 이보다 작으면 "작게 말함" ("○○가 너~무 멀리 있나 봐")
+ * 짧은 구간(약 40ms)마다 잰다. 잴 때는 낮은 소리(웅웅 · 울림)를 걸러 낸 소리로 잰다 (LEVEL_HPF_* · shared/voiceLevel.ts).
+ *
+ * 2026-12-07 (0.2.16): 기준이 **그 자리 바닥 잡음을 따라 움직인다** — 키오스크 바닥 잡음이 -35~-47dB로 날마다 달라
+ * 고정값 -45dB를 늘 넘었다 (말을 안 해도 게이지가 차고 무음이 말소리로 판정).
+ *   말소리 기준 = 바닥 + VOICE_FLOOR_MARGIN_DB, 단 VOICE_START_MIN_DB ~ VOICE_START_MAX_DB 사이
+ *   "크게" 기준 = 말소리 기준 + VOICE_LOUD_MARGIN_DB, 단 VOICE_LOUD_DB보다 낮아지지 않는다
+ *   VOICE_START_DB — 바닥을 아직 모를 때(마이크를 연 직후 0.2초쯤)의 말소리 기준 (예전 고정값과 같다)
+ *   VOICE_START_MIN_DB — 말소리 기준의 **가장 낮은 값** (조용한 곳). 2026-12-07 -45 → -48 (사용자 "-48로 내려"):
+ *     키오스크는 바닥이 -56 ~ -60dB라 바닥 + 10이 -46 ~ -50인데 하한 -45에 막혀 보통보다 30dB 작은 목소리(-40dB)를 놓쳤다
+ *     (키오스크 스피커 재생 시험). -48이면 잡히고, 아무 말 안 할 때의 가장 큰 소리(-54dB)와도 6dB 떨어진다.
+ *     시끄러운 곳에서는 바닥 + 10이 기준이라 이 값은 상관없다
+ *   VOICE_START_MAX_DB — 말소리 기준의 **가장 높은 값** (바닥을 잘못 재도 아이 목소리를 놓치지 않게)
+ *   VOICE_LOUD_DB  — "크게" 기준의 가장 낮은 값. 말한 부분 중 가장 큰 소리가 기준보다 작으면 "작게 말함" ("○○가 너~무 멀리 있나 봐")
  */
 export const VOICE_START_DB = -45
+export const VOICE_START_MIN_DB = -48
+export const VOICE_START_MAX_DB = -33
+export const VOICE_FLOOR_MARGIN_DB = 10
 export const VOICE_LOUD_DB = -30
+export const VOICE_LOUD_MARGIN_DB = 10
+
+/**
+ * 바닥 잡음 재기 — 마이크가 열린 동안 최근 VOICE_FLOOR_WINDOW_MS의 소리 크기 중 아래 VOICE_FLOOR_PERCENTILE.
+ * 말소리 · 캐릭터 목소리 · 띵 사이사이의 조용한 순간이 아래쪽에 모인다. 띵 직전만 재면 스피커 소리가 섞여 바닥이 높게 잡힌다.
+ * 잰 값이 VOICE_FLOOR_MIN_SAMPLES개보다 적으면 바닥을 모르는 것으로 친다 (말소리 기준 = VOICE_START_DB).
+ */
+export const VOICE_FLOOR_WINDOW_MS = 10_000
+export const VOICE_FLOOR_PERCENTILE = 0.1
+export const VOICE_FLOOR_MIN_SAMPLES = 10
+
+/**
+ * 소리 크기를 잴 때만 거는 고역 필터 — 2차 필터(버터워스 Q) LEVEL_HPF_STAGES개를 겹친다 (2026-12-07).
+ * 150Hz 2단: 120Hz(전기 웅웅) 약 -11dB · 33Hz 약 -50dB · 250Hz(아이 목소리 바닥) 약 -1dB.
+ * ⚠️ 저장하는 WAV · 받아쓰기 · 서버로 가는 녹음에는 걸지 않는다 (CLAUDE.md 금지사항 5 — 녹음 소리를 바꾸지 않는다)
+ */
+export const LEVEL_HPF_HZ = 150
+export const LEVEL_HPF_STAGES = 2
 
 /** 말소리가 이만큼 이어져야 "말을 시작했다"로 본다 — 톡 치는 소리 같은 잡음을 거른다 */
 export const VOICE_MIN_MS = 150

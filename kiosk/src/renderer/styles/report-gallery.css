@@ -1,0 +1,256 @@
+/*
+ * report-gallery.css — 보호자 리포트 40가지 점검 페이지 (report-gallery.html · report/galleryMain.tsx · 2026-12-07)
+ *
+ * 리포트 자체의 모양은 report.css 그대로다 — 여기는 왼쪽 버튼판과 쪽을 늘어놓는 판만 그린다.
+ * 인쇄하면 버튼판은 빠지고 지금 리포트만 A4로 나온다.
+ */
+
+@media screen {
+  html,
+  body {
+    background: #e7edf5;
+    height: 100%;
+  }
+
+  /* 세로 스크롤바 자리를 늘 비워 둔다 — 스크롤바가 생겼다 없어졌다 하면 판 폭이 바뀌어 "화면에 맞춤" 비율이 오락가락한다 */
+  html {
+    overflow-y: scroll;
+  }
+
+  .gal {
+    display: flex;
+    min-height: 100vh;
+  }
+
+  /* ── 왼쪽 버튼판 ── */
+  .gal-side {
+    flex: 0 0 330px;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+    padding: 20px 18px 28px;
+    background: #fff;
+    border-right: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    /* 버튼판 글자만 — 쪽(.page)까지 내려가면 리포트 줄 간격(report.css 1.6)이 바뀌어 넘침 판단이 PDF와 달라진다 */
+    font: 400 14px/1.5 var(--body);
+    color: var(--ink);
+  }
+
+  .gal-side h1 {
+    font: 700 19px/1.3 var(--title);
+    color: var(--navy);
+  }
+
+  .gal-side h2 {
+    font: 700 13px/1 var(--body);
+    color: var(--soft);
+    margin-bottom: 7px;
+  }
+
+  .gal-note {
+    font-size: 12px;
+    color: var(--soft);
+  }
+
+  .gal-side button {
+    font: 700 14px/1.2 var(--body);
+    color: var(--ink);
+    background: #fff;
+    border: 1.5px solid var(--line);
+    border-radius: 9px;
+    padding: 8px 10px;
+    cursor: pointer;
+  }
+
+  .gal-side button:hover {
+    border-color: var(--sky);
+  }
+
+  .gal-side button[aria-pressed='true'] {
+    background: var(--navy);
+    border-color: var(--navy);
+    color: #fff;
+  }
+
+  .gal-choice {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .gal-choice button {
+    flex: 1 1 auto;
+  }
+
+  .gal-sound + .gal-sound {
+    margin-top: 10px;
+  }
+
+  .gal-sound__name {
+    display: inline-block;
+    font-weight: 700;
+    margin-bottom: 5px;
+  }
+
+  .gal-sound__name[data-tone='r'] {
+    color: var(--r-text);
+  }
+
+  .gal-sound__name[data-tone='s'] {
+    color: var(--s-text);
+  }
+
+  .gal-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 16px;
+  }
+
+  .gal-nav button {
+    width: 64px;
+  }
+
+  .gal-check {
+    margin-top: -6px;
+    padding: 8px 10px;
+    border-radius: 9px;
+    background: var(--row);
+    font-size: 13px;
+    font-weight: 700;
+    color: #1d7a46;
+  }
+
+  .gal-check--bad {
+    background: #ffe3dc;
+    color: #b3261e;
+  }
+
+  .gal-view {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .gal-all {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .gal-all h3 {
+    font: 700 13px/1 var(--body);
+    margin-bottom: 5px;
+  }
+
+  .gal-all__cases {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 5px;
+  }
+
+  .gal-side .gal-all__cases button {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 8px;
+    font-size: 12.5px;
+  }
+
+  .gal-all__age {
+    min-width: 2.2em;
+    color: var(--soft);
+  }
+
+  [aria-pressed='true'] .gal-all__age {
+    color: #cfd8ea;
+  }
+
+  .gal-all__mark {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .gal-ok {
+    color: #1d7a46;
+  }
+
+  .gal-no {
+    color: #c8401e;
+  }
+
+  [aria-pressed='true'] .gal-ok {
+    color: #8ff0b6;
+  }
+
+  [aria-pressed='true'] .gal-no {
+    color: #ffb4a3;
+  }
+
+  /* ── 쪽을 늘어놓는 판 ── */
+  .gal-stage {
+    flex: 1;
+    min-width: 0;
+    padding: 32px;
+    overflow-x: auto;
+  }
+
+  .gal-frame {
+    margin: 0 auto;
+  }
+
+  .gal-sheet {
+    width: max-content;
+    display: flex;
+    gap: 32px;
+    align-items: flex-start;
+    transform-origin: 0 0;
+  }
+
+  .gal-sheet--stack {
+    flex-direction: column;
+  }
+
+  .gal-sheet .page {
+    background: var(--paper);
+    box-shadow: 0 2px 14px rgb(14 39 85 / 0.16);
+  }
+
+  @media (max-width: 900px) {
+    .gal {
+      flex-direction: column;
+    }
+
+    .gal-side {
+      position: static;
+      height: auto;
+      flex-basis: auto;
+      border-right: 0;
+      border-bottom: 1px solid var(--line);
+    }
+  }
+}
+
+@media print {
+  .gal-side {
+    display: none;
+  }
+
+  .gal-stage,
+  .gal-frame {
+    padding: 0;
+    width: auto !important;
+    height: auto !important;
+  }
+
+  .gal-sheet {
+    display: block;
+    transform: none !important;
+  }
+}

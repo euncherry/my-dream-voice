@@ -10,9 +10,14 @@
  *
  * 컨셉 문구 "꿈을 찍고, 목소리를 담아요"는 디자인 시안의 문구다 (v1 문구는 추천 직업이 빠지면서 폐기).
  * 어트랙트 영상은 없다 — 캐릭터 · 별이 천천히 떠 있는 움직임만 넣었다 (멈춘 화면은 고장으로 보이므로 · PAGE_SPEC §2-5).
+ *
+ * 하루 인쇄 한도 (2026-12-08 · SPEC 12-08 마감 안내) — 오늘 손님 네컷 인쇄가 한도에 닿으면 줄 선 사람이 미리 알게
+ *   [시작하기] 아래 "화면 어디든 터치해 주세요" 자리에 노란 띠를 띄우고, 경찰 아이가 든 네컷 사진에 "오늘 마감" 도장을 찍는다.
+ *   화면이 열릴 때와 1분마다 메인에 묻는다 (자정이 지나면 대기 중에도 사라진다). 묻기가 실패하면 띄우지 않는다.
+ *   ⚠️ 문구 임시 · 시안 없음
  */
 
-import { useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import { DevStrip, Screen } from '../components/Screen'
 import { Stage } from '../components/Stage'
 import { useSession } from '../store/session'
@@ -34,6 +39,39 @@ const BOUNCE_MS = 650
 const BOUNCE_WAIT_MS = 420
 
 const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
+
+/** 하루 인쇄 한도를 다시 묻는 간격 — 대기 화면은 오래 떠 있으므로 (자정 · 다른 회차 인쇄) */
+const DAILY_POLL_MS = 60_000
+
+/** 마감 안내 문구 (⚠️ 임시) */
+const LIMIT_COPY = {
+  notice: '오늘 사진 인쇄는 마감되었어요',
+  noticeSub: '사진은 메일로 받아요',
+  stamp: ['오늘', '마감'],
+} as const
+
+/** 오늘 손님 네컷 인쇄가 한도에 닿았나 — 묻기 전 · 실패면 false */
+function useDailyLimitReached(): boolean {
+  const [reached, setReached] = useState(false)
+  useEffect(() => {
+    let cancelled = false
+    const read = (): void => {
+      window.api.print
+        .daily()
+        .then((daily) => {
+          if (!cancelled) setReached(daily.reached)
+        })
+        .catch(() => undefined)
+    }
+    read()
+    const timer = setInterval(read, DAILY_POLL_MS)
+    return () => {
+      cancelled = true
+      clearInterval(timer)
+    }
+  }, [])
+  return reached
+}
 
 /**
  * D-02 [관리자] 들어가기 (2026-12-02 · PAGE_SPEC P-00 · D-02) — 왼쪽 위 모서리를 ADMIN_WINDOW_MS 안에 ADMIN_TAPS번.
@@ -76,6 +114,7 @@ export function P00Attract(): ReactNode {
   // busy 상태는 다음 렌더에야 바뀐다 — 연달아 들어오는 터치는 ref로 바로 막는다
   const startingRef = useRef(false)
   const buttonRef = useRef<HTMLButtonElement>(null)
+  const limitReached = useDailyLimitReached()
 
   async function start(): Promise<void> {
     if (startingRef.current) return
@@ -140,6 +179,16 @@ export function P00Attract(): ReactNode {
           <img className="p00-star p00-star--yellow" src={starYellowUrl} alt="" draggable={false} />
 
           <img className="p00-char p00-char--police" src={policeBoyUrl} alt="" draggable={false} />
+          {/* 경찰 아이가 든 네컷 사진 위의 "오늘 마감" 도장 — 캐릭터와 같은 박자로 떠다닌다 */}
+          {limitReached && (
+            <span className="p00-stamp" aria-hidden="true">
+              <span className="p00-stamp__mark">
+                {LIMIT_COPY.stamp[0]}
+                <br />
+                {LIMIT_COPY.stamp[1]}
+              </span>
+            </span>
+          )}
           <img
             className="p00-char p00-char--astronaut"
             src={astronautGirlUrl}
@@ -170,7 +219,15 @@ export function P00Attract(): ReactNode {
             </span>
           </button>
 
-          <p className="p00-hint">화면 어디든 터치해 주세요</p>
+          {limitReached ? (
+            <p className="p00-limit">
+              <strong>{LIMIT_COPY.notice}</strong>
+              <span className="p00-limit__dot" aria-hidden="true">·</span>
+              {LIMIT_COPY.noticeSub}
+            </p>
+          ) : (
+            <p className="p00-hint">화면 어디든 터치해 주세요</p>
+          )}
         </Stage>
 
         {error && (

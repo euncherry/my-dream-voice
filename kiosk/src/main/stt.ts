@@ -206,7 +206,8 @@ async function startFirstWorking(): Promise<Sidecar> {
 let starting: Promise<Sidecar> | null = null
 
 async function ensureSidecar(): Promise<Sidecar> {
-  if (sidecar && sidecar.proc.exitCode !== null) sidecar = null
+  // 끝내라고 한 것(응답 없음)은 아직 안 끝났어도 쓰지 않는다 — 바로 이어지는 다시 분석이 죽는 중인 쪽으로 가지 않게 (2026-12-04)
+  if (sidecar && (sidecar.proc.killed || sidecar.proc.exitCode !== null)) sidecar = null
   if (sidecar) return sidecar
   if (!starting) {
     starting = startFirstWorking()
@@ -274,7 +275,27 @@ function send(target: Sidecar, line: string): Promise<Record<string, unknown>> {
   })
 }
 
-export async function transcribe(req: SttRequest): Promise<SttResult> {
+export function transcribe(req: SttRequest): Promise<SttResult> {
+  return transcribeWith(req, ensureSidecar)
+}
+
+/**
+ * P-07 분석에서 다시 받아쓰기 (2026-12-06) — P-05에서 받아쓰기가 8초 안에 안 끝나 글자 없이 넘어간 녹음.
+ * P-05와 같은 받아쓰기지만 **maxWaitMs 안에 끝나지 않으면 기다리기를 그만두고 던진다** (사이드카가 뜨기를 기다리는 시간 포함) —
+ * B는 분석이 끝나야 인쇄하므로 기동 한도(90초) · 명령 한도(30초)만큼 서 있지 않게.
+ * 그만둔 요청은 사이드카가 마저 끝내고 결과는 버려진다 (사이드카를 끄지는 않는다 — 끄면 바로 뒤의 판정이 다시 뜨기를 기다린다).
+ */
+export function transcribeForAnalysis(req: SttRequest, maxWaitMs: number): Promise<SttResult> {
+  const work = transcribeWith(req, () => sidecarWithin(Math.min(ANALYZE_START_WAIT_MS, maxWaitMs)))
+  work.catch(() => undefined) // 기다리기를 그만둔 뒤에 실패해도 처리 안 된 거부로 남지 않게
+  let timer: NodeJS.Timeout | undefined
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`다시 받아쓰기가 ${maxWaitMs}ms 안에 끝나지 않았다`)), maxWaitMs)
+  })
+  return Promise.race([work, deadline]).finally(() => clearTimeout(timer))
+}
+
+async function transcribeWith(req: SttRequest, getSidecar: () => Promise<Sidecar>): Promise<SttResult> {
   const startedAt = Date.now()
   const done = (result: Omit<SttResult, 'elapsedMs' | 'mock'>): SttResult => ({
     ...result,
@@ -290,14 +311,16 @@ export async function transcribe(req: SttRequest): Promise<SttResult> {
   const skipSilence = req.mock?.skipSilenceCheck === true
   if (!skipSilence) {
     const feature = await measureWavFile(full, 0)
-    console.log(`[stt] silence-check amplitudeRms=${feature.amplitudeRms.toFixed(4)} soundMs=${feature.soundMs} usable=${feature.usable}`)
+    console.log(
+      `[stt] silence-check amplitudeRms=${feature.amplitudeRms.toFixed(4)} soundMs=${feature.soundMs} usable=${feature.usable} 바닥=${feature.floorDb ?? '모름'}dB 기준=${feature.soundStartDb ?? '?'}dB`,
+    )
     if (isSilent(feature)) {
       console.log(`[stt] → silent (Node pre-check)`)
       return done({ silent: true })
     }
   }
 
-  const sc = await ensureSidecar()
+  const sc = await getSidecar()
   const res = await send(sc, `stt|${full}|${oneLine(req.targetText)}`)
 
   if (res['silent'] === true) {
@@ -330,7 +353,8 @@ export interface AnalyzeResult {
 
 /**
  * P-07 분석이 사이드카가 뜨기를 기다리는 한도 — 분석(글자 비교)은 금방 끝나는 일인데, 사이드카가 안 떠 있으면
- * 기동 한도(90초)만큼 '분석 중'에 서 있게 된다 (B는 분석이 끝나야 인쇄한다). 넘으면 분석 실패로 보고 인쇄로 넘어간다.
+ * 기동 한도(90초)만큼 '분석 중'에 서 있게 된다 (B는 분석이 끝나야 인쇄한다). 넘으면 분석 실패로 보고 인쇄로 넘어간다
+ * (인쇄하는 동안 한 번 더 분석한다 — 2026-12-04 · P07AnalyzePrint).
  */
 const ANALYZE_START_WAIT_MS = 25_000
 

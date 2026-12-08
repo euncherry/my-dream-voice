@@ -9,19 +9,27 @@
  *
  * 띄우지 않는 경우 (v2 — v1에서는 띄웠다)
  *   - 분석 실패 · 서버 전송 실패 — 아이가 할 수 있는 일이 없고, 전송 실패분은 키오스크가 나중에 다시 보낸다 (SPEC §6-5).
- *     분석이 실패하면 P-07은 미리보기 없이 그대로 인쇄한다
+ *     분석이 실패하면 P-07은 그대로 인쇄하면서 한 번 더 분석한다 — 또 실패하면 보내지 않는다 (2026-12-04)
  *   - P-02a[보호자 연결]의 서버 연결 실패 — 그 화면 안에서 [다시 시도] → [사진만 찍기]로 처리한다
  *
  * 구성: 아동이 읽어도 무섭지 않은 문구 + 다음 행동 안내 + [확인]
- * (detail은 개발자용 — 운영 화면에서는 뺀다)
+ * (detail은 개발자용 — 오류 원문 · 파일 경로가 들어 있어 화면에는 개발 실행(npm run dev)에서만 그린다.
+ *  빌드한 앱 · 설치판에서는 로그로만 남긴다 — 렌더러 로그는 main이 파일 로그로 옮긴다 · 2026-12-07)
  */
 
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { useSession } from '../store/session'
+
+/** 오류 원문을 화면에 보여 줘도 되는 실행 — 개발 실행만 (빌드하면 false) */
+const SHOW_DETAIL = import.meta.env.DEV
 
 export function M02Fallback(): ReactNode {
   const fallback = useSession((s) => s.fallback)
   const setFallback = useSession((s) => s.setFallback)
+
+  useEffect(() => {
+    if (fallback?.detail) console.warn(`[M-02] ${fallback.kind} · ${fallback.detail}`)
+  }, [fallback])
 
   if (!fallback) return null
 
@@ -29,7 +37,7 @@ export function M02Fallback(): ReactNode {
     <div className="modal__scrim">
       <div className="modal">
         <strong style={{ fontSize: 'var(--fs-heading)' }}>{fallback.message}</strong>
-        {fallback.detail && (
+        {SHOW_DETAIL && fallback.detail && (
           <code style={{ fontSize: 'var(--fs-caption)', color: 'var(--c-text-dim)' }}>
             [개발용] {fallback.kind} · {fallback.detail}
           </code>

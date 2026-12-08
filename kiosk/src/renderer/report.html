@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- 보호자 리포트 PDF의 틀 — main/reportPdf.ts가 숨긴 창에 띄운다. 외부 리소스 로드 금지 (index.html과 같다) -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' data: file:; font-src 'self' data: file:; style-src 'self' 'unsafe-inline'; script-src 'self'"
+    />
+    <title>오늘의 목소리 리포트</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="./report/reportMain.tsx"></script>
+  </body>
+</html>

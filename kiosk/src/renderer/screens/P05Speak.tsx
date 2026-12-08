@@ -43,14 +43,14 @@ import {
   DING_TO_RECORD_MS,
   RECORD_MAX_LINE_MS,
   RECORD_MAX_WORD_MS,
+  RECORD_SPEAKING_MAX_LINE_MS,
+  RECORD_SPEAKING_MAX_WORD_MS,
   RETRY_MIN_RECOGNITION,
   STT_MAX_WAIT_MS,
   STT_MIN_SHOW_MS,
   SUBTITLE_MIN_MS,
   SUBTITLE_MS_PER_CHAR,
-  VOICE_LOUD_DB,
   VOICE_MIN_MS,
-  VOICE_START_DB,
 } from '@shared/constants'
 import { jobLabel, scenarioFor } from '@shared/jobs'
 import type { AgeGroup, JobId, MockSttOutcome, SpeechLine, SpeechPart } from '@shared/types'
@@ -70,6 +70,7 @@ import {
   type SpriteBox,
 } from '../p05/media'
 import { FLOOR_DB, VoiceRecorder, type RecordResult } from '../p05/voiceRecorder'
+import type { VoiceThresholds } from '@shared/voiceLevel'
 import skyUrl from '../assets/bg/sky.webp'
 import logoEnUrl from '../assets/brand/logo-en.png'
 import starYellowUrl from '../assets/deco/star-yellow.png'
@@ -172,12 +173,23 @@ const FEET = 0.965
 /** 인물 포즈가 바뀔 때 겹쳐 바뀌는 시간 (styles/p05.css p05-sprite-in · out 과 맞춘다) */
 const POSE_FADE_MS = 320
 
-/** 녹음 중 파형 — 막대 수 · 한 막대의 시간 · 높이로 바꾸는 소리 크기 범위(dBFS) · 조용할 때 높이 */
+/**
+ * 녹음 중 파형 — 막대 수 · 한 막대의 시간 · 높이로 바꾸는 소리 크기 범위(dBFS) · 조용할 때 높이.
+ * 범위의 아래 끝은 말소리 기준보다 WAVE_BELOW_START_DB 아래 (2026-12-07 — 전에는 -60 고정이라 잡음만으로 막대가 40% 섰다)
+ */
 const WAVE_BARS = 21
 const WAVE_STEP_MS = 50
-const WAVE_MIN_DB = -60
+const WAVE_BELOW_START_DB = 6
 const WAVE_MAX_DB = -12
 const WAVE_FLOOR = 0.1
+
+/** 녹음 시간 — 말이 없을 때 끝나는 시간 · 말하는 중에 끝나는 시간 (2026-12-06 — 말하는 중에는 maxMs에 끊지 않는다) */
+interface RecordLimits {
+  maxMs: number
+  speakingMaxMs: number
+}
+const WORD_LIMITS: RecordLimits = { maxMs: RECORD_MAX_WORD_MS, speakingMaxMs: RECORD_SPEAKING_MAX_WORD_MS }
+const LINE_LIMITS: RecordLimits = { maxMs: RECORD_MAX_LINE_MS, speakingMaxMs: RECORD_SPEAKING_MAX_LINE_MS }
 
 /** M-02에 띄우는 문구 — 아이가 읽어도 무섭지 않게 */
 const MIC_MESSAGE = '마이크를 준비하고 있어요. 옆의 직원에게 알려주세요!'
@@ -320,13 +332,14 @@ function SpeakFlow({
   }
 
   /** 소리 크기(dBFS · 20ms마다) → 50ms마다 가장 큰 값을 막대 하나로 */
-  function paintLevel(db: number): void {
+  function paintLevel(db: number, th: VoiceThresholds): void {
     const w = waveRef.current
     w.peak = Math.max(w.peak, db)
     const now = performance.now()
     if (now - w.at < WAVE_STEP_MS) return
     w.at = now
-    const h = Math.min(1, Math.max(0, (w.peak - WAVE_MIN_DB) / (WAVE_MAX_DB - WAVE_MIN_DB)))
+    const min = th.startDb - WAVE_BELOW_START_DB
+    const h = Math.min(1, Math.max(0, (w.peak - min) / (WAVE_MAX_DB - min)))
     w.peak = FLOOR_DB
     w.bars.push(Math.sqrt(h))
     w.bars.shift()
@@ -345,33 +358,34 @@ function SpeakFlow({
 
   /**
    * 소리 크기 → 게이지 높이 (docs/P05_SCENARIO.md 목소리 게이지 · 2026-11-26).
-   * 빈칸 = 말소리 시작(VOICE_START_DB) · 꽉 참 = "크게"(VOICE_LOUD_DB) — 연습의 크게 · 작게 · 무음 반응과 같은 기준.
+   * 빈칸 = 말소리 기준(th.startDb) · 꽉 참 = "크게" 기준(th.loudDb) — 연습의 크게 · 작게 · 무음 반응과 같은 기준.
+   * 두 기준은 그 자리 바닥 잡음을 따라 움직인다 (녹음기가 잰다 · shared/voiceLevel.ts · 2026-12-07).
    * 녹음기(voiceRecorder)처럼 말소리가 VOICE_MIN_MS 넘게 이어져야 "말을 시작했다"로 치고 그때부터 차오른다 —
    * 짧은 딸깍 소리에 꽉 찼는데 반응은 "무음"이 되지 않게. 그 녹음에서 가장 컸던 높이 밑으로는 내려가지 않는다
    */
-  function paintGauge(db: number): void {
+  function paintGauge(db: number, th: VoiceThresholds): void {
     const g = gaugeRef.current
     const now = performance.now()
     const dt = g.at ? now - g.at : 0
     g.at = now
     g.peak = Math.max(g.peak, db)
-    if (db >= VOICE_START_DB) {
+    if (db >= th.startDb) {
       g.run += dt
       if (g.run >= VOICE_MIN_MS) g.voiced = true
     } else {
       g.run = 0
     }
     if (!g.voiced) return
-    const h = Math.min(1, Math.max(0, (g.peak - VOICE_START_DB) / (VOICE_LOUD_DB - VOICE_START_DB)))
+    const h = Math.min(1, Math.max(0, (g.peak - th.startDb) / (th.loudDb - th.startDb)))
     // 2%씩 끊어서 다시 그린다 (20ms마다 그리지 않게) — 꽉 차는 순간은 바로
     if (h < g.shown + GAUGE_STEP && !(h === 1 && g.shown < 1)) return
     g.shown = h
     setView((v) => ({ ...v, gauge: h }))
   }
 
-  function onLevel(db: number): void {
-    paintLevel(db)
-    paintGauge(db)
+  function onLevel(db: number, th: VoiceThresholds): void {
+    paintLevel(db, th)
+    paintGauge(db, th)
   }
 
   function resetWave(): void {
@@ -527,7 +541,7 @@ function SpeakFlow({
     }
 
     /** 아이 차례 — 반짝 + 띵 → 녹음 (조용해지면 저절로 끝). 마이크 없이 넘겼으면 null */
-    async function childTurn(maxMs: number, step: string, scene = '06'): Promise<RecordResult | null> {
+    async function childTurn(limits: RecordLimits, step: string, scene = '06'): Promise<RecordResult | null> {
       if (!(await ensureMic())) return null
       // 게이지는 비운 채로 — 녹음이 새로 시작될 때마다 비운다
       resetGauge()
@@ -544,20 +558,24 @@ function SpeakFlow({
       set({ step: `${step}:rec` })
       let result: RecordResult
       try {
-        result = await recorder.record({ maxMs, onLevel })
+        result = await recorder.record({ ...limits, onLevel })
       } finally {
         muteClips(false)
         resetWave()
       }
       check()
       if (result.end === 'cancel') throw new Stopped()
+      // 키오스크 실기 확인용 — 녹음이 왜 · 언제 끝났나 (메인 로그 파일로 간다 · 2026-12-06). 받아쓴 글자 · 목소리는 남기지 않는다
+      console.log(
+        `[rec] ${step} 끝=${result.end} 길이 ${result.durationSec.toFixed(1)}s · 말소리 ${result.voiced ? `있음 (시작 ${((result.voiceStartMs ?? 0) / 1000).toFixed(1)}s · 가장 긴 쉼 ${(result.longestPauseMs / 1000).toFixed(1)}s)` : '없음'} · 가장 큰 소리 ${result.peakDb.toFixed(0)}dB · 바닥=${result.thresholds.floorDb === null ? '모름' : `${result.thresholds.floorDb.toFixed(0)}dB`} 기준=${result.thresholds.startDb.toFixed(0)}dB 크게=${result.thresholds.loudDb.toFixed(0)}dB`,
+      )
 
       // 개발용 — 목소리 크기를 정해 버린다 (가짜 마이크는 늘 같은 소리라 갈래를 못 본다)
       switch (voiceForceRef.current) {
         case 'loud':
           return { ...result, voiced: true, peakDb: 0 }
         case 'quiet':
-          return { ...result, voiced: true, peakDb: VOICE_LOUD_DB - 10 }
+          return { ...result, voiced: true, peakDb: result.thresholds.loudDb - 10 }
         case 'silent':
           return { ...result, voiced: false, peakDb: FLOOR_DB }
         default:
@@ -567,11 +585,11 @@ function SpeakFlow({
 
     /** "준비 완료!" 연습 — 목소리 크기로만 (받아쓰기 · 저장 안 함) */
     async function practice(): Promise<'loud' | 'quiet' | 'silent'> {
-      const r = await childTurn(RECORD_MAX_WORD_MS, 'practice')
+      const r = await childTurn(WORD_LIMITS, 'practice')
       busyRef.current = false
       if (!r) return 'loud' // 마이크 없이 넘김 (개발용)
       if (!r.voiced) return 'silent'
-      return r.peakDb >= VOICE_LOUD_DB ? 'loud' : 'quiet'
+      return r.peakDb >= r.thresholds.loudDb ? 'loud' : 'quiet'
     }
 
     /** 녹음 저장 → 받아쓰기. 시간 초과 · 실패는 통과로 본다 (cer 없음) */
@@ -646,8 +664,8 @@ function SpeakFlow({
     }
 
     /** 문장(또는 어절) 녹음 한 번 — 띵 → 녹음 → "잘 듣고 있어요". 마이크 없이 넘겼으면 null */
-    async function attempt(at: At, maxMs: number): Promise<Attempt | null> {
-      const r = await childTurn(maxMs, `line${at.turn + 1}-${at.part + 1}`, turnScene('06', at.turn))
+    async function attempt(at: At): Promise<Attempt | null> {
+      const r = await childTurn(LINE_LIMITS, `line${at.turn + 1}-${at.part + 1}`, turnScene('06', at.turn))
       if (!r) {
         busyRef.current = false
         return null
@@ -805,7 +823,7 @@ function SpeakFlow({
 
         attemptsRef.current = []
         await say(demoScene, text, key, LEAD)
-        const first = await attempt(at, RECORD_MAX_LINE_MS)
+        const first = await attempt(at)
         if (first) attemptsRef.current.push(first)
 
         // 첫 녹음이 통과하지 못했으면 다시 말하기 — 구간마다 1번만. 무음도 통과 못 함이다
@@ -817,7 +835,7 @@ function SpeakFlow({
           }
           await say(turnScene('11', turn), COMMON.retryLead, 'retry-lead', LEAD)
           await say(demoScene, text, key, LEAD)
-          const second = await attempt(at, RECORD_MAX_LINE_MS)
+          const second = await attempt(at)
           if (second) attemptsRef.current.push(second)
         }
         await finishPart(at)
@@ -939,6 +957,8 @@ function SpeakFlow({
                   text={view.subtitle}
                   who={view.who}
                   cast={SCRIPTS[job].layered?.[view.scene]?.cast}
+                  talk={SCRIPTS[job].layered?.[view.scene]?.talk ?? SCRIPTS[job].talk?.[view.scene]}
+                  from={SCRIPTS[job].layered?.[view.scene]?.talkFrom}
                 />
               )}
             </div>
@@ -1964,45 +1984,127 @@ function SpritePose({
  * 그림 안 자막 = 말풍선 — 꼬리가 말하는 아이를 가리키고 테두리 색으로 한 번 더 구분한다 (2026-11-24).
  *   여자아이 분홍 · 남자아이 파랑 · 둘이 같이 보라(꼬리 두 개). 말풍선은 가운데 그대로 — 꼬리만 그 아이 쪽으로.
  * 꼬리 자리는 인물이 서는 자리(CAST_CX)에서 계산한다 — 말풍선의 실제 폭을 재서 그 안에서의 자리로 바꾼다.
+ * 2026-12-07 "풍선 위에 꽁지 안 맞는 거 좀 맞춰"(사용자 지정):
+ *   - 짧은 말풍선("좋아!" 같은)은 가운데에 두면 꼬리가 말풍선 끝에 걸려 말하는 아이까지 못 갔다 — 그럴 때만 말풍선을 그 아이 쪽으로
+ *     옮겨 꼬리가 아이 바로 아래에 오게 한다 (그림 칸 밖으로는 안 나간다). 꼬리가 들어가는 말풍선은 예전처럼 가운데 그대로.
+ *   - 둘이 같이 말하는데 두 아이가 말풍선보다 멀리 떨어져 있으면 말풍선을 두 아이 사이만큼 넓힌다.
+ *   - 꼬리 자리는 장면의 talk(얼굴 자리)가 있으면 그것을, 없으면 인물이 서는 자리(cast)를 쓴다 — 몸을 기울인 그림 · 아이가 배경 그림 안에 있는 장면.
+ *   - 아이들이 탄 것이 다가오는 장면(경찰관 P-12 순찰차)은 talkFrom에서 출발해 그것과 같은 움직임으로 꼬리 · 말풍선이 따라간다.
  */
+/** 말풍선 꼬리가 둥근 모서리에 걸리지 않게 말풍선 양 끝에서 띄우는 거리 */
+const TAIL_MARGIN = 46
+/** 말풍선을 옮길 때 그림 칸 양 끝에서 띄우는 거리 */
+const BUBBLE_EDGE = 24
+
+interface BubblePlace {
+  /** 가운데에서 옮긴 거리 */
+  shift: number
+  /** 넓힌 폭 (넓히지 않으면 없음) */
+  width?: number
+  /** 꼬리 자리 — 말풍선 왼쪽 끝에서 */
+  tails: number[]
+}
+
+/**
+ * 말풍선을 얼마나 옮기고 꼬리를 어디에 둘지 (그림 칸 기준 px).
+ *   center: 옮기지 않았을 때 말풍선 가운데 · w: 말풍선 폭 · lo / hi: 말풍선이 놓일 수 있는 왼쪽 · 오른쪽 끝 · targets: 말하는 아이 자리
+ */
+function placeBubble(center: number, w0: number, lo: number, hi: number, targets: readonly number[]): BubblePlace {
+  if (targets.length === 0) return { shift: 0, tails: [] }
+  const span = Math.max(...targets) - Math.min(...targets)
+  // 꼬리가 모두 들어가는 폭 — 놓일 수 있는 폭보다 넓게는 안 한다
+  const w = Math.min(Math.max(w0, span + 2 * TAIL_MARGIN), hi - lo)
+  const base = center - w / 2
+  // 꼬리가 모두 들어가는 말풍선 왼쪽 끝의 범위 — 그 안에서 가운데(base)에 가장 가까운 자리
+  const need = Math.max(...targets) - (w - TAIL_MARGIN)
+  const allow = Math.min(...targets) - TAIL_MARGIN
+  let left = need <= allow ? Math.min(allow, Math.max(need, base)) : (need + allow) / 2
+  left = Math.min(hi - w, Math.max(lo, left))
+  return {
+    shift: left - base,
+    width: w > w0 ? w : undefined,
+    tails: targets.map((t) => Math.min(w - TAIL_MARGIN, Math.max(TAIL_MARGIN, t - left))),
+  }
+}
+
+/** 말풍선이 따라가는 움직임 — 아이들이 탄 소품의 움직임(p05.css p05-prop-from)과 같게 */
+const BUBBLE_FOLLOW_EASE = 'cubic-bezier(0.45, 0, 0.25, 1)'
+const BUBBLE_FOLLOW_DELAY_MS = 350
+
 function SpeechBubble({
   text,
   who,
   cast,
+  talk,
+  from,
 }: {
   text: string
   who: Who | null
-  /** 장면마다 바뀐 인물 자리 (LayeredScene.cast) */
+  /** 장면마다 바뀐 인물 자리 (LayeredScene.cast · 판 폭 대비) */
   cast?: { girl?: number; boy?: number }
+  /** 꼬리가 가리킬 얼굴 자리 — 있으면 cast보다 먼저 (LayeredScene.talk) */
+  talk?: { girl?: number; boy?: number }
+  /** 이 자리에서 출발해 talk · cast로 따라간다 (LayeredScene.talkFrom) */
+  from?: { girl?: number; boy?: number; ms: number }
 }): ReactNode {
   const ref = useRef<HTMLParagraphElement>(null)
-  const [tails, setTails] = useState<number[]>([])
+  const [place, setPlace] = useState<BubblePlace & { follow?: number }>({ shift: 0, tails: [] })
+  const shiftRef = useRef(0)
   const long = text.replace(/\s/g, '').length > SUBTITLE_LONG_CHARS
 
   useLayoutEffect(() => {
     const el = ref.current
     if (!el || !who) {
-      setTails([])
+      shiftRef.current = 0
+      setPlace({ shift: 0, tails: [] })
       return
     }
-    // 말풍선은 left 50% + translate -50% — 실제 왼쪽 끝 = offsetLeft − 폭/2 (그림 칸 기준)
-    const left = el.offsetLeft - el.offsetWidth / 2
+    // 말풍선은 left 50%(목소리 게이지가 있으면 50% − 60px) + translate −50% — offsetLeft는 옮기기 전 가운데 자리
+    // (지금 옮겨 둔 만큼 margin-left를 빼서 잰다). 놓일 수 있는 곳은 그 가운데를 중심으로 그림 칸 양 끝까지 (게이지 자리는 비운다)
+    const w = el.offsetWidth
+    const center = el.offsetLeft - shiftRef.current
     const kids: Kid[] = who === 'both' ? ['girl', 'boy'] : [who]
-    const margin = 46 // 둥근 모서리에 걸리지 않게
-    setTails(
-      kids.map((k) =>
-        Math.min(el.offsetWidth - margin, Math.max(margin, (cast?.[k] ?? CAST_CX[k]) * FRAME_W - left)),
-      ),
-    )
-  }, [text, who, cast])
+    const at = (src: { girl?: number; boy?: number } | undefined): number[] =>
+      kids.map((k) => (src?.[k] ?? talk?.[k] ?? cast?.[k] ?? CAST_CX[k]) * FRAME_W)
+    const placeFor = (src: { girl?: number; boy?: number } | undefined): BubblePlace =>
+      placeBubble(center, w, BUBBLE_EDGE, 2 * center - BUBBLE_EDGE, at(src))
+    const end = placeFor(undefined)
+    if (!from) {
+      shiftRef.current = end.shift
+      setPlace(end)
+      return
+    }
+    // 출발 자리에 먼저 그리고, 다음 프레임에 끝 자리로 — CSS transition이 소품과 같은 움직임으로 옮긴다
+    const start = placeFor(from)
+    shiftRef.current = start.shift
+    setPlace(start)
+    let id = requestAnimationFrame(() => {
+      id = requestAnimationFrame(() => {
+        shiftRef.current = end.shift
+        setPlace({ ...end, width: Math.max(end.width ?? 0, start.width ?? 0) || undefined, follow: from.ms })
+      })
+    })
+    return () => cancelAnimationFrame(id)
+  }, [text, who, cast, talk, from])
 
+  const follow = place.follow ? `${place.follow}ms ${BUBBLE_FOLLOW_EASE} ${BUBBLE_FOLLOW_DELAY_MS}ms` : undefined
   return (
-    <p ref={ref} className="p05-subtitle" data-long={long} data-who={who ?? undefined}>
-      {tails.map((x, i) => (
+    <p
+      ref={ref}
+      className="p05-subtitle"
+      data-long={long}
+      data-who={who ?? undefined}
+      style={{
+        marginLeft: place.shift || undefined,
+        minWidth: place.width,
+        transition: follow && `margin-left ${follow}`,
+      }}
+    >
+      {place.tails.map((x, i) => (
         <svg
           key={i}
           className="p05-subtitle__tail"
-          style={{ left: x }}
+          style={{ left: x, transition: follow && `left ${follow}` }}
           viewBox="0 0 70 50"
           aria-hidden="true"
           focusable="false"

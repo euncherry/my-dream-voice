@@ -8,6 +8,7 @@
  *   보관 일수   settings.json retentionDays (1~30 · 기본 3) — 바로 적용. 이미 남긴 회차는 길어지지 않는다 (retention.ts)
  *   저장 폴더   폴더 고르기 창 → 확인(아래) → settings.json dataDir — **다시 시작하면 적용**
  *               (진행 중인 회차 · 열려 있는 파일이 옛 폴더를 쓰고 있으므로). 옛 폴더는 pastDataDirs로 남겨 보관 일수대로 지운다
+ *   남은 용지   settings.json paperLeft (2026-12-03) — 앱이 인쇄한 장수를 세어 뺀 값. 새 롤 = 400 · 직접 맞추기
  *   목록        retention.listRetained — 관찰 결과 · 받아쓰기 · 이메일 전체는 보내지 않는다
  *
  * 저장 폴더로 받지 않는 것: 네트워크 폴더 · 드라이브 맨 위 · USB 같은 이동식 디스크(아이 데이터가 들려 나간다) ·
@@ -22,10 +23,12 @@ import { dirname, isAbsolute, join, parse, resolve, sep } from 'node:path'
 import { adminPassword, configStatus } from './config'
 import { getMainWindow } from './index'
 import { deleteAllRetained, getNextJobs, listRetained, pathKey, resendPending } from './retention'
-import { clampRetentionDays, getSettings, saveSettings } from './settings'
+import { clampDailyPrintLimit, clampRetentionDays, dailyPrintStatus, getSettings, saveSettings } from './settings'
+import { PAPER_ROLL_SHEETS } from '../shared/constants'
 import { defaultDataRoot, getDataRoot } from './storage'
 import type {
   AdminChooseDirResult,
+  AdminKeepAlive,
   AdminResendSummary,
   AdminStatus,
   AdminUnlockResult,
@@ -100,6 +103,17 @@ export function assertMayOpenFolders(): void {
   if (!isUnlocked()) {
     throw new Error('폴더 열기는 관리자 화면(대기 화면 왼쪽 위 모서리 3번 → 비밀번호)을 연 뒤에 할 수 있어요')
   }
+  unlockedUntil = Date.now() + UNLOCK_MS // 쓰는 동안은 계속 열어 둔다
+}
+
+/**
+ * D-01 [하드웨어 체크]는 관리자 화면 안에 있다 (2026-12-04 — 예전: 앱을 켜면 처음 뜨는 개발용 화면).
+ * D-01은 손대는 동안 이것을 불러 잠금 시간을 늘리고, 잠겨 있으면 비밀번호 창(D-02)으로 보낸다.
+ */
+export function adminKeepAlive(): AdminKeepAlive {
+  const unlocked = isUnlocked()
+  if (unlocked) unlockedUntil = Date.now() + UNLOCK_MS
+  return { unlocked, required: app.isPackaged }
 }
 
 export async function adminStatus(): Promise<AdminStatus> {
@@ -113,6 +127,8 @@ export async function adminStatus(): Promise<AdminStatus> {
     dataDir: current,
     ...(chosen && pathKey(chosen) !== pathKey(current) ? { pendingDataDir: chosen } : {}),
     ...getNextJobs(),
+    ...(settings.paperLeft !== undefined ? { paperLeft: settings.paperLeft } : {}),
+    dailyPrint: dailyPrintStatus(),
     items: await listRetained(),
   }
 }
@@ -121,6 +137,27 @@ export async function adminSetRetentionDays(days: unknown): Promise<AdminStatus>
   assertUnlocked()
   await saveSettings({ retentionDays: clampRetentionDays(days) })
   console.log(`[admin] 보관 일수 → ${getSettings().retentionDays}일`)
+  return adminStatus()
+}
+
+export async function adminSetPaperLeft(sheets: unknown): Promise<AdminStatus> {
+  assertUnlocked()
+  if (typeof sheets !== 'number' || !Number.isInteger(sheets) || sheets < 0 || sheets > PAPER_ROLL_SHEETS) {
+    throw new Error(`장수는 0~${PAPER_ROLL_SHEETS}이에요`)
+  }
+  await saveSettings({ paperLeft: sheets })
+  console.log(`[admin] 남은 용지 → ${sheets}장`)
+  return adminStatus()
+}
+
+/** 하루 인쇄 한도 (2026-12-08) — 0~400. 오늘 인쇄 수는 그대로 둔다 */
+export async function adminSetDailyPrintLimit(limit: unknown): Promise<AdminStatus> {
+  assertUnlocked()
+  if (typeof limit !== 'number' || !Number.isInteger(limit) || limit < 0 || limit > PAPER_ROLL_SHEETS) {
+    throw new Error(`한도는 0~${PAPER_ROLL_SHEETS}장이에요`)
+  }
+  await saveSettings({ dailyPrintLimit: clampDailyPrintLimit(limit) })
+  console.log(`[admin] 하루 인쇄 한도 → ${limit}장`)
   return adminStatus()
 }
 

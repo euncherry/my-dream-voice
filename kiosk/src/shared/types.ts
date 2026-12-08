@@ -63,12 +63,20 @@ export interface LinePart {
   text: string
 }
 
+/** 글자 조각 — sound가 있으면 살펴보는 글자 하나 (리포트 표시용 · 2026-12-04) */
+export interface MarkedPart {
+  text: string
+  sound?: TargetSound
+}
+
 export interface TargetLine {
   /** 타깃 문장 = 자막 */
   text: string
   parts: LinePart[]
   /** 이 문장에서 살펴보는 소리와 그 소리가 든 낱말 (SPEC §3-2) */
   targets: { sound: TargetSound; word: string }[]
+  /** 문장을 글자 조각으로 — 살펴보는 글자에 소리가 붙어 있다 */
+  marked: MarkedPart[]
   source: ContentSource
 }
 
@@ -92,7 +100,8 @@ export interface Scenario {
 // ────────────────────────────────────────────────────────────
 
 /**
- * 결과 표현은 "잘 인식됨 / 다르게 인식됨" 2단계뿐이다 (CLAUDE.md 금지사항 8).
+ * 결과 표현은 2단계뿐이다 (CLAUDE.md 금지사항 8). 보호자에게 보이는 글자는 "잘 인식되었어요 / 잘 인식되지 않았어요"
+ * (shared/report.ts · 2026-12-04 — 예전: "잘 인식됨 / 다르게 인식됨").
  * skipped = 소음 · 무음 등으로 살펴보지 못함(판단 보류) — 결과 단계가 아니다.
  *   2026-12-03 사용자 확정: 말하지 않은 문장도 분모에 넣는다 → 무음도 different다. 지금 문장 표에서는 skipped가 나오지 않는다 (phoneme.ts)
  * 문장의 주어는 아동이 아니라 AI의 인식이다. ("~하게 인식되었습니다")
@@ -112,13 +121,6 @@ export interface ObservationResult {
   /** 진단이 아니다 — 항상 false. 이 값이 true가 되는 코드는 존재하면 안 된다 */
   diagnostic: false
   sounds: SoundObservation[]
-  /** 하나라도 different면 리포트에 '가능한 이유 + 연습 문장' 섹션이 붙는다 */
-  hasDifferent: boolean
-  /**
-   * 모든 소리가 판단 보류 — 2026-12-03: 지금 문장 표에서는 늘 false (SPEC §3-3). 표시해서(allSkipped) 보낸다 (SPEC §6-5 · 예전: 표시해서 보내면 서버가 안내 리포트를 보낸다)
-   * 2026-12-02 결정: 리포트 PDF를 키오스크가 만들게 되어, 이때의 안내 리포트 문구도 키오스크가 정해야 한다 — 문구 미정 · ⏳ 구현 전
-   */
-  allSkipped: boolean
 }
 
 /** 음도 요약 — 수치 · 그래프가 아니라 범주형만 낸다 (CLAUDE.md 금지사항 9) */
@@ -137,8 +139,12 @@ export interface SpeechFeature {
   peak: number
   /** 무음으로 판단된 20ms 프레임 비율 (0~1) */
   silenceRatio: number
-  /** 소리가 난 프레임을 다 합친 시간(ms) — P-05 무음 검사에 쓴다 */
+  /** 소리가 난 프레임을 다 합친 시간(ms) — P-05 무음 검사에 쓴다 (말소리 기준 soundStartDb보다 큰 20ms 조각) */
   soundMs: number
+  /** 무음 검사가 잰 바닥 잡음 (dBFS · 낮은 소리를 걸러 낸 크기 · 녹음이 너무 짧으면 없음) — 2026-12-07 */
+  floorDb?: number
+  /** 무음 검사의 말소리 기준 (dBFS · 바닥 + 10dB · -48 ~ -33) — 2026-12-07 */
+  soundStartDb?: number
   pitchSummary: PitchSummary
   /** 분석에 쓸 만한 녹음인가 — 무음 · 클리핑이면 false */
   usable: boolean
@@ -150,38 +156,17 @@ export interface SpeechFeature {
  */
 
 // ────────────────────────────────────────────────────────────
-// 5. 리포트 문구 완성본 (키오스크가 완성한다 — P-07 미리보기 · 리포트 PDF 재료. 문구 자체는 서버로 보내지 않는다 (2026-12-03) — SPEC §4-2 · §6-2)
+// 5. 보호자 리포트의 재료 — 문구 · 틀은 shared/report.ts (SPEC §4-2)
 // ────────────────────────────────────────────────────────────
 
-export interface ReportSection {
-  title: string
-  /** 한 줄 또는 여러 줄 */
-  lines: string[]
-}
-
-/**
- * 메일 리포트와 P-07 미리보기에 **똑같이** 쓰이는 문구.
- * 2026-12-02 결정: 리포트 PDF도 키오스크가 이 문구로 직접 만든다 (예전: 서버가 만든다) — ⏳ 구현 전 (V2_BUILD_CHECKLIST 10단계)
- * 1~5(header · job · spoken · sounds · why)는 미리보기에도 나오고,
- * observation 이하는 아이 화면에서 가린다 (CLAUDE.md 금지사항 7 · SPEC T-16).
- */
-export interface ReportText {
-  title: string
-  /** "만 6세 이상 · 2026.11.20 · 한국잡월드" — 이름 없음 */
-  header: string
-  job: ReportSection
-  spoken: ReportSection
-  sounds: ReportSection
-  why: ReportSection
-  /** 오늘의 관찰 결과 — 미리보기에서는 가린다 */
-  observation: ReportSection
-  /** 전부 잘 인식된 경우의 종합 한 줄 */
-  summary?: string
-  /** 다르게 인식된 소리가 있을 때만 */
-  reason?: ReportSection
-  practice?: ReportSection
-  closing: string
-  disclaimer: string
+/** 리포트를 만드는 데 쓰는 것 전부 — 이름 · 이메일 · 받아쓴 글자는 들어가지 않는다 */
+export interface ReportInput {
+  ageGroup: AgeGroup
+  job: JobId
+  /** 체험한 날 (ISO) — 다시 보낼 때도 그날이다 */
+  createdAt: string
+  /** 'well'만 "잘 인식되었어요" — 나머지는 "잘 인식되지 않았어요" */
+  sounds: SoundObservation[]
 }
 
 // ────────────────────────────────────────────────────────────
@@ -243,11 +228,7 @@ export interface SpeechLine {
 
 export interface AnalysisState {
   status: 'running' | 'done' | 'failed'
-  /** 2026-12-03: 전부 판단 보류는 지금 문장 표에서 나오지 않는다 (말하지 않은 소리 = different) */
-  observation?: ObservationResult
-  /** P-07 미리보기 · 리포트 PDF 재료 — 서버로는 보내지 않는다 (2026-12-03 — 서버 필드 표에 없다) */
-  reportText?: ReportText
-  positiveMessage?: string
+  // 관찰 결과는 화면 상태에 두지 않는다 — result.json과 전송 요청으로만 간다 (CLAUDE.md 금지사항 7)
 }
 
 export interface Session {
@@ -274,7 +255,10 @@ export interface Session {
   // ── P-07 ──
   analysis?: AnalysisState
   reportSend?: { status: 'sending' | 'sent' | 'failed' }
-  print?: { status: 'printing' | 'done' | 'failed' }
+  /** skipped = 하루 인쇄 한도에 닿아 인쇄하지 않음 (B · 사진은 메일로 — 2026-12-08) */
+  print?: { status: 'printing' | 'done' | 'failed' | 'skipped' }
+  /** P-07 — 하루 인쇄 한도에 닿아 사진을 메일로만 보낸다 (B · 2026-12-08). 분석이 두 번 다 실패하면 false로 돌아가 인쇄한다 */
+  photoByMail?: boolean
 }
 
 // ────────────────────────────────────────────────────────────
@@ -318,9 +302,9 @@ export type AnalysisScenario =
   | 'random'
   | 'all-well'
   | 'some-different'
-  /** 전부 판단 보류 → 안내 리포트 경로 */
+  /** 전부 skipped (예전: 안내 리포트 경로 — 2026-12-04부터 '잘 인식되지 않았어요'와 같게 나온다) */
   | 'all-skipped'
-  /** 분석 실패 → 미리보기 없이 인쇄 경로 */
+  /** 분석 실패 → 인쇄하면서 한 번 더 분석, 또 실패하면 보내지 않는다 (2026-12-04) */
   | 'fail'
 
 export interface AnalysisInput {
@@ -337,6 +321,11 @@ export interface AnalysisOutput {
   /** 남긴 녹음별 음향 특성 — 실측값. 리포트 · 서버로 넘기지 않는다 */
   speechFeatures: SpeechFeature[]
   observation: ObservationResult
+  /**
+   * 분석에 쓴 P-05 결과 — P-05에서 받아쓰기가 시간 안에 안 끝나 글자가 없던 녹음을 여기서 다시 받아쓴 것까지 채웠다
+   * (2026-12-06). 회차 기록(result.json)에는 이것을 남긴다. 서버로 보내지 않는다 (받아쓰기 — 금지사항 4)
+   */
+  speech?: SpeechLine[]
   /** 소요 시간(ms) — B모드는 이만큼 사진이 늦게 나온다 (SPEC T-15) */
   elapsedMs: number
 }
@@ -557,6 +546,20 @@ export interface PrintRequest {
   pdfPath: string
   /** 미지정 시 OS 기본 프린터 */
   printerName?: string
+  /** 손님 네컷 (P-07) — 하루 인쇄 수에 센다. D-01 테스트 인쇄는 넣지 않는다 (2026-12-08) */
+  customer?: boolean
+}
+
+/** 하루 인쇄 한도 (2026-12-08 · SPEC 12-08) — 손님 네컷만 센다 */
+export interface DailyPrintStatus {
+  /** 키오스크 PC 날짜 YYYY-MM-DD */
+  day: string
+  /** 오늘 인쇄 요청이 성공한 손님 네컷 수 */
+  printed: number
+  /** 하루 한도 (관리자 화면 · 기본 100) */
+  limit: number
+  /** printed >= limit — A를 막고 B는 사진을 메일로만 */
+  reached: boolean
 }
 
 export interface PrintResult {
@@ -568,12 +571,12 @@ export interface PrintResult {
 
 // ────────────────────────────────────────────────────────────
 // 12. 백엔드 서버 (SPEC §6 — 2026-12-02 PR #2: 실제 서버의 complete 하나 · 개발 실행은 가짜 서버(mock)로 시작하고 개발용 띠의 서버 스위치를 켜야 진짜 (2026-12-03 · main/config.ts serverTarget) — 예전: API 합의 전(T-14)이라 mock)
-//     키오스크 몫: 회차 만들기 → 리포트 PDF 만들기(⏳ 구현 전) → 네컷 · PDF · 데이터 · 남긴 녹음 보내기 (SPEC §6-1)
+//     키오스크 몫: 회차 만들기 → 리포트 PDF 만들기(2026-12-04 · main/reportPdf.ts) → 네컷 · PDF · 데이터 · 남긴 녹음 보내기 (SPEC §6-1)
 //     (2026-12-02 — 예전: 세션 열기 → 데이터 보내기 → 세션 닫기. 서버 세션 열기 · 닫기는 없다)
 // ────────────────────────────────────────────────────────────
 
 /** 서버 요청이 실패한 까닭 — 개발자용. 아이 화면에는 그대로 내보내지 않는다 */
-export type ServerFailReason = 'offline' | 'timeout' | 'server' | 'rejected'
+export type ServerFailReason = 'offline' | 'timeout' | 'server' | 'rejected' | 'pdf'
 
 export type ServerResult<T = unknown> =
   | ({ ok: true } & T)
@@ -595,7 +598,7 @@ export type OpenSessionResult = ServerResult<{
 
 /**
  * 렌더러 → 메인: 리포트 데이터 전송 요청.
- * 네컷 이미지는 메인이 세션 폴더의 합성본만 읽어 붙인다 — 렌더러는 파일 경로를 넘기지 않는다.
+ * 네컷 · 남긴 녹음은 메인이 세션 폴더에서 읽고 리포트 PDF는 메인이 만들어 붙인다 — 렌더러는 파일 경로를 넘기지 않는다.
  */
 export interface SendReportRequest {
   sessionId: string
@@ -608,43 +611,28 @@ export interface SendReportRequest {
   /** 타깃 문장 2개 (speech[].line) */
   lines: string[]
   observation: ObservationResult
-  positiveMessage: string
-  /**
-   * 리포트 문구 — ⚠️ 서버로 보내지 않는다 (2026-12-02 사용자 — 서버 필드 표에 없다 · 2026-12-03 전송에서 뺌).
-   * 메인이 리포트 PDF를 만들 때 쓸 재료라 요청에는 남겨 둔다 (V2_BUILD_CHECKLIST 10단계 — 아직 쓰는 곳이 없다)
-   */
-  reportText: ReportText
+  /** 체험 시작(createdAt)부터 분석이 끝나 보내기 직전까지 (초) — 다시 보낼 때는 처음 값 그대로 */
+  durationSeconds: number
 }
 
 /**
- * 메인 → 서버: 실제로 나가는 데이터 (SPEC §6-2).
- * ⚠️ 이 표(JSON)에 없는 것은 data로 나가지 않는다 — 개별 사진 · 촬영 영상 · 인식된 글자 · 점수를 보내지 않는다
- *    (CLAUDE.md 금지사항 4 · 9). 보호자 이메일도 넣지 않는다.
- *    이 표는 가짜 서버(mock)로 가는 JSON이다. 실제 서버 길(server.ts sendReportHttp)은 같은 필드를 multipart `data`로 싣고
- *    (이메일 포함 · kioskId · sessionToken · fourcut은 빼고 · sessionId는 data가 아니라 주소에), 네컷은 `photo` 파일로 보낸다.
- * 2026-12-02 결정 (목소리 서버 전송 · 리포트 PDF는 키오스크가): 실제 서버 길은 남긴 녹음(문장마다 1개 · 최대 2개 — multipart `audios` ·
- *    파일 이름 line_1.wav · line_2.wav)과 키오스크가 만든 리포트 PDF(multipart `pdf` · 서버 필수)도 같은 P-07 요청으로 보낸다
- *    (예전: 원본 WAV 전송 금지 · PDF는 서버가 만든다).
- *    · 녹음 — 2026-12-03 넣음: 회차 기록(result.json)에 "남긴 녹음"으로 적힌 것만 (main/reportAudio.ts)
- *    · PDF — ⏳ 아직 빈 자리 표시만 보낸다 (V2_BUILD_CHECKLIST 10단계)
- *    · 리포트 문구(reportText)는 어느 길로도 보내지 않는다 (2026-12-03 뺌 — 서버 필드 표에 없다)
- *    여전히 보내지 않는 것: 개별 사진 4장 · 촬영 영상 · 인식된 글자 · 점수 · 버린 녹음
- *    (2026-12-02 사용자 확인 — 점수는 보내지 않는다).
+ * 메인 → 서버: complete 요청의 `data` (SPEC §6-2 · 개발 서버 API 설명 2026-12-04 확인). 네컷 · 리포트 PDF · 남긴 녹음은 파일 칸으로 따로 나간다.
+ * ⚠️ 이 표에 없는 것은 data로 나가지 않는다 — 개별 사진 · 촬영 영상 · 인식된 글자 · 점수를 보내지 않는다 (CLAUDE.md 금지사항 4 · 9)
  */
-export interface ReportPayload {
-  sessionToken: string
-  sessionId: string
+export interface ReportData {
+  /** 어느 키오스크의 회차인가 (서버 선택 칸 · 2026-12-04 스웨거에 추가됨) — 회차 번호의 앞머리(kiosk.config.json kioskId) */
   kioskId: string
-  createdAt: string
+  email: string
+  /** "4" · "5" · "6+" (2026-12-04 서버 완료판 — 그 전 같은 날 하루는 age 숫자 4 · 5 · 6이었다) */
   ageGroup: AgeGroup
   job: JobId
+  /** 현지 시각 "2026-12-03T15:30:00" — 시간대 표시 없음 */
+  createdAt: string
+  durationSeconds: number
+  /** 타깃 문장 2개 */
   lines: string[]
-  observations: SoundObservation[]
-  /** 모든 소리가 판단 보류 (SPEC §6-5) — 2026-12-03: 지금 문장 표에서는 늘 false · 2026-12-02 결정: 안내 리포트 PDF도 키오스크가 만든다 · 문구 미정 · ⏳ 구현 전 (예전: 서버가 안내 리포트를 보낸다) */
-  allSkipped: boolean
-  positiveMessage: string
-  /** 네컷 이미지 (JPEG) base64 */
-  fourcut: string
+  /** sound "ㄹ" · "ㅅ·ㅆ" · result well · different (2026-12-04 서버 완료판 — 그 전 하루는 "ㅅ" · recognized였다) */
+  observations: { sound: TargetSound; result: 'well' | 'different' }[]
 }
 
 /** target — 이번에 실제로 어느 쪽으로 보냈나 (회차 기록에 적어 다시 보내기가 섞이지 않게 한다 · 2026-12-03) */
@@ -674,8 +662,7 @@ export interface SaveResultRequest {
   speech: SpeechLine[]
   analysis: 'done' | 'failed'
   observation?: ObservationResult
-  reportText?: ReportText
-  positiveMessage?: string
+  durationSeconds?: number
   /** P-02a 보호자 이메일 — 다시 보내기에 쓴다 (보관 일수까지) */
   email?: string
 }
@@ -702,9 +689,10 @@ export interface SessionResultRecord {
     wav?: string
   }[]
   analysis: 'done' | 'failed'
+  /** 리포트 PDF는 남기지 않는다 — 다시 보낼 때 이 결과로 다시 만든다 (2026-12-04) */
   observation?: ObservationResult
-  reportText?: ReportText
-  positiveMessage?: string
+  /** 2026-12-04 전의 기록에는 없다 */
+  durationSeconds?: number
   email?: string
   send: {
     status: RetainedSendStatus
@@ -748,10 +736,22 @@ export interface AdminStatus {
   /** 다음 자동 지우기 (1시간 간격) · 다음 자동 다시 보내기 (하루 간격) */
   nextCleanupAt?: string
   nextResendAt?: string
+  /** 남은 용지 장수 (2026-12-03 · 앱이 세는 값) — 직원이 한 번도 맞추지 않았으면 없다 */
+  paperLeft?: number
+  /** 오늘 인쇄 수 · 하루 한도 (2026-12-08) */
+  dailyPrint: DailyPrintStatus
   items: RetainedItem[]
 }
 
 export type AdminUnlockResult = { ok: true } | { ok: false; waitSeconds?: number }
+
+/** admin.keepAlive — D-01을 관리자 화면 안에 둔다 (2026-12-04) */
+export interface AdminKeepAlive {
+  /** 비밀번호를 맞혀 열려 있다 (이번 확인으로 10분을 다시 센다) */
+  unlocked: boolean
+  /** 설치판 — D-01 · 폴더 열기에 비밀번호가 필요하다 (개발 실행은 false) */
+  required: boolean
+}
 
 export interface AdminResendSummary {
   tried: number
@@ -810,10 +810,16 @@ export const IPC = {
   ADMIN_LOCK: 'admin:lock',
   ADMIN_STATUS: 'admin:status',
   ADMIN_SET_RETENTION: 'admin:setRetention',
+  ADMIN_SET_PAPER_LEFT: 'admin:setPaperLeft',
+  ADMIN_SET_DAILY_PRINT_LIMIT: 'admin:setDailyPrintLimit',
   ADMIN_CHOOSE_DATA_DIR: 'admin:chooseDataDir',
   ADMIN_RESEND_NOW: 'admin:resendNow',
   ADMIN_DELETE_ALL: 'admin:deleteAll',
   ADMIN_RESTART: 'admin:restart',
+  /** 앱 · 카메라 로그를 바탕화면 폴더로 꺼낸다 (2026-12-04 · 키오스크 실기 시험) */
+  ADMIN_EXPORT_LOGS: 'admin:exportLogs',
+  /** 지금 관리자 잠금이 풀려 있나 — 풀려 있으면 시간을 늘린다 (2026-12-04 · D-01이 관리자 화면 안으로) */
+  ADMIN_KEEP_ALIVE: 'admin:keepAlive',
 
   RECORDING_SAVE_WAV: 'recording:saveWav',
   /** D-01 — 저장된 WAV를 되읽어 청음 확인 */
@@ -851,11 +857,15 @@ export const IPC = {
   ANALYSIS_RUN: 'analysis:run',
 
   PRINT_SILENT: 'print:silent',
+  /** 하루 인쇄 한도 — P-01 · P-07이 읽는다 (잠금 없음 · 읽기만) */
+  PRINT_DAILY: 'print:daily',
 
   // ── 백엔드 서버 (main/server.ts — 진짜 서버 또는 가짜 서버(mock) · main/config.ts serverTarget) ──
   SERVER_OPEN_SESSION: 'server:openSession',
   SERVER_SEND_REPORT: 'server:sendReport',
   SERVER_CLOSE_SESSION: 'server:closeSession',
+  /** D-01 리포트 PDF 점검 — 개발 실행에서만 */
+  REPORT_OPEN_SAMPLE: 'report:openSample',
   /** ⚠️ MOCK 전용 — 서버 연결 끊김 흉내 */
   SERVER_MOCK_GET: 'server:mockGet',
   SERVER_MOCK_SET: 'server:mockSet',
@@ -895,10 +905,21 @@ export interface KioskApi {
     lock(): Promise<void>
     status(): Promise<AdminStatus>
     setRetentionDays(days: number): Promise<AdminStatus>
+    /** 남은 용지 장수를 맞춘다 (새 롤 = 400) */
+    setPaperLeft(sheets: number): Promise<AdminStatus>
+    /** 하루 인쇄 한도 (0~400 · 2026-12-08) */
+    setDailyPrintLimit(limit: number): Promise<AdminStatus>
     chooseDataDir(): Promise<AdminChooseDirResult>
     resendNow(): Promise<AdminResendSummary>
     deleteAll(): Promise<number>
     restart(): Promise<void>
+    /** 앱 · 카메라 로그를 바탕화면 MDV-로그-날짜 폴더로 복사하고 연다 — 만든 폴더 경로 */
+    exportLogs(): Promise<string>
+    /**
+     * 지금 관리자 잠금 상태 (2026-12-04). 풀려 있으면 그 자리에서 10분을 다시 센다.
+     * unlocked = 비밀번호를 맞혀 열려 있다 · required = 설치판이라 D-01 · 폴더 열기에 비밀번호가 필요하다
+     */
+    keepAlive(): Promise<AdminKeepAlive>
   }
   recording: {
     saveWav(req: SaveWavRequest): Promise<SavedFile>
@@ -942,6 +963,12 @@ export interface KioskApi {
   }
   print: {
     silent(req: PrintRequest): Promise<PrintResult>
+    /** 오늘 손님 네컷 인쇄 수 · 한도 (2026-12-08) */
+    daily(): Promise<DailyPrintStatus>
+  }
+  report: {
+    /** D-01 — 리포트 PDF를 임시 폴더에 만들어 연다. 설치판에서는 실패한다 */
+    openSample(input: ReportInput): Promise<string>
   }
   /** 진짜 서버 또는 가짜 서버(mock) — 어느 쪽인지는 메인이 정한다 (main/config.ts serverTarget) */
   server: {

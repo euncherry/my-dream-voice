@@ -5,11 +5,7 @@
  * 돌리지도 늘리지도 않는다 (SPEC §4-1 — 2026-11-18 가로 네컷).
  * 인쇄는 pdf-to-printer로 이 PDF를 보내므로(main/print.ts), 규격은 여기서 확정한다.
  *
- * 보호자 리포트 PDF는 여기에 없다 — 지금 이 파일이 만드는 것은 네컷 인쇄용 PDF뿐이다.
- * 2026-12-02 결정 (리포트 PDF는 키오스크가): 보호자 리포트 PDF를 키오스크가 만들어 서버로 보낸다 (예전: v2부터 백엔드 서버가 만든다).
- *   메인에서 printToPDF로 리포트 문구 완성본(renderer/report/copy.ts → ReportText)을 그려, P-07 요청의 multipart `pdf` 파트(서버 필수)로 보낸다.
- *   ⏳ 구현 전 — 아직 코드가 없다 (V2_BUILD_CHECKLIST 10단계). 용지는 A4 (2026-12-02 사용자 확정) · 디자인(시안 없음) · 파일 이름은 미정.
- *   그 PDF에는 CLAUDE.md 금지사항 7~10이 그대로 걸린다 — 점수 · 별점 · 백분율 · 또래 비교 · 실제 인식된 글자 금지 · "판정" 표현 금지 · 면책 문구 항상 포함.
+ * 보호자 리포트 PDF는 여기에 없다 — main/reportPdf.ts가 만들고(2026-12-04) 문구는 shared/report.ts에 있다.
  */
 
 import { BrowserWindow } from 'electron'

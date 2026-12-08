@@ -9,6 +9,7 @@ import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import {
   IPC,
   type AdminChooseDirResult,
+  type AdminKeepAlive,
   type AdminResendSummary,
   type AdminStatus,
   type AdminUnlockResult,
@@ -28,10 +29,12 @@ import {
   type OpenSessionRequest,
   type OpenSessionResult,
   type PrintRequest,
+  type DailyPrintStatus,
   type PrinterInfo,
   type PrinterPaperInfo,
   type PrintResult,
   type RenderPhotoPdfRequest,
+  type ReportInput,
   type SaveResultRequest,
   type SavePhotoRequest,
   type SaveVideoRequest,
@@ -71,10 +74,16 @@ const api: KioskApi = {
     status: (): Promise<AdminStatus> => ipcRenderer.invoke(IPC.ADMIN_STATUS),
     setRetentionDays: (days: number): Promise<AdminStatus> =>
       ipcRenderer.invoke(IPC.ADMIN_SET_RETENTION, days),
+    setPaperLeft: (sheets: number): Promise<AdminStatus> =>
+      ipcRenderer.invoke(IPC.ADMIN_SET_PAPER_LEFT, sheets),
+    setDailyPrintLimit: (limit: number): Promise<AdminStatus> =>
+      ipcRenderer.invoke(IPC.ADMIN_SET_DAILY_PRINT_LIMIT, limit),
     chooseDataDir: (): Promise<AdminChooseDirResult> => ipcRenderer.invoke(IPC.ADMIN_CHOOSE_DATA_DIR),
     resendNow: (): Promise<AdminResendSummary> => ipcRenderer.invoke(IPC.ADMIN_RESEND_NOW),
     deleteAll: (): Promise<number> => ipcRenderer.invoke(IPC.ADMIN_DELETE_ALL),
     restart: (): Promise<void> => ipcRenderer.invoke(IPC.ADMIN_RESTART),
+    exportLogs: (): Promise<string> => ipcRenderer.invoke(IPC.ADMIN_EXPORT_LOGS),
+    keepAlive: (): Promise<AdminKeepAlive> => ipcRenderer.invoke(IPC.ADMIN_KEEP_ALIVE),
   },
   recording: {
     saveWav: (req: SaveWavRequest): Promise<SavedFile> =>
@@ -122,8 +131,12 @@ const api: KioskApi = {
   },
   print: {
     silent: (req: PrintRequest): Promise<PrintResult> => ipcRenderer.invoke(IPC.PRINT_SILENT, req),
+    daily: (): Promise<DailyPrintStatus> => ipcRenderer.invoke(IPC.PRINT_DAILY),
   },
   // 진짜 서버 또는 가짜 서버(mock) — 어느 쪽인지는 메인이 정한다 (main/config.ts serverTarget)
+  report: {
+    openSample: (input: ReportInput): Promise<string> => ipcRenderer.invoke(IPC.REPORT_OPEN_SAMPLE, input),
+  },
   server: {
     openSession: (req: OpenSessionRequest): Promise<OpenSessionResult> =>
       ipcRenderer.invoke(IPC.SERVER_OPEN_SESSION, req),

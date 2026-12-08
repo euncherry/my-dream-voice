@@ -20,20 +20,20 @@
  *    보관 일수가 지난 회차 · 끝까지 못 간 회차는 retention.ts가 앱을 켤 때 · 새 손님 · 1시간 간격으로 지운다.
  *    D-01에서 만든 dev- 세션은 WAV 샘플 채집용이라 지우지 않는다.
  *
- * 2026-12-02 결정 (목소리 서버 전송 · 리포트 PDF는 키오스크가) — 녹음 전송은 2026-12-03 넣음 · PDF는 ⏳ 구현 전 (V2_BUILD_CHECKLIST 10단계)
+ * 2026-12-02 결정 (목소리 서버 전송 · 리포트 PDF는 키오스크가) — 녹음 전송은 2026-12-03 · PDF는 2026-12-04 넣음
  *    · audio/ 의 남긴 녹음(문장마다 1개 · 최대 2개)은 B모드 P-07에서 서버로도 보낸다 (예전: 목소리는 기기 밖으로 나가지 않는다).
  *      보내는 것은 result.json에 적힌 파일뿐이다 — audio/ 에 다른 .wav가 남아 있어도 보내지 않는다 (reportAudio.ts).
  *      서버로 보낼 때의 파일 이름은 line_1.wav · line_2.wav (서버 API 설명) — 기기 안의 이름(01_police.wav …)은 그대로다.
  *      기기 보관(최대 3일 뒤 자동 삭제)은 바뀌지 않는다. 버린 녹음(안 쓰는 쪽)은 보내지 않는다.
- *    · 보호자 리포트 PDF를 키오스크가 만든다 — 둘 곳 · 파일 이름은 미정. ⚠️ 지금 stripTransient는 output/ 에서 fourcut.png 말고
- *      전부 지운다 — 다시 보내기(3일 보관분) 때 PDF를 보관할지 다시 만들지는 미정.
+ *    · 보호자 리포트 PDF는 키오스크가 만들되 이 폴더에 남기지 않는다 — 보낼 때 메모리에서 만들고, 다시 보낼 때는
+ *      result.json으로 다시 만든다 (main/reportPdf.ts · 2026-12-04).
  */
 
 import { app } from 'electron'
 import { randomBytes } from 'node:crypto'
 import { mkdir, readFile, readdir, rm, stat, unlink, writeFile } from 'node:fs/promises'
 import { extname, join, resolve, sep } from 'node:path'
-import { measurePcm } from './acoustic'
+import { measurePcm, noiseSummary } from './acoustic'
 import type {
   DspFlags,
   SavePhotoRequest,
@@ -372,6 +372,14 @@ export async function saveWav(req: SaveWavRequest): Promise<SavedFile> {
 
   // 디스크에 쓴 것과 같은 16kHz PCM으로 음향 특성을 잰다 (D-01 표 · 무음 확인)
   const quality = measurePcm(resampled, TARGET_SAMPLE_RATE, req.lineIndex)
+  // 잡음 진단 — 키오스크 실기 로그용 (2026-12-04). 파일 이름 · 길이 · 크기 값만 — 받아쓴 글자는 없다
+  try {
+    console.log(
+      `[audio] ${wavFileName(req)} ${(resampled.length / TARGET_SAMPLE_RATE).toFixed(1)}s (마이크 ${req.sampleRate}Hz) · ${noiseSummary(resampled, TARGET_SAMPLE_RATE)}`,
+    )
+  } catch (e) {
+    console.warn(`[audio] 잡음 진단 실패 — ${(e as Error).message}`)
+  }
 
   return { path: filePath, bytes: wav.length, quality }
 }
@@ -428,7 +436,7 @@ export async function readVideo(path: string): Promise<ArrayBuffer> {
 
 /**
  * 네컷 합성본의 고정 경로 — 서버 전송이 읽는다 (main/server.ts)
- * 2026-12-02 결정: 남긴 녹음도 읽어 보낸다 (2026-12-03 넣음 — server.ts readKeptAudios) · 키오스크가 만든 리포트 PDF는 ⏳ 구현 전
+ * 2026-12-02 결정: 남긴 녹음도 읽어 보낸다 (2026-12-03 넣음 — server.ts readKeptAudios). 리포트 PDF는 파일이 아니라 보낼 때 만든다 (reportPdf.ts)
  */
 export function composedPhotoPath(sessionId: string): string {
   assertSessionId(sessionId, 'composedPhotoPath')
