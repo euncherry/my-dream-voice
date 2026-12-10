@@ -45,6 +45,8 @@ const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms)
 /** 손님이 없을 때 안내 음성을 되풀이하는 간격 — 60~90초 사이 */
 const IDLE_VOICE_MIN_MS = 60_000
 const IDLE_VOICE_MAX_MS = 90_000
+/** 화면에 들어와 첫 안내가 나오기까지 */
+const IDLE_VOICE_FIRST_MS = 5_000
 
 /** 하루 인쇄 한도를 다시 묻는 간격 — 대기 화면은 오래 떠 있으므로 (자정 · 다른 회차 인쇄) */
 const DAILY_POLL_MS = 60_000
@@ -142,19 +144,25 @@ export function P00Attract(): ReactNode {
   const buttonRef = useRef<HTMLButtonElement>(null)
   const limitReached = useDailyLimitReached()
 
-  // 대기 중 60~90초마다 안내 음성 (마이 드림 보이스! / 꿈을 찍고… / 화면을 눌러 보세요!)
+  // 마감 여부는 타이머가 도는 동안 바뀐다 — 재생할 때 최신 값을 읽도록 ref로 둔다
+  const limitRef = useRef(false)
+  limitRef.current = limitReached
+
+  // 들어오고 5초 뒤 첫 안내, 그 뒤 60~90초마다 안내 음성 (마이 드림 보이스! / 꿈을 찍고… / 화면을 눌러 보세요!)
+  // 하루 인쇄 한도에 닿은 날은 마감 안내로 바꾼다 (마이 드림 보이스! / 오늘 준비한 사진이 다 떨어졌어요 / 그래도 목소리 분석을…)
   useEffect(() => {
     let timer: number
-    const arm = (): void => {
-      const ms = IDLE_VOICE_MIN_MS + Math.random() * (IDLE_VOICE_MAX_MS - IDLE_VOICE_MIN_MS)
+    const arm = (first = false): void => {
+      const ms = first ? IDLE_VOICE_FIRST_MS : IDLE_VOICE_MIN_MS + Math.random() * (IDLE_VOICE_MAX_MS - IDLE_VOICE_MIN_MS)
       timer = window.setTimeout(() => {
         if (!startingRef.current) {
-          narrate('p00-idle-1', 'p00-idle-2', 'p00-idle-3')
+          if (limitRef.current) narrate('p00-idle-1', 'p00-idle-limit-1', 'p00-idle-limit-2')
+          else narrate('p00-idle-1', 'p00-idle-2', 'p00-idle-3')
         }
         arm()
       }, ms)
     }
-    arm()
+    arm(true)
     return () => window.clearTimeout(timer)
   }, [])
 
