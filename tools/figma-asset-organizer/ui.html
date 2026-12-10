@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<style>
+  :root {
+    --bg: var(--figma-color-bg, #fff);
+    --fg: var(--figma-color-text, #111);
+    --sub: var(--figma-color-text-secondary, #666);
+    --line: var(--figma-color-border, #e5e5e5);
+    --brand: var(--figma-color-bg-brand, #0d99ff);
+    --brand-fg: var(--figma-color-text-onbrand, #fff);
+    --soft: var(--figma-color-bg-secondary, #f5f5f5);
+    --danger: var(--figma-color-text-danger, #c22);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 16px; font: 12px/1.5 Inter, 'Pretendard', 'Malgun Gothic', system-ui, sans-serif; background: var(--bg); color: var(--fg); }
+  h1 { font-size: 14px; margin: 0 0 4px; }
+  p { margin: 0 0 8px; color: var(--sub); }
+  .drop { border: 1.5px dashed var(--line); border-radius: 8px; padding: 18px 12px; text-align: center; cursor: pointer; background: var(--soft); }
+  .drop.is-over { border-color: var(--brand); }
+  .drop b { display: block; font-size: 13px; color: var(--fg); margin-bottom: 4px; }
+  code { font-family: ui-monospace, Consolas, monospace; font-size: 11px; background: var(--soft); padding: 1px 4px; border-radius: 3px; }
+  fieldset { border: 1px solid var(--line); border-radius: 8px; margin: 12px 0 0; padding: 8px 10px 10px; }
+  legend { padding: 0 4px; font-weight: 600; }
+  label { display: flex; gap: 8px; align-items: flex-start; padding: 3px 0; cursor: pointer; }
+  label small { color: var(--sub); display: block; }
+  input[type='checkbox'], input[type='radio'] { margin: 2px 0 0; }
+  .row { display: flex; gap: 8px; margin-top: 14px; }
+  button { flex: 1; height: 32px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); font: inherit; font-weight: 600; cursor: pointer; }
+  button.primary { background: var(--brand); color: var(--brand-fg); border-color: transparent; }
+  button:disabled { opacity: 0.45; cursor: default; }
+  .log { margin-top: 12px; max-height: 170px; overflow: auto; font-size: 11px; white-space: pre-wrap; color: var(--sub); }
+  .log .err { color: var(--danger); }
+  progress { width: 100%; height: 6px; margin-top: 10px; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+  <h1>MDV P-05 에셋 정리</h1>
+  <p>저장소에서 <code>node tools/figma-asset-organizer/build-data.mjs</code>로 만든 <code>out/p05-assets.json</code>을 넣으면 장면 · 에셋을 정리합니다.</p>
+
+  <div class="drop" id="drop">
+    <b>p05-assets.json 끌어다 놓기</b>
+    또는 눌러서 고르기
+    <input id="file" type="file" accept=".json,application/json" class="hidden" />
+  </div>
+
+  <div id="opts" class="hidden">
+    <p id="meta" style="margin-top:10px"></p>
+    <fieldset>
+      <legend>직업</legend>
+      <div id="jobs"></div>
+    </fieldset>
+    <fieldset>
+      <legend>배치</legend>
+      <label><input type="radio" name="layout" value="one" checked /><span>한 페이지에 모두<small>"P-05 장면 · 에셋" 페이지 — 직업마다 세로 한 줄</small></span></label>
+      <label><input type="radio" name="layout" value="each" /><span>직업마다 페이지 하나<small>"P-05 · 아이돌" 처럼 — 파일이 가벼워진다</small></span></label>
+    </fieldset>
+    <fieldset>
+      <legend>만들 것</legend>
+      <label><input type="checkbox" id="o-overview" checked /><span>① 한눈에 보기<small>장면마다 전체 화면을 작게, 흐름 순서대로 + 요약</small></span></label>
+      <label><input type="checkbox" id="o-scenarios" checked /><span>② 발화 시나리오별<small>전체 화면(1920×1080) + 대사 · 장면 설명 · 쓰인 에셋 · 빠진 그림</small></span></label>
+      <label><input type="checkbox" id="o-library" checked /><span>③ 에셋 목록<small>배경 / 여자아이 / 남자아이 / 둘 / 소품 — 쓰는 장면 · 안 쓰는 그림</small></span></label>
+      <label><input type="checkbox" id="o-flow" checked /><span>유저플로우 · 화면별 (페이지 따로)<small>흐름별(사진만 · 분석까지 · 100장 넘은 날) + P-00 ~ P-07 · M-02 · M-03 — 화면 그림 · 설명 · 이동 표 · 쓰인 에셋 (docs/user-flow)</small></span></label>
+      <label style="opacity:.7"><input type="checkbox" checked disabled /><span>④ 원본 컴포넌트 (늘)<small>그림 원래 크기 · 다시 돌려도 같은 컴포넌트를 고쳐 쓴다</small></span></label>
+    </fieldset>
+  </div>
+
+  <progress id="bar" class="hidden" value="0" max="1"></progress>
+  <div class="log" id="log"></div>
+
+  <div class="row">
+    <button id="close">닫기</button>
+    <button id="run" class="primary" disabled>피그마에 정리하기</button>
+  </div>
+
+<script>
+  const $ = (id) => document.getElementById(id)
+  let DATA = null
+
+  // ── 파일 넣기 ──
+  const drop = $('drop')
+  drop.addEventListener('click', () => $('file').click())
+  $('file').addEventListener('change', (e) => e.target.files[0] && load(e.target.files[0]))
+  drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('is-over') })
+  drop.addEventListener('dragleave', () => drop.classList.remove('is-over'))
+  drop.addEventListener('drop', (e) => {
+    e.preventDefault()
+    drop.classList.remove('is-over')
+    const f = e.dataTransfer.files[0]
+    if (f) load(f)
+  })
+
+  async function load(file) {
+    try {
+      const json = JSON.parse(await file.text())
+      if (json.kind !== 'mdv-p05-assets') throw new Error('p05-assets.json 파일이 아닙니다')
+      if (!json.version || json.version < 2) throw new Error('예전 형식입니다 — build-data.mjs를 다시 돌려 주세요')
+      DATA = json
+      const when = new Date(json.generatedAt)
+      $('meta').textContent = file.name + ' · ' + when.toLocaleString('ko-KR') + ' 저장소에서 만듦'
+      $('jobs').innerHTML = ''
+      for (const j of json.jobs) {
+        const layered = j.scenes.filter((s) => s.layered).length
+        const missing = j.scenes.filter((s) => s.missing.length).length
+        const el = document.createElement('label')
+        el.innerHTML =
+          '<input type="checkbox" data-job="' + j.id + '" checked /><span>' + j.label + ' <small>' + j.id +
+          ' · 그림 ' + j.assets.length + ' · 장면 ' + j.scenes.length + ' (레이어 ' + layered + ')' +
+          (missing ? ' · 빠진 그림 있는 장면 ' + missing : '') + '</small></span>'
+        $('jobs').appendChild(el)
+      }
+      $('opts').classList.remove('hidden')
+      $('run').disabled = false
+      log('읽었습니다: 직업 ' + json.jobs.length + '개')
+    } catch (err) {
+      log(String(err.message || err), true)
+    }
+  }
+
+  function log(msg, err) {
+    const line = document.createElement('div')
+    if (err) line.className = 'err'
+    line.textContent = msg
+    $('log').appendChild(line)
+    $('log').scrollTop = 1e9
+  }
+
+  // ── 피그마 쪽과 주고받기 ──
+  let waiting = null
+  window.onmessage = (e) => {
+    const m = e.data.pluginMessage
+    if (!m) return
+    if (m.type === 'error') {
+      log('오류: ' + m.message, true)
+      if (waiting) { waiting.reject(new Error(m.message)); waiting = null }
+      return
+    }
+    if (waiting && waiting.type === m.type) {
+      const w = waiting
+      waiting = null
+      w.resolve(m)
+    }
+  }
+  function send(msg, reply) {
+    return new Promise((resolve, reject) => {
+      waiting = { type: reply, resolve, reject }
+      parent.postMessage({ pluginMessage: msg }, '*')
+    })
+  }
+
+  // ── 그림: webp → png (피그마는 webp를 못 받는다) + 재기 (앱 p05/media.ts와 같은 방법) ──
+  const MAX = 4096 // 피그마 그림 한 변 최대
+  async function decode(mime, b64) {
+    const img = new Image()
+    img.src = 'data:' + mime + ';base64,' + b64
+    await img.decode()
+    return img
+  }
+  async function toPng(img) {
+    const W = img.naturalWidth
+    const H = img.naturalHeight
+    const s = Math.min(1, MAX / Math.max(W, H))
+    const c = document.createElement('canvas')
+    c.width = Math.round(W * s)
+    c.height = Math.round(H * s)
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height)
+    const blob = await new Promise((r) => c.toBlob(r, 'image/png'))
+    return new Uint8Array(await blob.arrayBuffer())
+  }
+  function alphaOf(img, sw) {
+    const W = img.naturalWidth
+    const H = img.naturalHeight
+    const sh = Math.max(1, Math.round((H * sw) / W))
+    const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+    ctx.canvas.width = sw
+    ctx.canvas.height = sh
+    ctx.drawImage(img, 0, 0, sw, sh)
+    const data = ctx.getImageData(0, 0, sw, sh).data
+    return { sw, sh, k: W / sw, solid: (x, y) => (data[(y * sw + x) * 4 + 3] || 0) > 128 }
+  }
+  /** 판의 자리 — measurePanel (꽉 찬 그림이면 null) */
+  function measurePanel(img) {
+    const { sw, sh, k, solid } = alphaOf(img, 480)
+    if (solid(0, 0) && solid(sw - 1, 0) && solid(0, sh - 1) && solid(sw - 1, sh - 1)) return null
+    const row = Math.round(sh * 0.75)
+    let left = 0
+    let right = sw - 1
+    while (left < sw - 1 && !solid(left, row)) left++
+    while (right > 0 && !solid(right, row)) right--
+    const inset = Math.round((right - left) * 0.08)
+    const edge = (x) => {
+      let t = 0
+      let b = sh - 1
+      while (t < sh - 1 && !solid(x, t)) t++
+      while (b > 0 && !solid(x, b)) b--
+      return [t, b]
+    }
+    const [t1, b1] = edge(left + inset)
+    const [t2, b2] = edge(right - inset)
+    return { width: img.naturalWidth, height: img.naturalHeight, left: left * k, right: (right + 1) * k, top: Math.max(t1, t2) * k, bottom: (Math.min(b1, b2) + 1) * k }
+  }
+  /** 몸 테두리 · 머리 가운데 — measureSprite */
+  function measureSprite(img) {
+    const { sw, sh, k, solid } = alphaOf(img, 300)
+    const rowHas = (y) => { for (let x = 0; x < sw; x++) if (solid(x, y)) return true; return false }
+    let t = 0
+    let b = sh - 1
+    while (t < sh - 1 && !rowHas(t)) t++
+    while (b > t && !rowHas(b)) b--
+    const headEnd = t + Math.round((b - t) * 0.3)
+    let minX = sw
+    let maxX = 0
+    for (let y = t; y <= headEnd; y++) for (let x = 0; x < sw; x++) if (solid(x, y)) { if (x < minX) minX = x; if (x > maxX) maxX = x }
+    return { width: img.naturalWidth, height: img.naturalHeight, top: t * k, bottom: (b + 1) * k, headCx: minX <= maxX ? ((minX + maxX + 1) / 2) * k : img.naturalWidth / 2 }
+  }
+
+  async function sendImage(key, item, measure) {
+    const img = await decode(item.mime, item.data)
+    const msg = { type: 'image', key, w: img.naturalWidth, h: img.naturalHeight, png: await toPng(img) }
+    if (measure === 'panel') msg.panel = measurePanel(img)
+    if (measure === 'sprite') msg.box = measureSprite(img)
+    await send(msg, 'image-ok')
+  }
+
+  // ── 정리하기 ──
+  $('run').addEventListener('click', async () => {
+    const picked = [...document.querySelectorAll('[data-job]')].filter((el) => el.checked).map((el) => el.dataset.job)
+    const jobs = DATA.jobs.filter((j) => picked.includes(j.id))
+    const doFlow = !!(DATA.flow && $('o-flow').checked)
+    if (!jobs.length && !doFlow) return log('직업이나 유저플로우를 하나 이상 골라 주세요', true)
+    const opts = {
+      onePage: document.querySelector('[name=layout]:checked').value === 'one',
+      overview: $('o-overview').checked,
+      scenarios: $('o-scenarios').checked,
+      library: $('o-library').checked,
+    }
+    const stamp = new Date(DATA.generatedAt).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' })
+    $('run').disabled = true
+    const bar = $('bar')
+    bar.classList.remove('hidden')
+    const flowCount = doFlow ? DATA.flow.assets.length + Object.keys(DATA.flow.images).length + 1 : 0
+    const total = jobs.reduce((n, j) => n + j.assets.length + j.pictures.length + 1, 3 + flowCount)
+    let done = 0
+    const tick = () => { bar.value = ++done / total }
+    try {
+      if (doFlow) {
+        const F = DATA.flow
+        log('유저플로우: 화면 그림 ' + Object.keys(F.images).length + '장 · 에셋 ' + F.assets.length + '장 넘기는 중…')
+        for (const [src, item] of Object.entries(F.images)) {
+          await sendImage('flow/fig/' + src, item)
+          tick()
+        }
+        for (const a of F.assets) {
+          await sendImage('flow/asset/' + a.rel, a)
+          tick()
+        }
+        log('유저플로우: 피그마에 그리는 중…')
+        const flow = {
+          screens: F.screens,
+          paths: F.paths || [],
+          assets: F.assets.map(({ data, ...rest }) => rest),
+        }
+        const r = await send({ type: 'build-flow', flow, stamp: new Date(DATA.generatedAt).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' }) }, 'flow-done')
+        tick()
+        log('✓ 유저플로우 — 화면 ' + r.screens + '개' + (r.orphans ? ' · 저장소에 없는 컴포넌트 ' + r.orphans : ''))
+      }
+      log('화면 틀 그림 넘기는 중…')
+      for (const k of ['sky', 'logo', 'star']) {
+        if (DATA.ui && DATA.ui[k]) await sendImage('ui/' + k, DATA.ui[k])
+        tick()
+      }
+      for (let i = 0; i < jobs.length; i++) {
+        const j = jobs[i]
+        log(j.label + ': 그림 ' + j.assets.length + '장 넘기는 중…')
+        for (const a of j.assets) {
+          await sendImage(j.id + '/' + a.name, a, a.category === 'bg' ? 'panel' : ['girl', 'boy', 'pair'].includes(a.category) ? 'sprite' : null)
+          tick()
+        }
+        for (const p of j.pictures) {
+          await sendImage(j.id + '/scene/' + p.name, p, 'panel')
+          tick()
+        }
+        log(j.label + ': 피그마에 그리는 중…')
+        const job = Object.assign({}, j, {
+          assets: j.assets.map(({ data, ...rest }) => rest),
+          pictures: j.pictures.map(({ data, ...rest }) => rest),
+        })
+        const r = await send({ type: 'build-job', job, opts, stamp, index: i }, 'job-done')
+        tick()
+        const s = r.stats
+        log(
+          '✓ ' + j.label + ' — 레이어 ' + s.layered + ' · 완성 그림 ' + s.picture + ' · 그림 없음 ' + s.none +
+            (s.missing ? ' · 빠진 그림 있는 장면 ' + s.missing : '') + (r.orphans ? ' · 저장소에 없는 컴포넌트 ' + r.orphans : ''),
+        )
+        if (i === 0) log('  글꼴: ' + r.font + (r.fontUi !== r.font ? ' · 화면 글꼴 ' + r.fontUi : ' (앱 글꼴이 이 컴퓨터에 없어 대신 씀)'))
+      }
+      const fin = await send({ type: 'finish' }, 'finish-ok')
+      if (fin.kept) log('직접 넣으신 것 ' + fin.kept + '개를 지우지 않고 페이지로 꺼내 두었습니다')
+      if (fin.backup) log('예전 정리본은 지우지 않고 "이전 정리본 (백업)" 페이지로 옮겼습니다')
+      log('끝 — 다시 돌리면 같은 섹션을 새로 채웁니다 (중복으로 늘지 않음)')
+    } catch (err) {
+      log('멈춤: ' + (err.message || err), true)
+    } finally {
+      $('run').disabled = false
+    }
+  })
+  $('close').addEventListener('click', () => parent.postMessage({ pluginMessage: { type: 'close' } }, '*'))
+</script>
+</body>
+</html>

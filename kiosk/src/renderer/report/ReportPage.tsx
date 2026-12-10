@@ -10,7 +10,7 @@
  */
 
 import type { CSSProperties, ReactNode } from 'react'
-import type { Jamo, ReportContent } from '@shared/report'
+import { REPORT_BRAND, type Jamo, type ReportContent, type ReportFront } from '@shared/report'
 import type { JobId, MarkedPart, TargetSound } from '@shared/types'
 import police from '../assets/report/police.jpg'
 import policeMask from '../assets/report/police-mask.webp?inline'
@@ -407,7 +407,7 @@ function BandClouds(): ReactNode {
 
 // ── 1쪽 ───────────────────────────────────────────────────
 
-function Head({ c }: { c: ReportContent }): ReactNode {
+function Head({ c }: { c: Pick<ReportContent, 'title' | 'brand' | 'subtitle' | 'job'> }): ReactNode {
   const [first = '', second = '', ...rest] = c.title.split(' ')
   const brand = c.brand.split(' ')
   return (
@@ -468,7 +468,8 @@ function Record({ job, record }: { job: JobId; record: ReportContent['record'] }
 }
 
 /** ② 오늘 살펴본 소리 */
-function Sounds({ sounds }: { sounds: ReportContent['sounds'] }): ReactNode {
+/** memo = 「왜 이 소리를 살펴봤나요?」 — PDF에만 둔다 (P-07 미리보기는 false · 2026-12-04 T-16) */
+function Sounds({ sounds, memo = true }: { sounds: ReportContent['sounds']; memo?: boolean }): ReactNode {
   return (
     <Card name="sounds" num={2} title={sounds.title} hl="소리">
       <div className="pair">
@@ -499,13 +500,15 @@ function Sounds({ sounds }: { sounds: ReportContent['sounds'] }): ReactNode {
           </div>
         ))}
       </div>
-      <div className="memo">
-        <BulbIcon />
-        <div>
-          <h3>{sounds.whyTitle}</h3>
-          <p>{sounds.why}</p>
+      {memo && (
+        <div className="memo">
+          <BulbIcon />
+          <div>
+            <h3>{sounds.whyTitle}</h3>
+            <p>{sounds.why}</p>
+          </div>
         </div>
-      </div>
+      )}
     </Card>
   )
 }
@@ -669,7 +672,7 @@ function CloudLines({ text, deco }: { text: string; deco: Art }): ReactNode {
 }
 
 /** 남은 자리를 다 채운다 — 잘 인식된 리포트는 자리가 넓어 장면이 커진다 (report.css .page--roomy) */
-function Closing({ c }: { c: ReportContent }): ReactNode {
+function Closing({ c }: { c: Pick<ReportContent, 'job' | 'closing'> }): ReactNode {
   const s = SCENE[c.job]
   const cloud = s.bubble.kind === 'cloud'
   return (
@@ -701,6 +704,20 @@ function Closing({ c }: { c: ReportContent }): ReactNode {
         <i className="cl-line" />
       </div>
     </section>
+  )
+}
+
+/**
+ * P-07 A모드 — 마무리 장면만 작게 (2026-12-09 사용자 "보고서 마지막 영역을 작은 버전으로 · 직업별로")
+ * 높이는 report.css .page--closing이 고정한다 — PDF처럼 남은 자리를 채우지 않는다
+ */
+export function ClosingOnlyPage({ job, closing }: Pick<ReportContent, 'job' | 'closing'>): ReactNode {
+  return (
+    <div className="page page--2 page--closing">
+      <main>
+        <Closing c={{ job, closing }} />
+      </main>
+    </div>
   )
 }
 
@@ -736,6 +753,55 @@ export function ReportPage({ content: c }: { content: ReportContent }): ReactNod
           <Closing c={c} />
         </main>
         <Foot page={2}>{c.disclaimer}</Foot>
+      </div>
+    </>
+  )
+}
+
+// ── P-07 리포트 미리보기 (2026-12-09) ─────────────────────────
+
+/**
+ * ③ 자리의 빈 카드 — P-07 미리보기에서 흐림 밑에 깐다. **글자가 없다.**
+ * 칸 수(2) · 크기는 고정이다 — 나이 · 결과에 따라 모양이 달라지면 그것도 노출이다 (CLAUDE.md 금지사항 7).
+ */
+function GhostCard(): ReactNode {
+  return (
+    <section className="card ghost" aria-hidden="true">
+      <span className="num">3</span>
+      <div className="ghost__title" />
+      <div className="pair">
+        {/* 흐림 밑에서도 "칸이 있구나"가 보이게 색 칸 + 막대만 — 소리 · 결과와 무관하게 늘 파랑 하나 · 산호 하나 */}
+        <div className="ghost__row" data-tone="r">
+          <i className="ghost__tile" />
+          <i className="ghost__bar" />
+        </div>
+        <div className="ghost__row" data-tone="s">
+          <i className="ghost__tile" />
+          <i className="ghost__bar" />
+        </div>
+      </div>
+      <div className="ghost__line" />
+    </section>
+  )
+}
+
+/**
+ * P-07 [분석 및 프린트] 오른쪽의 리포트 미리보기 — PDF 1쪽과 **같은 틀**의 머리 · ① · ②만 그린다.
+ * 관찰 결과를 받지 않는다(buildReportFront — 나이 · 직업 · 날짜만). ③은 글자 없는 빈 카드, 2쪽은 없다.
+ * ② 아래쪽부터는 P-07이 흐리게 덮는다. 「왜 이 소리를 살펴봤나요?」 메모는 그리지 않는다 — PDF에만 둔다 (2026-12-04 · T-16).
+ * 그래서 ③ 빈 카드가 ② 바로 밑, 간유리 판 아래에 온다 (흐린 것이 보이게 — 2026-12-09 사용자 "티 나게").
+ */
+export function ReportFrontPage({ front }: { front: ReportFront }): ReactNode {
+  return (
+    <>
+      <StarDefs />
+      <div className="page page--1 page--preview">
+        <Head c={{ ...front, brand: REPORT_BRAND }} />
+        <main>
+          <Record job={front.job} record={front.record} />
+          <Sounds sounds={front.sounds} memo={false} />
+          <GhostCard />
+        </main>
       </div>
     </>
   )

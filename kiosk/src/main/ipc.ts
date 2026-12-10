@@ -34,7 +34,7 @@ import {
 import { configStatus, kioskId, serverTargetState, setServerTarget } from './config'
 import { getMainWindow } from './index'
 import { recordSendAttempt, runCleanup, saveResult } from './retention'
-import { dailyPrintStatus, getSettings } from './settings'
+import { dailyPrintStatus, getSettings, setDevPrintedToday } from './settings'
 import { runAnalysis } from './analysis'
 import { mockServerGet, mockServerSet } from './mock/server'
 import { transcribe } from './stt'
@@ -196,6 +196,11 @@ export function registerIpcHandlers(): void {
   })
   // 하루 인쇄 한도 (2026-12-08) — 손님 화면(P-01 · P-07)이 읽는다. 숫자만이라 잠금 없음
   ipcMain.handle(IPC.PRINT_DAILY, () => dailyPrintStatus())
+  // 개발 실행만 (2026-12-09) — 개발용 띠가 오늘 인쇄 장수를 가짜로 넣는다. 설치판에서는 거절
+  ipcMain.handle(IPC.PRINT_DEV_SET_TODAY, (_e, printed: number | null) => {
+    if (app.isPackaged) throw new Error('print: 설치판에서는 장수를 바꿀 수 없습니다')
+    return setDevPrintedToday(printed === null ? null : Number(printed))
+  })
 
   // ── 백엔드 서버 (src/main/server.ts — 진짜 서버 또는 가짜 서버 · config.ts serverTarget) ──
   ipcMain.handle(IPC.SERVER_OPEN_SESSION, (_e, req: OpenSessionRequest) => openSession(req))

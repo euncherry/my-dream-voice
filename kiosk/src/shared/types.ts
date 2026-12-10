@@ -313,7 +313,7 @@ export interface AnalysisInput {
   job: JobId
   /** P-05 결과 — 남긴 WAV + 받아쓰기 */
   speech: SpeechLine[]
-  /** ⚠️ MOCK 전용. 실제 분석 프로그램은 이 필드를 무시한다 */
+  /** ⚠️ 개발용. 진짜 분석은 개발 실행에서 'fail'만 따른다(분석 실패 흉내 · 2026-12-09) — 나머지 값과 설치판은 무시한다 */
   scenario?: AnalysisScenario
 }
 
@@ -560,6 +560,8 @@ export interface DailyPrintStatus {
   limit: number
   /** printed >= limit — A를 막고 B는 사진을 메일로만 */
   reached: boolean
+  /** 개발 실행에서 개발용 띠가 넣은 가짜 장수 (2026-12-09 · 메모리에만 · 다시 켜면 사라짐) */
+  fake?: boolean
 }
 
 export interface PrintResult {
@@ -859,6 +861,8 @@ export const IPC = {
   PRINT_SILENT: 'print:silent',
   /** 하루 인쇄 한도 — P-01 · P-07이 읽는다 (잠금 없음 · 읽기만) */
   PRINT_DAILY: 'print:daily',
+  /** 개발 실행만 — 오늘 인쇄 장수를 가짜로 넣기 (null = 진짜 장수로) · 설치판은 거절 */
+  PRINT_DEV_SET_TODAY: 'print:devSetToday',
 
   // ── 백엔드 서버 (main/server.ts — 진짜 서버 또는 가짜 서버(mock) · main/config.ts serverTarget) ──
   SERVER_OPEN_SESSION: 'server:openSession',
@@ -965,6 +969,8 @@ export interface KioskApi {
     silent(req: PrintRequest): Promise<PrintResult>
     /** 오늘 손님 네컷 인쇄 수 · 한도 (2026-12-08) */
     daily(): Promise<DailyPrintStatus>
+    /** 개발 실행만 (2026-12-09) — 오늘 인쇄 장수를 가짜로 넣는다. null이면 진짜 장수로 되돌린다 */
+    devSetToday(printed: number | null): Promise<DailyPrintStatus>
   }
   report: {
     /** D-01 — 리포트 PDF를 임시 폴더에 만들어 연다. 설치판에서는 실패한다 */

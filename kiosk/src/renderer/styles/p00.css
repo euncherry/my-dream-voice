@@ -273,89 +273,187 @@
 }
 
 /* ────────────────────────────────────────────────
-   하루 인쇄 한도에 닿았을 때 (2026-12-08 · SPEC 12-08 마감 안내) — ⚠️ 시안 없음 · 임시 모양
+   하루 인쇄 한도에 닿았을 때 (2026-12-08 · SPEC 12-08 마감 안내)
+   모양은 2026-12-09 사용자 시안 "B+C" — [시작하기] 모서리 도장 스티커 + 화면 맨 아래 안내 띠.
+   시안에서 고른 도장 강조: 흰 바탕 .82 · ① 흰 테두리 · ③ 빛 번짐(퍼짐 17% · 고리 1.26배) — ② 다시 쾅은 끔
    ──────────────────────────────────────────────── */
 
-/* [시작하기] 아래 노란 띠 — "화면 어디든 터치해 주세요" 자리. 빨강은 고장처럼 보여 노랑으로 · 천천히 커졌다 작아진다 */
-.p00-limit {
+/* 도장 스티커 — [시작하기](left 570 · top 756 · 780×193)의 오른쪽 위 모서리에 걸친다.
+   시안 자리(left 1192 · top 690)는 우리 버튼의 코랄 화살표(x 1123~1220)를 가려 오른쪽으로 48px 옮겼고, 위로 50px 올렸다 (2026-12-09 사용자 "좀 위로").
+   처음 뜰 때 위에서 쾅 찍히듯 내려와 -9° 기운 채로 멈춘다 */
+.p00-stamp {
+  --glow: 17; /* 숨쉬는 빛 퍼짐 (%) */
+  --ripple: 1.26; /* 번지는 빛 고리 크기 (배) */
   position: absolute;
-  left: 50%;
-  top: 968px;
-  translate: -50% 0;
-  margin: 0;
-  padding: 0 44px;
-  height: 84px;
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  border-radius: 999px;
-  background: #ffd84d;
-  box-shadow:
-    inset 0 -5px 0 rgb(214 150 0 / 0.35),
-    0 8px 18px rgb(14 39 85 / 0.22);
-  font-family: var(--d-font-display);
-  font-size: 40px;
-  font-weight: 800;
-  line-height: 1;
-  white-space: nowrap;
-  color: var(--d-navy);
-  animation: p00-limit-pulse 2.4s ease-in-out infinite;
+  left: 1240px;
+  top: 640px;
+  width: 272px;
+  display: block;
+  pointer-events: none;
+  transform: rotate(-9deg);
+  animation: p00-stamp-in 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.25) both;
 }
 
-.p00-limit strong {
-  font-weight: 800;
-  color: var(--d-warn);
+.p00-stamp__body {
+  position: relative;
+  display: block;
+  width: 100%;
+}
+
+.p00 .p00-stamp img {
+  position: relative;
+  width: 100%;
+  height: auto;
+}
+
+/* 도장 안쪽을 흰색으로 (불투명도 .82) — 하늘 · 우주인 그림 위에서도 글자가 읽히게 */
+.p00-stamp__back {
+  position: absolute;
+  inset: 3%;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.82);
+}
+
+/* ① 흰 테두리 — 스티커처럼 흰 띠 + 그림자 */
+.p00-stamp__ring {
+  position: absolute;
+  inset: -5.5%;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow:
+    0 10px 18px -6px rgb(160 20 10 / 0.45),
+    0 0 0 2px rgb(230 50 40 / 0.15);
+}
+
+/* ③ 빛 번짐 — 도장 뒤에서 붉은 빛이 숨 쉬듯 · 빛 고리 두 개가 엇갈려 퍼진다 */
+.p00-stamp__glow,
+.p00-stamp__ripple {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.p00-stamp__glow {
+  inset: calc(var(--glow) * -1%);
+  background: radial-gradient(
+    circle closest-side,
+    rgb(255 80 60 / 0.6) 58%,
+    rgb(255 100 80 / 0.34) 76%,
+    rgb(255 130 110 / 0.12) 90%,
+    rgb(255 140 120 / 0) 100%
+  );
+  animation: p00-stamp-glow 3.2s ease-in-out infinite;
+}
+
+.p00-stamp__ripple {
+  inset: -9%;
+  background: radial-gradient(
+    circle closest-side,
+    rgb(255 70 50 / 0) 72%,
+    rgb(255 70 50 / 0.5) 82%,
+    rgb(255 110 90 / 0.24) 91%,
+    rgb(255 150 130 / 0) 100%
+  );
+  animation: p00-stamp-ripple 3.2s cubic-bezier(0.2, 0.6, 0.35, 1) infinite;
+}
+
+.p00-stamp__ripple--late {
+  animation-delay: 1.6s;
+}
+
+@keyframes p00-stamp-in {
+  0% {
+    transform: rotate(-9deg) scale(1.9);
+    opacity: 0;
+  }
+  60% {
+    transform: rotate(-9deg) scale(0.94);
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(-9deg) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes p00-stamp-glow {
+  0%,
+  100% {
+    transform: scale(0.96);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+}
+
+@keyframes p00-stamp-ripple {
+  0% {
+    transform: scale(1);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    transform: scale(var(--ripple));
+    opacity: 0;
+  }
+}
+
+/* 화면 맨 아래 전체 폭 안내 띠 — 가게 안내판처럼. "화면 어디든 터치해 주세요" 대신 뜬다 */
+.p00-limit {
+  position: absolute;
+  /* 창 비율이 16:9가 아니어서 도화지 밖에 띠가 남아도 창 바닥 · 양 끝에 붙인다 (2026-12-09 — 개발 창에서 바닥에서 떠 보였다 · Stage.tsx) */
+  left: calc(-1 * var(--stage-gap-x, 0px));
+  right: calc(-1 * var(--stage-gap-x, 0px));
+  bottom: calc(-1 * var(--stage-gap-y, 0px));
+  height: 104px;
+  margin: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 20px;
+  background: linear-gradient(180deg, rgb(255 251 232 / 0.94), rgb(255 243 196 / 0.96));
+  box-shadow:
+    0 -2px 0 #ffd84d,
+    0 -10px 24px -10px rgb(200 150 0 / 0.35);
+  font-family: var(--d-font-button);
+  font-size: 38px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  color: #16285a;
+  pointer-events: none;
+}
+
+.p00-limit__icon {
+  width: 70px;
+  height: 70px;
+  margin-top: -6px;
 }
 
 .p00-limit__dot {
-  opacity: 0.6;
+  width: 10px;
+  height: 10px;
+  margin: 0 6px;
+  border-radius: 50%;
+  background: #f5b400;
 }
 
-@keyframes p00-limit-pulse {
-  0%,
-  100% {
-    scale: 1;
-  }
-  50% {
-    scale: 1.05;
-  }
-}
-
-/* 경찰 아이가 든 네컷 사진 위의 "오늘 마감" 도장 — 캐릭터(.p00-char--police)와 같은 박자로 떠다닌다 */
-.p00-stamp {
-  position: absolute;
-  left: 150px;
-  top: 668px;
-  width: 172px;
-  height: 140px;
-  display: grid;
-  place-items: center;
-  pointer-events: none;
-  animation: p00-float 5.2s ease-in-out infinite;
-}
-
-.p00-stamp__mark {
-  display: block;
-  padding: 10px 18px 12px;
-  border: 7px solid #e0402a;
-  border-radius: 18px;
-  background: rgb(255 255 255 / 0.88);
-  box-shadow: 0 4px 10px rgb(14 39 85 / 0.25);
-  rotate: -14deg;
-  font-family: var(--d-font-button);
-  font-size: 46px;
-  font-weight: 700;
-  line-height: 1.05;
-  text-align: center;
-  letter-spacing: 0.04em;
-  color: #e0402a;
-  -webkit-text-stroke: 1px currentColor;
-  paint-order: stroke fill;
+.p00-limit__mail {
+  color: #e2542f;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .p00-limit,
-  .p00-stamp {
+  .p00-stamp,
+  .p00-stamp__glow,
+  .p00-stamp__ripple {
     animation: none;
+  }
+
+  .p00-stamp__ripple {
+    opacity: 0;
   }
 }

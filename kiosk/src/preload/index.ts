@@ -132,6 +132,8 @@ const api: KioskApi = {
   print: {
     silent: (req: PrintRequest): Promise<PrintResult> => ipcRenderer.invoke(IPC.PRINT_SILENT, req),
     daily: (): Promise<DailyPrintStatus> => ipcRenderer.invoke(IPC.PRINT_DAILY),
+    devSetToday: (printed: number | null): Promise<DailyPrintStatus> =>
+      ipcRenderer.invoke(IPC.PRINT_DEV_SET_TODAY, printed),
   },
   // 진짜 서버 또는 가짜 서버(mock) — 어느 쪽인지는 메인이 정한다 (main/config.ts serverTarget)
   report: {

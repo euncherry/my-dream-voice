@@ -1,0 +1,10 @@
+{
+  "name": "MDV P-05 에셋 정리",
+  "id": "mdv-p05-asset-organizer",
+  "api": "1.0.0",
+  "main": "code.js",
+  "ui": "ui.html",
+  "editorType": ["figma"],
+  "documentAccess": "dynamic-page",
+  "networkAccess": { "allowedDomains": ["none"] }
+}

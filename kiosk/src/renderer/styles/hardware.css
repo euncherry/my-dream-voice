@@ -337,7 +337,9 @@
   padding: var(--gap-xs);
   border: 1px dashed var(--c-accent-2);
   border-radius: 10px;
-  background: var(--c-surface);
+  /* 반투명 — 펼쳐도 아래 화면이 비쳐 보이게 (2026-12-09 사용자 "투명도좀 넣어봐") */
+  background: color-mix(in srgb, var(--c-surface) 80%, transparent);
+  backdrop-filter: blur(3px);
 }
 
 .devbar .devbar__row {
@@ -396,4 +398,9 @@
    (오른손을 들면 화면 오른쪽 · 글씨는 거꾸로). 저장된 원본 파일은 뒤집지 않는다 */
 .cam__video--mirror {
   transform: scaleX(-1);
+}
+
+/* 개발용 띠 — 오늘 인쇄 장수 가짜로 넣기 입력칸 (2026-12-09) */
+.devbar .devbar__number {
+  width: 84px;
 }

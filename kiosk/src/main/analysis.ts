@@ -92,6 +92,12 @@ async function fillMissingTranscripts(speech: SpeechLine[]): Promise<SpeechLine[
 
 export async function runAnalysis(input: AnalysisInput): Promise<AnalysisOutput> {
   const startedAt = Date.now()
+  // 개발 실행만 — 개발용 띠 "MOCK 분석: 분석 실패"로 P-07 분석 실패 갈래(인쇄하면서 한 번 더 · 하루 한도면 두 번 실패 뒤 인쇄)를 확인한다.
+  // 진짜 분석으로 바뀐 뒤 이 버튼이 어디에도 닿지 않던 것을 다시 이었다 (2026-12-09). 설치판은 이 값을 보지 않는다
+  if (!app.isPackaged && input.scenario === 'fail') {
+    await new Promise((resolve) => setTimeout(resolve, 800))
+    throw new Error('개발용: 분석 실패 흉내 (개발용 띠 MOCK 분석 = 분석 실패)')
+  }
   const speech = await fillMissingTranscripts(input.speech)
 
   const wavs = speech.flatMap((line) => line.parts.flatMap((p) => (p.wav ? [p.wav] : [])))
