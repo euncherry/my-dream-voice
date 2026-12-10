@@ -7,6 +7,7 @@
  */
 
 import type { ReactNode } from 'react'
+import { sfx, stopNarration } from '../audio/narration'
 import '../styles/design.css'
 
 export function BackButton({
@@ -18,7 +19,13 @@ export function BackButton({
   disabled?: boolean
 }): ReactNode {
   return (
-    <button type="button" className="d-back" onClick={onClick} disabled={disabled}>
+    <button type="button" className="d-back" onClick={() => {
+        stopNarration() // 앞 화면 안내가 남아 나오지 않게
+        sfx('press-back')
+        onClick()
+      }}
+      disabled={disabled}
+    >
       <svg className="d-back__arrow" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
         <path
           d="M40.5 24H9M21.5 9.5 7.5 24l14 14.5"

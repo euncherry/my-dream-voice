@@ -19,6 +19,7 @@
  */
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { narrate, useStopNarrationOnLeave } from '../audio/narration'
 import { useSession } from '../store/session'
 import { DONE_HOLD_SEC, DONE_MODAL_SEC } from '@shared/constants'
 
@@ -27,6 +28,15 @@ export function DoneCountdown({ className }: { className?: string }): ReactNode 
   /** 문구만 보여 주는 중인가 — DONE_HOLD_SEC 뒤 false가 되면 카운트다운을 시작한다 */
   const [holding, setHolding] = useState(true)
   const [left, setLeft] = useState(DONE_MODAL_SEC)
+  /** 인쇄가 실패한 채로 온 경우(M-02를 닫은 뒤) · 하루 한도로 사진을 메일로 보낸 경우 — "사진이 나왔어요"라고 말하지 않는다 */
+  const printFailed = useSession((s) => s.session.print?.status === 'failed')
+  const photoByMail = useSession((s) => s.session.print?.status === 'skipped')
+
+  useStopNarrationOnLeave()
+  // 안내 음성 — "사진이 나왔어요!"가 화면에 뜨는 보통의 경우에만 (인쇄 실패 · 메일 안내는 말하지 않는다)
+  useEffect(() => {
+    if (!printFailed && !photoByMail) narrate('m03-done')
+  }, [printFailed, photoByMail])
   /** endSession은 한 번만 — StrictMode · 재렌더로 effect가 다시 돌아도 두 번 부르지 않는다 */
   const ended = useRef(false)
 

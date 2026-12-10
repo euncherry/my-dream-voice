@@ -37,6 +37,7 @@ import { Stage } from '../components/Stage'
 import { justChangedScreen, useSession } from '../store/session'
 import { stopAll } from '../audio/playback'
 import { muteClips, playClip, stopClips } from '../audio/clips'
+import { narrate } from '../audio/narration'
 import { DSP_OFF } from '../audio/useAudioCapture'
 import {
   BEAT_GAP_MS,
@@ -527,6 +528,7 @@ function SpeakFlow({
         } catch (e) {
           check()
           setFallback({ kind: 'device', message: MIC_MESSAGE, detail: (e as Error).message })
+          narrate('p05-mic-error')
           set({ mic: 'error', subtitle: null, step: 'micError' })
           const choice = await new Promise<'retry' | 'skip'>((resolve) => {
             micChoiceRef.current = resolve

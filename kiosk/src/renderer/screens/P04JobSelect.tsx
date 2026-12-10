@@ -23,9 +23,10 @@
  *   (P-03 [다음] 자리 바로 위가 이 화면의 아래 줄 카드 · [다음]이라 두 번 두드리면 둘째 터치가 떨어진다).
  */
 
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import type { JobId } from '@shared/types'
 import { JOBS } from '@shared/jobs'
+import { narrate, sfx, useStopNarrationOnLeave } from '../audio/narration'
 import { BackButton } from '../components/BackButton'
 import { Screen } from '../components/Screen'
 import { Stage } from '../components/Stage'
@@ -88,13 +89,21 @@ export function P04JobSelect(): ReactNode {
   const next = useSession((s) => s.next)
   const back = useSession((s) => s.back)
 
+  // 화면 안내
+  useStopNarrationOnLeave()
+  useEffect(() => {
+    narrate('p04-enter')
+  }, [])
+
   function pick(id: JobId): void {
     if (justChangedScreen()) return
+    narrate(`p04-job-${id}`)
     setJob(id)
   }
 
   function goNext(): void {
     if (justChangedScreen() || !job) return
+    sfx('press-next')
     next() // → A: P-06 · B: P-05
   }
 
