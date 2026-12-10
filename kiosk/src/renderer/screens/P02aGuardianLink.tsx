@@ -53,9 +53,8 @@
  *    개발용 띠의 서버 스위치를 켜야 진짜로 간다 (2026-12-03 · main/config.ts serverTarget).
  *    무조작 타임아웃(M-01)은 아직 없다 (T-18).
  *
- * ⚠️ 문구 — 시안에 없는 모습의 글자(이메일 입력 · 주소 확인 · 연결 실패)는 임시이고,
- *    이메일 입력 고지 문구는 법무 검토 전이다 (SPEC T-7). 그 자리에는 PLACEHOLDER 꼬리표를 남겨 둔다 —
- *    임의로 고지 · 약관 문구를 써 넣지 않는다.
+ * 문구 (2026-12-11 사용자 "placeholder 다 확정해") — 이메일 입력 · 주소 확인 · 연결 실패 화면의 글자를 확정했고
+ *    PLACEHOLDER 꼬리표를 뺐다. 이메일 고지는 "리포트를 보내는 데만 쓴다"는 한 줄 — 보관 기간은 P-02 [자세히] 표에 있다.
  */
 
 import {
@@ -70,7 +69,7 @@ import {
 import { narrate, sfx, useStopNarrationOnLeave } from '../audio/narration'
 import { BackButton } from '../components/BackButton'
 import { EmailKeyboard } from '../components/EmailKeyboard'
-import { DevStrip, PlaceholderTag, Screen } from '../components/Screen'
+import { DevStrip, Screen } from '../components/Screen'
 import { Stage } from '../components/Stage'
 import { justChangedScreen, useSession } from '../store/session'
 import { LINKED_SHOW_MS, TAP_GUARD_MS } from '@shared/constants'
@@ -549,7 +548,7 @@ export function P02aGuardianLink(): ReactNode {
           </div>
           {notice && (
             <div className="p02a-entry__notice" role="alert">
-              {NOTICE_TEXT[notice]} <PlaceholderTag label="형식 안내 — 임시 문구 (문서에 없음)" />
+              {NOTICE_TEXT[notice]}
             </div>
           )}
         </div>
@@ -591,8 +590,8 @@ export function P02aGuardianLink(): ReactNode {
             {photoByMail
               ? '네컷 사진과 목소리 리포트는 보호자님 메일로 보내 드려요'
               : '목소리 리포트는 보호자님 메일로 보내 드려요'}
+            {' · 이메일은 보내는 데만 써요'}
           </span>
-          <PlaceholderTag label="이메일 입력 고지 문구 미확정 — 법무 (SPEC T-7)" />
         </p>
 
         <div className="p02a-email">
@@ -651,13 +650,11 @@ export function P02aGuardianLink(): ReactNode {
                 <span className="p02a-fit">{email}</span>
               </p>
               <p className="p02a-confirm__note">
-                {photoByMail ? '체험이 끝나면 사진과 리포트가 가요' : '체험이 끝나면 이 주소로 리포트가 가요'}{' '}
-                <PlaceholderTag label="문구 미확정 (SPEC T-7)" />
+                {photoByMail ? '체험이 끝나면 사진과 리포트가 가요' : '체험이 끝나면 이 주소로 리포트가 가요'}
               </p>
               {phase === 'sending' ? (
                 <div className="p02a-confirm__wait" role="status">
                   <WaitDots />
-                  <PlaceholderTag label="이메일 전달 중 — 문구 미확정" />
                 </div>
               ) : (
                 <div className="p02a-confirm__actions">
@@ -694,7 +691,7 @@ export function P02aGuardianLink(): ReactNode {
           {offerPhotoOnly ? '지금은 사진만 찍을 수 있어요' : '연결이 잘 안 돼요'}
         </h1>
         <p className="p02a-status__tag">
-          <PlaceholderTag label="문구 미확정 (SPEC T-7)" />
+          {offerPhotoOnly ? '목소리 리포트 없이 네컷 사진은 찍을 수 있어요' : '잠시 뒤에 다시 해 주세요'}
         </p>
         <div className="p02a-status__actions">
           <button

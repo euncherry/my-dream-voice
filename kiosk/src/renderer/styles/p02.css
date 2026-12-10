@@ -442,19 +442,45 @@
   letter-spacing: -0.03em;
 }
 
-.p02-doc__desc {
-  margin: 0;
-  font-family: var(--d-font-display);
-  font-size: 34px;
-  font-weight: 800;
-  line-height: 1.3;
-}
-
+/* 항목별 표 (2026-12-11) — 왼쪽 제목 · 오른쪽 내용. 길면 이 칸 안에서만 손가락으로 올려 본다 */
 .p02-doc__body {
   flex: 1 1 auto;
   min-height: 0;
   align-self: stretch;
-  display: flex;
+  margin: 0;
+  padding: 4px 18px 4px 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  text-align: left;
+  font-family: 'Pretendard', 'Malgun Gothic', system-ui, sans-serif;
+}
+
+.p02-doc__row {
+  display: grid;
+  grid-template-columns: 230px 1fr;
+  gap: 24px;
+  padding: 16px 0;
+  border-bottom: 2px solid #e3e8f3;
+}
+
+.p02-doc__row:last-child {
+  border-bottom: 0;
+}
+
+.p02-doc__row dt {
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.45;
+  color: var(--d-navy);
+}
+
+.p02-doc__row dd {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 500;
+  line-height: 1.45;
+  color: #2b3a5c;
+  word-break: keep-all;
 }
 
 .p02-doc__close {

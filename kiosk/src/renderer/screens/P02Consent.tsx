@@ -24,8 +24,10 @@
  *   · 화면이 바뀐 직후(0.4초) — P-01의 B 카드를 두 번 두드리면 둘째 터치가 이 화면의 체크 줄 · [시작]에 떨어진다
  *   · 창이 열리거나 닫힌 직후(0.4초) — [닫기]가 [전문 보기] · 셋째 줄 바로 위에 있어서, 닫자마자 다시 열리거나 체크가 바뀐다
  *
- * ⚠️ 동의 문구 전문은 미확정이다 — 법무 검토 (SPEC T-7).
- *    [자세히] · [전문 보기] 창 안은 PLACEHOLDER다. 임의로 약관 문구를 써 넣지 않는다.
+ * 동의 문구 (2026-12-11 사용자 "placeholder 다 확정해") — [자세히] · [전문 보기] 창 안을 항목별 표(docRows)로 채웠다.
+ *    예전: PLACEHOLDER("동의 문구 전문 미확정 — 법무 검토") · 목소리 줄 덧붙임 말에 [임시 문구 · 법무 확인 전].
+ *    내용은 지금 코드가 실제로 하는 일 그대로다 — 보내는 것(금지사항 4 · SPEC §6-2) · 기기 보관 일수(관리자 화면 값) · 서버 보관 1달 ·
+ *    AI 학습 등 다른 목적에 쓰지 않음 · 받아쓰기 · 분석은 기기 안. 보내는 항목 · 기간이 바뀌면 이 표도 같이 바꾼다.
  */
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
@@ -33,7 +35,7 @@ import { narrate, sfx, useStopNarrationOnLeave } from '../audio/narration'
 import { TAP_GUARD_MS } from '@shared/constants'
 import type { Consents } from '@shared/types'
 import { BackButton } from '../components/BackButton'
-import { Placeholder, Screen } from '../components/Screen'
+import { Screen } from '../components/Screen'
 import { Stage } from '../components/Stage'
 import { justChangedScreen, useSession } from '../store/session'
 import skyUrl from '../assets/bg/sky.webp'
@@ -50,8 +52,12 @@ interface ConsentItem {
   key: ConsentKey
   /** 체크 항목 문구 — 시안 문구 (PAGE_SPEC P-02의 세 항목) */
   label: string
-  /** 덧붙임 말 — 줄에는 없고 [자세히] 창에 보인다. 보관 일수가 들어가는 문구는 함수 (관리자 화면에서 바꾼 값을 그대로 쓴다) */
-  desc?: string | ((retentionDays: number) => string)
+}
+
+/** [자세히] · [전문 보기] 창의 한 줄 — 왼쪽 제목 · 오른쪽 내용 */
+interface DocRow {
+  head: string
+  text: string
 }
 
 /** 보관 일수를 아직 못 읽었을 때 — 기본값 (main/settings.ts RETENTION_DAYS_DEFAULT) */
@@ -62,20 +68,11 @@ const ITEMS: ConsentItem[] = [
   {
     key: 'voice',
     label: '목소리 녹음·분석에 동의합니다.',
-    // 2026-12-02 필수 동의에 기기 보관을 넣었다 (SPEC §10-2 · PAGE_SPEC P-02 "3일 보관") — ⚠️ 임시 문구 · 법무 확인 (T-7)
-    // 2026-12-02 목소리 서버 전송을 필수 동의에 넣었다 — 남긴 녹음(문장마다 1개 · 최대 2개)을 리포트 · 네컷 사진과 함께 서버로 보내 보관한다
-    //   (예전: 목소리는 기기 밖으로 나가지 않는다). 서버 보관 목적 · 기간 = 리포트 내용 확인 · 문의 대응 · 최대 1달 (2026-12-02 사용자 — 임시 · 서버가 실제로 1달 뒤 지우는지는 백엔드 확인 필요 · SPEC §10 · T-7) · 임시 문구 · 법무 확인
-    //   2026-12-03 녹음을 보내는 코드를 넣었다 — 회차 기록에 "남긴 녹음"으로 적힌 것만 · line_1.wav · line_2.wav (main/reportAudio.ts)
-    //   2026-12-04 체험 시간(초)을 새로 보낸다 — 이 문구에 넣을지는 나중에 정한다 (T-7)
-    // 일수는 관리자 화면(D-02)에서 바꾼 값을 그대로 넣는다 — 화면에 적힌 기간과 실제 보관 기간이 어긋나지 않게.
-    // 이미 남긴 회차는 그때 동의한 일수를 넘기지 않는다 (main/retention.ts expiresAtOf)
-    desc: (days) =>
-      `[임시 문구 · 법무 확인 전] 목소리 녹음(문장마다 1개 · 최대 2개)은 리포트 · 네컷 사진과 함께 서버로 보내, 리포트 내용 확인 · 문의 대응을 위해 최대 1달 보관한 뒤 지워요. 또 리포트 전송이 실패했을 때 다시 보내기 위해, 목소리 녹음 · 분석 결과(받아쓴 글자 포함) · 보호자 이메일 · 네컷 사진을 이 기기에 최대 ${days}일 보관한 뒤 자동으로 지워요. 동의하지 않으면 목소리 리포트 체험은 할 수 없어요 (사진만 찍기는 할 수 있어요).`,
+    // 2026-12-02 필수 동의에 기기 보관 · 목소리 서버 전송을 넣었다 (SPEC §10-2) — 문구는 아래 docRows('voice')
   },
   {
     key: 'photo',
     label: '사진 촬영·촬영 영상에 동의합니다.',
-    desc: '영상은 분석 및 프린트 화면 재생용, 체험 종료 시 삭제',
   },
 ]
 
@@ -87,6 +84,73 @@ const SUB_WARN = '모두 동의해야 체험을 진행할 수 있어요'
 type DocId = ConsentKey | 'full'
 
 const FULL_DOC_TITLE = '개인정보 수집·이용 전문'
+
+/** 동의를 거부했을 때 — 세 항목 모두 필수라 같은 말 */
+const REFUSE = '동의하지 않을 수 있어요. 그러면 목소리 리포트 체험은 할 수 없고, 사진만 찍기(A)는 할 수 있어요.'
+
+/**
+ * [자세히] · [전문 보기] 창의 내용 (2026-12-11 확정). days = 이 기기 보관 일수 (관리자 화면 값 — 화면에 적힌 기간과 실제가 어긋나지 않게).
+ * 이미 남긴 회차는 그때 동의한 일수를 넘기지 않는다 (main/retention.ts expiresAtOf).
+ */
+function docRows(doc: DocId, days: number): DocRow[] {
+  const server = '네컷 사진 · 목소리 리포트(PDF) · 목소리 녹음 · 관찰 결과 · 보호자 이메일은 서버에 최대 1달 보관한 뒤 지워요.'
+  const device = `리포트를 보내지 못했을 때 다시 보내기 위해, 목소리 녹음 · 분석 결과(받아쓴 글자 포함) · 보호자 이메일 · 네컷 사진을 이 기기에 최대 ${days}일 보관한 뒤 자동으로 지워요.`
+  switch (doc) {
+    case 'guardian':
+      return [
+        { head: '왜 묻나요', text: '만 14세 미만 아이의 개인정보는 보호자(법정대리인)가 동의해야 받을 수 있어요.' },
+        { head: '확인하는 것', text: '보호자님이 아이 옆에서 내용을 보고 직접 동의하는지' },
+        { head: '동의하지 않으면', text: REFUSE },
+      ]
+    case 'voice':
+      return [
+        {
+          head: '받는 것',
+          text: '목소리 녹음(문장마다 1개 · 최대 2개) · 받아쓴 글자와 소리 관찰 결과 · 아이 나이(만 4세 · 5세 · 6세 이상) · 고른 직업 · 체험 시각과 체험 시간 · 보호자 이메일',
+        },
+        {
+          head: '쓰는 곳',
+          text: '목소리 관찰 리포트를 만들어 보호자님 메일로 보내고, 리포트 내용 확인과 문의 대응에 써요. AI 학습 등 다른 목적으로는 쓰지 않아요.',
+        },
+        { head: '분석', text: '받아쓰기와 분석은 이 기기 안에서만 해요. 외부 분석 서비스로 보내지 않아요.' },
+        { head: '보관', text: `${server} ${device}` },
+        { head: '동의하지 않으면', text: REFUSE },
+      ]
+    case 'photo':
+      return [
+        { head: '받는 것', text: '사진 4장 · 촬영하는 동안의 장면 영상 · 네컷 사진' },
+        {
+          head: '쓰는 곳',
+          text: '네컷 사진을 인쇄하고 리포트 메일에 붙여 보내요. 장면 영상은 분석 및 프린트 화면에서 다시 보여 주는 데만 써요.',
+        },
+        {
+          head: '보관',
+          text: `사진 4장과 장면 영상은 체험이 끝나면 바로 지워요. 네컷 사진은 서버에 최대 1달 · 이 기기에 최대 ${days}일 보관한 뒤 지워요.`,
+        },
+        { head: '동의하지 않으면', text: REFUSE },
+      ]
+    case 'full':
+      return [
+        { head: '개인정보처리자', text: '주식회사 왓위케어 (마이 드림 보이스 운영)' },
+        {
+          head: '받는 것',
+          text: '보호자 이메일 · 아이 나이(만 4세 · 5세 · 6세 이상) · 고른 직업 · 목소리 녹음(최대 2개) · 받아쓴 글자와 소리 관찰 결과 · 체험 시각과 체험 시간 · 사진 4장 · 장면 영상 · 네컷 사진',
+        },
+        {
+          head: '쓰는 곳',
+          text: '목소리 관찰 리포트 만들기 · 보호자님 메일로 리포트와 네컷 사진 보내기 · 네컷 사진 인쇄 · 리포트 내용 확인과 문의 대응. AI 학습 등 다른 목적으로는 쓰지 않아요.',
+        },
+        {
+          head: '밖으로 보내는 것',
+          text: '서버로는 네컷 사진 · 리포트(PDF) · 관찰 결과 · 나이 · 직업 · 체험 시각과 시간 · 보호자 이메일 · 목소리 녹음(최대 2개)만 보내요. 사진 4장 · 장면 영상 · 받아쓴 글자 · 점수는 보내지 않아요.',
+        },
+        { head: '분석', text: '받아쓰기와 분석은 이 기기 안에서만 해요. 외부 분석 서비스로 보내지 않아요.' },
+        { head: '보관 기간', text: `${server} ${device} 사진 4장과 장면 영상은 체험이 끝나면 바로 지워요.` },
+        { head: '동의하지 않으면', text: REFUSE },
+        { head: '문의 · 삭제 요청', text: '체험관 직원에게 말씀해 주세요.' },
+      ]
+  }
+}
 
 function docItem(doc: DocId): ConsentItem | undefined {
   return doc === 'full' ? undefined : ITEMS.find((item) => item.key === doc)
@@ -282,18 +346,14 @@ export function P02Consent(): ReactNode {
             >
               <div className="p02-doc__panel">
                 <strong className="p02-doc__title">{openItem?.label ?? FULL_DOC_TITLE}</strong>
-                {openItem?.desc && (
-                  <p className="p02-doc__desc">
-                    {typeof openItem.desc === 'function' ? openItem.desc(retentionDays) : openItem.desc}
-                  </p>
-                )}
-                <div className="p02-doc__body">
-                  <Placeholder
-                    label="동의 문구 전문 미확정 — 법무 검토 (SPEC T-7)"
-                    width="100%"
-                    height="100%"
-                  />
-                </div>
+                <dl className="p02-doc__body">
+                  {docRows(doc, retentionDays).map((row) => (
+                    <div className="p02-doc__row" key={row.head}>
+                      <dt>{row.head}</dt>
+                      <dd>{row.text}</dd>
+                    </div>
+                  ))}
+                </dl>
                 <button type="button" className="p02-doc__close" onClick={() => showDoc(null)}>
                   닫기
                 </button>

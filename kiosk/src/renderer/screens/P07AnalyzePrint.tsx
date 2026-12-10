@@ -39,7 +39,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { narrate, narrateAfterCurrent } from '../audio/narration'
-import { DevStrip, Placeholder, PlaceholderTag, Screen } from '../components/Screen'
+import { DevStrip, Placeholder, Screen } from '../components/Screen'
 import { Stage } from '../components/Stage'
 import { ReportPreview } from '../report/ReportPreview'
 import { ReportClosing } from '../report/ReportClosing'
@@ -426,14 +426,11 @@ function Buddy({
   art,
   main,
   sub,
-  tag,
   busy,
 }: {
   art: string
   main?: string
   sub?: string
-  /** 미확정 문구 표시 */
-  tag?: string
   /** 점 세 개가 통통 — 기다리는 중 */
   busy?: boolean
 }): ReactNode {
@@ -450,7 +447,6 @@ function Buddy({
               <i />
             </span>
           )}
-          {tag && <PlaceholderTag label={tag} />}
         </div>
       )}
       <img className="p07-buddy__char" src={art} alt="" draggable={false} />
@@ -726,7 +722,6 @@ export function P07AnalyzePrint(): ReactNode {
                   art={astronautMicUrl}
                   main="리포트를 만들고 있어요"
                   sub="조금만 기다려 주세요"
-                  tag="문구 미확정"
                   busy
                 />
               )}
@@ -736,8 +731,10 @@ export function P07AnalyzePrint(): ReactNode {
           {/* 아래 — 사진 나오는 곳 · 끝나면 카운트다운 */}
           <div className="p07-out" data-done={done ? 'true' : 'false'}>
             {printFailed && done ? (
-              // TODO: 인쇄가 실패했을 때의 완료 문구는 문서에 없다 — 정해지면 넣는다
-              <PlaceholderTag label="인쇄 실패 때 완료 문구 미확정" />
+              // 인쇄가 실패했을 때 (2026-12-11 확정) — M-02가 이미 "옆의 직원에게 알려주세요"를 말했다. 같은 말로 끝낸다
+              <p className="p07-out__line">
+                <span className="p07-out__text">사진은 옆의 직원에게 말해 주세요</span>
+              </p>
             ) : (
               <p className="p07-out__line">
                 {byMail ? <MailIcon /> : <DownArrow />}

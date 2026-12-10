@@ -746,9 +746,13 @@
 
 .p02a-status__tag {
   margin: -14px 0 0;
-  height: 30px;
+  min-height: 30px;
   display: flex;
   align-items: center;
+  /* 2026-12-11 — 꼬리표 자리에 확정 문구 한 줄 */
+  font-family: var(--d-font-button);
+  font-size: 34px;
+  color: #5a6478;
 }
 
 .p02a-status__actions {
