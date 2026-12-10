@@ -1,0 +1,286 @@
+/* M-01 [무조작 안내] 팝업 (2026-12-10 · components/IdleGuard.tsx)
+   화면 전체를 어둡게 덮고 가운데 카드 — 시안 없음, P-01 확인 창(.p01-confirm · .p01-pill--blue) 꼴을 따랐다.
+   창 전체를 덮는 층(.idle-layer · 개발용 띠 아래) 안에 도화지(Stage)를 하나 더 두어 1920×1080 좌표로 그린다. */
+
+.idle-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 55; /* M-02(50) 위 · 개발용 띠(60) 아래 */
+  display: flex;
+  flex-direction: column;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.idle-scrim {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(14 39 85 / 0.55);
+  /* 16:9가 아닌 창의 남는 띠까지 덮는다 */
+  box-shadow: 0 0 0 4000px rgb(14 39 85 / 0.55);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  animation: idle-fade-in 0.2s ease-out both;
+}
+
+.idle-card {
+  position: relative;
+  width: 1000px;
+  margin-top: 90px;
+  padding: 150px 80px 64px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border-radius: 80px;
+  background: linear-gradient(180deg, #fff 55%, #eef7ff);
+  box-shadow:
+    inset 0 0 0 4px rgb(255 255 255 / 0.9),
+    inset 0 -10px 14px rgb(var(--d-glow) / 0.1),
+    0 0 0 6px rgb(255 255 255 / 0.35),
+    0 24px 50px rgb(8 30 70 / 0.35),
+    0 10px 26px rgb(var(--d-glow) / 0.35);
+  color: var(--d-navy);
+  text-align: center;
+  animation: idle-card-in 0.32s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+
+/* 카드 위 가장자리에 걸친 큰 숫자 — 10초 동안 줄어드는 고리 */
+.idle-count {
+  position: absolute;
+  left: 50%;
+  top: -120px;
+  width: 240px;
+  height: 240px;
+  translate: -50% 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow:
+    0 0 0 8px rgb(255 255 255 / 0.5),
+    0 14px 30px rgb(8 30 70 / 0.3);
+}
+
+.idle-count__ring {
+  position: absolute;
+  inset: 14px;
+  width: calc(100% - 28px);
+  height: calc(100% - 28px);
+  rotate: -90deg;
+}
+
+.idle-count__track,
+.idle-count__bar {
+  fill: none;
+  stroke-width: 16;
+}
+
+.idle-count__track {
+  stroke: #e3f1fd;
+}
+
+/* 둘레 2π × 88 ≈ 553 — 팝업이 뜬 순간 꽉 찬 고리가 10초 동안 비워진다 */
+.idle-count__bar {
+  stroke: var(--d-coral);
+  stroke-linecap: round;
+  stroke-dasharray: 553;
+  stroke-dashoffset: 0;
+  animation: idle-ring linear forwards;
+}
+
+.idle-count__num {
+  position: relative;
+  font-family: var(--d-font-button);
+  font-size: 120px;
+  font-weight: 700;
+  line-height: 1;
+  -webkit-text-stroke: 2px currentColor;
+  paint-order: stroke fill;
+  color: var(--d-navy);
+  animation: idle-tick 0.35s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+
+.idle-card__title {
+  font-family: var(--d-font-button);
+  font-size: 66px;
+  font-weight: 700;
+  line-height: 1.15;
+  white-space: nowrap;
+  -webkit-text-stroke: 1.4px currentColor;
+  paint-order: stroke fill;
+}
+
+.idle-card__body {
+  margin: 28px 0 0;
+  font-family: var(--d-font-display);
+  font-size: 46px;
+  font-weight: 800;
+  line-height: 1.4;
+}
+
+/* P-01 확인 창의 파란 알약과 같은 꼴 */
+.idle-pill {
+  margin-top: 48px;
+  height: 118px;
+  min-width: 420px;
+  padding: 0 60px 5px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(#63c4ff 0%, #33a8ff 42%, #1b8ef5 100%);
+  box-shadow:
+    inset 0 2px 0 rgb(255 255 255 / 0.45),
+    inset 0 -5px 6px rgb(10 90 200 / 0.25),
+    0 0 0 1.5px rgb(20 120 230 / 0.35),
+    0 6px 1px 0 #1572d8,
+    0 4px 12px 2px rgb(var(--d-glow) / 0.3),
+    0 16px 12px -4px rgb(20 110 230 / 0.75);
+  font-family: var(--d-font-button);
+  font-size: 56px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  -webkit-text-stroke: 1.1px currentColor;
+  paint-order: stroke fill;
+  color: #fff;
+  text-shadow: 0 2px 0 rgb(10 70 170 / 0.25);
+  cursor: pointer;
+  transition: transform 0.08s ease-out;
+}
+
+.idle-pill:active {
+  transform: scale(0.97);
+}
+
+@keyframes idle-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes idle-card-in {
+  from {
+    opacity: 0;
+    transform: scale(0.88) translateY(24px);
+  }
+}
+
+@keyframes idle-ring {
+  to {
+    stroke-dashoffset: 553;
+  }
+}
+
+@keyframes idle-tick {
+  from {
+    transform: scale(1.35);
+    opacity: 0.4;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .idle-scrim,
+  .idle-card,
+  .idle-count__num {
+    animation: none;
+  }
+}
+
+/* ── 헤더 오른쪽 카운트다운 (2026-12-10 사용자 "뒤로랑 같은 라인 헤더 오른쪽에") ──
+   [← 뒤로](.d-back)와 같은 흰 알약 · 같은 그림자, 크기만 크게(높이 104 · 가운데를 [← 뒤로]와 같은 66에) — 같은 날 남색 알약을 해 봤다가
+   "디자인은 이걸로(흰 알약) · 크기는 지금 유지". 숫자가 40(60)부터 줄고, 앞 고리는 1초마다 한 바퀴 차오른다. 마지막 10초는 산호색. 누를 수 없는 표시 */
+.idle-clock-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 54; /* 화면 위 · 팝업(55) 아래 */
+  display: flex;
+  flex-direction: column;
+  pointer-events: none;
+}
+
+.idle-clock {
+  position: absolute;
+  right: 36px;
+  top: 14px; /* 높이 104 — 가운데가 [← 뒤로]와 같은 66 */
+  height: 104px;
+  min-width: 268px;
+  padding: 0 38px 4px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  border-radius: 52px;
+  background: #fff;
+  box-shadow:
+    inset 0 -12px 10px -2px rgb(var(--d-glow) / 0.18),
+    0 4px 5px -1px rgb(var(--d-glow) / 0.3),
+    0 10px 16px -1px rgb(var(--d-glow) / 0.95);
+  font-family: var(--d-font-button);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--d-navy);
+  pointer-events: none;
+}
+
+.idle-clock__ring {
+  flex: 0 0 auto;
+  width: 64px;
+  height: 64px;
+  rotate: -90deg;
+}
+
+.idle-clock__track,
+.idle-clock__bar {
+  fill: none;
+  stroke-width: 8;
+}
+
+.idle-clock__track {
+  stroke: #e3f1fd;
+}
+
+/* 둘레 2π × 19 ≈ 119.4 — 초마다 빈 고리가 1초 동안 한 바퀴 찬다 (초가 넘어가면 key로 다시 시작) */
+.idle-clock__bar {
+  stroke: #33a8ff;
+  stroke-linecap: round;
+  stroke-dasharray: 119.4;
+  stroke-dashoffset: 119.4;
+  animation: idle-clock-fill 1s linear forwards;
+}
+
+@keyframes idle-clock-fill {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.idle-clock__num {
+  min-width: 1.15em;
+  text-align: right;
+  font-size: 68px;
+  font-variant-numeric: tabular-nums;
+  -webkit-text-stroke: 1.4px currentColor;
+  paint-order: stroke fill;
+}
+
+.idle-clock__unit {
+  margin-top: 10px;
+  font-size: 40px;
+}
+
+/* 마지막 10초 — 산호색 */
+.idle-clock--urgent {
+  color: var(--d-coral);
+}
+
+.idle-clock--urgent .idle-clock__bar {
+  stroke: var(--d-coral);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .idle-clock__bar {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}

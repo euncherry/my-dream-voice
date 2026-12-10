@@ -772,8 +772,8 @@ export const SCRIPTS: Record<JobId, JobScript> = {
     talk: { '14': { girl: 0.239, boy: 0.758 } },
     // 소품 자리 — 처음엔 2026-11-24 배경(로켓 · 별 · 행성이 그려져 있던 판)의 자리 그대로
     layered: {
-      // 대사 없이 0.5초 — 달 위에서 둘이 마주 보고 이야기하는 중 (여자아이는 듣고, 남자아이는 손짓하며 말한다)
-      '00': { bg: 'bg-moon', girl: 'girl-idle', boy: 'boy-explain', props: MOON_PROPS },
+      // 2026-12-10 사용자 지정 — 대사 없는 첫 장면 '00'(둘이 마주 보고 이야기하는 0.5초 · girl-idle · boy-explain)을 뺐다.
+      // 화면이 열리자마자 이 그림(엄지 척)으로 시작해 "안녕!" 대사까지 그대로 간다
       // "안녕! 나는 우주 비행사야!" — 아이를 돌아보며 (엄지 척 · 허리에 손)
       '01': { bg: 'bg-moon', girl: 'girl-thumbsup', boy: 'boy-hips', props: MOON_PROPS },
       // "나도 우주 비행사! 오늘 너는 우리 우주 대원이야!" — 남자아이가 별 배지를 내밀고, 여자아이는 박수

@@ -36,7 +36,7 @@
  */
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { narrate } from '../audio/narration'
+import { narrate, narrateAfterCurrent } from '../audio/narration'
 import { DevStrip, Placeholder, PlaceholderTag, Screen } from '../components/Screen'
 import { Stage } from '../components/Stage'
 import { ReportPreview } from '../report/ReportPreview'
@@ -581,8 +581,9 @@ export function P07AnalyzePrint(): ReactNode {
     const current = useSession.getState().session
     if (current.analysis || current.print) return
     // 화면 안내 — A: "멋진 ○○이 되었어요!"(뒤에 인쇄 안내가 이어진다) · B: "목소리를 살펴보고 있어요"
-    if (current.mode === 'B') narrate('p07-analyzing')
-    else if (current.job) narrate(`p07-a-${current.job}`, 'p07-printing')
+    // P-06의 "네 장을 다 찍었어요!"가 아직 나오고 있으면 끊지 않고 끝난 뒤에 말한다 (2026-12-10 사용자 "짤리거든? 안 짤리고 다 나오게")
+    if (current.mode === 'B') narrateAfterCurrent('p07-analyzing')
+    else if (current.job) narrateAfterCurrent(`p07-a-${current.job}`, 'p07-printing')
     void runPipeline(sessionId)
   }, [ready, sessionId])
 

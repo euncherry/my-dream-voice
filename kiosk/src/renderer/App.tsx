@@ -18,6 +18,7 @@ import { P06Capture } from './screens/P06Capture'
 import { P07AnalyzePrint } from './screens/P07AnalyzePrint'
 import { M02Fallback } from './screens/M02Fallback'
 import { DEV_REMOUNT_EVENT, DevBar } from './components/DevBar'
+import { IdleGuard } from './components/IdleGuard'
 
 const SCREENS: Record<ScreenId, () => ReactNode> = {
   'D-01': D01HardwareCheck,
@@ -55,6 +56,8 @@ export function App(): ReactNode {
       <Current key={remount} />
       {/* M-02[오류·폴백 안내]는 화면 위에 뜨는 창이다. M-03[완료 안내]은 2026-12-09부터 P-07 화면 안에 있다 (screens/M03Done.tsx) */}
       <M02Fallback />
+      {/* M-01[무조작 안내] — P-01 ~ P-04에서 손을 떼고 있으면 처음 화면으로 (2026-12-10) */}
+      <IdleGuard />
       <DevBar />
     </>
   )

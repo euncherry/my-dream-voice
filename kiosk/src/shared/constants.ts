@@ -229,9 +229,7 @@ export const RESOLUTION_PRESETS: ResolutionPreset[] = [
   { id: '4k', label: '4K', width: 3840, height: 2160 },
 ]
 
-/**
- * 무조작 타임아웃 (PAGE_SPEC §2-6) — M-01은 아직 미구현, 값만 둔다.
- * P-02a에서 보호자가 폰으로 가입하는 동안의 처리와 함께 다시 정한다 (SPEC T-18).
+/*
+ * 무조작 타임아웃 (PAGE_SPEC M-01) — 2026-12-10 구현. 화면마다 시간이 달라 값은 renderer/components/IdleGuard.tsx (IDLE_RULES)에 있다.
+ * (예전 IDLE_TIMEOUT_SEC 60 · IDLE_GRACE_SEC 15 — 쓰는 곳 없이 값만 두던 것은 지웠다)
  */
-export const IDLE_TIMEOUT_SEC = 60
-export const IDLE_GRACE_SEC = 15

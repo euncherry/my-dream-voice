@@ -18,18 +18,31 @@ const SFX = './audio/sfx/'
 let current: ClipHandle | null = null
 /** 음성을 새로 시작하거나 멈출 때마다 올린다 — 이어 말하던 음성(여러 개)이 있으면 그만두게 한다 */
 let token = 0
+/** 지금 말하고 있는 음성(이어 말하는 것까지) 전부가 끝나면 풀린다 — narrateAfterCurrent가 기다린다 */
+let speaking: Promise<void> = Promise.resolve()
+
+/** 이름들을 차례로 말한다 — 도중에 다른 음성이 시작되거나 멈추면(token이 바뀌면) 그만둔다 */
+async function speak(names: readonly string[], mine: number): Promise<void> {
+  for (const name of names) {
+    if (mine !== token) return
+    current = playClip(`${NARRATION}${name}.mp3`, 0)
+    await current.done
+  }
+}
 
 /** 안내 음성 — 이름을 여러 개 주면 차례로 이어서 말한다. 재생 중이던 음성은 바로 끊는다 */
 export function narrate(...names: string[]): void {
   stopNarration()
+  speaking = speak(names, token)
+}
+
+/**
+ * 재생 중인 안내 음성을 끊지 않고, 다 끝난 뒤에 이어서 말한다 (2026-12-10 — P-06 "네 장을 다 찍었어요!"가
+ * P-07 첫 안내에 끊기던 것). 기다리는 사이에 다른 음성이 시작되거나 멈추면(화면을 떠나는 등) 말하지 않는다
+ */
+export function narrateAfterCurrent(...names: string[]): void {
   const mine = token
-  void (async () => {
-    for (const name of names) {
-      if (mine !== token) return
-      current = playClip(`${NARRATION}${name}.mp3`, 0)
-      await current.done
-    }
-  })()
+  speaking = speaking.then(() => speak(names, mine))
 }
 
 /** 재생 중인 안내 음성을 끊는다 */
