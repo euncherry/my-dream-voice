@@ -4,10 +4,11 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <!-- 오프라인 앱 — 외부 리소스 로드 금지 (웹폰트 CDN 포함).
-         127.0.0.1은 카메라 사이드카의 라이브뷰 스트림 (src/main/camera.ts) -->
+         127.0.0.1은 카메라 사이드카의 라이브뷰 스트림 (src/main/camera.ts).
+         frame-src = P-07 리포트 미리보기(report.html을 iframe으로 — 2026-12-09) -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; img-src 'self' data: blob: file: http://127.0.0.1:*; media-src 'self' blob: mediastream: file:; font-src 'self' data: file:; style-src 'self' 'unsafe-inline'; script-src 'self'"
+      content="default-src 'self'; img-src 'self' data: blob: file: http://127.0.0.1:*; media-src 'self' blob: mediastream: file:; frame-src 'self' file:; font-src 'self' data: file:; style-src 'self' 'unsafe-inline'; script-src 'self'"
     />
     <title>마이 드림 보이스 — 키오스크</title>
   </head>

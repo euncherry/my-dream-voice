@@ -12,9 +12,9 @@
  * 어트랙트 영상은 없다 — 캐릭터 · 별이 천천히 떠 있는 움직임만 넣었다 (멈춘 화면은 고장으로 보이므로 · PAGE_SPEC §2-5).
  *
  * 하루 인쇄 한도 (2026-12-08 · SPEC 12-08 마감 안내) — 오늘 손님 네컷 인쇄가 한도에 닿으면 줄 선 사람이 미리 알게
- *   [시작하기] 아래 "화면 어디든 터치해 주세요" 자리에 노란 띠를 띄우고, 경찰 아이가 든 네컷 사진에 "오늘 마감" 도장을 찍는다.
+ *   [시작하기] 오른쪽 위 모서리에 "오늘 인쇄 마감" 도장 스티커를 붙이고, 화면 맨 아래에 안내 띠를 깐다 ("화면 어디든 터치해 주세요"는 숨김).
+ *   모양은 2026-12-09 사용자 시안 "B+C" (도장 그림 assets/deco/stamp-print-closed.webp · 값은 styles/p00.css).
  *   화면이 열릴 때와 1분마다 메인에 묻는다 (자정이 지나면 대기 중에도 사라진다). 묻기가 실패하면 띄우지 않는다.
- *   ⚠️ 문구 임시 · 시안 없음
  */
 
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
@@ -29,6 +29,7 @@ import policeBoyUrl from '../assets/characters/police-boy.webp'
 import astronautGirlUrl from '../assets/characters/astronaut-girl.webp'
 import starCoralUrl from '../assets/deco/star-coral.png'
 import starYellowUrl from '../assets/deco/star-yellow.png'
+import stampUrl from '../assets/deco/stamp-print-closed.webp'
 import '../styles/p00.css'
 
 /** 누를 때 찌그러지는 비율 (가로 · 세로) — styles/p00.css `.p00-start.is-pressed`와 같은 값 */
@@ -48,12 +49,32 @@ const IDLE_VOICE_MAX_MS = 90_000
 /** 하루 인쇄 한도를 다시 묻는 간격 — 대기 화면은 오래 떠 있으므로 (자정 · 다른 회차 인쇄) */
 const DAILY_POLL_MS = 60_000
 
-/** 마감 안내 문구 (⚠️ 임시) */
+/** 마감 안내 문구 (2026-12-09 시안) — 도장 글자는 그림 안에 있다 */
 const LIMIT_COPY = {
   notice: '오늘 사진 인쇄는 마감되었어요',
   noticeSub: '사진은 메일로 받아요',
-  stamp: ['오늘', '마감'],
+  stampAlt: '오늘 인쇄 마감',
 } as const
+
+/** 안내 띠의 잠자는 프린터 (시안 그대로) */
+function SleepingPrinter(): ReactNode {
+  return (
+    <svg viewBox="0 0 64 64" width="100%" height="100%" overflow="visible" aria-hidden="true">
+      <defs>
+        <linearGradient id="p00-printer-grad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#f2f7ff" />
+          <stop offset="1" stopColor="#bfd3f3" />
+        </linearGradient>
+      </defs>
+      <rect x="19" y="7" width="26" height="17" rx="3" fill="#fff" stroke="#8aa6d8" strokeWidth="3" />
+      <rect x="6" y="21" width="52" height="27" rx="10" fill="url(#p00-printer-grad)" stroke="#6f8fc8" strokeWidth="3" />
+      <path d="M20 33q3 3 6 0M38 33q3 3 6 0" fill="none" stroke="#16285a" strokeWidth="2.6" strokeLinecap="round" />
+      <rect x="19" y="42" width="26" height="14" rx="3" fill="#fff" stroke="#8aa6d8" strokeWidth="3" />
+      <text x="50" y="14" fontFamily="system-ui,sans-serif" fontSize="13" fontWeight="800" fill="#f5a800">z</text>
+      <text x="57" y="6" fontFamily="system-ui,sans-serif" fontSize="9" fontWeight="800" fill="#f5a800">z</text>
+    </svg>
+  )
+}
 
 /** 오늘 손님 네컷 인쇄가 한도에 닿았나 — 묻기 전 · 실패면 false */
 function useDailyLimitReached(): boolean {
@@ -202,16 +223,6 @@ export function P00Attract(): ReactNode {
           <img className="p00-star p00-star--yellow" src={starYellowUrl} alt="" draggable={false} />
 
           <img className="p00-char p00-char--police" src={policeBoyUrl} alt="" draggable={false} />
-          {/* 경찰 아이가 든 네컷 사진 위의 "오늘 마감" 도장 — 캐릭터와 같은 박자로 떠다닌다 */}
-          {limitReached && (
-            <span className="p00-stamp" aria-hidden="true">
-              <span className="p00-stamp__mark">
-                {LIMIT_COPY.stamp[0]}
-                <br />
-                {LIMIT_COPY.stamp[1]}
-              </span>
-            </span>
-          )}
           <img
             className="p00-char p00-char--astronaut"
             src={astronautGirlUrl}
@@ -243,11 +254,28 @@ export function P00Attract(): ReactNode {
           </button>
 
           {limitReached ? (
-            <p className="p00-limit">
-              <strong>{LIMIT_COPY.notice}</strong>
-              <span className="p00-limit__dot" aria-hidden="true">·</span>
-              {LIMIT_COPY.noticeSub}
-            </p>
+            <>
+              {/* [시작하기] 오른쪽 위 모서리의 도장 스티커 — 빛 · 고리는 도장 뒤에서 번진다 */}
+              <span className="p00-stamp" role="img" aria-label={LIMIT_COPY.stampAlt}>
+                <span className="p00-stamp__glow" />
+                <span className="p00-stamp__ripple" />
+                <span className="p00-stamp__ripple p00-stamp__ripple--late" />
+                <span className="p00-stamp__body">
+                  <span className="p00-stamp__ring" />
+                  <span className="p00-stamp__back" />
+                  <img src={stampUrl} alt="" draggable={false} />
+                </span>
+              </span>
+              {/* 화면 맨 아래 전체 폭 안내 띠 */}
+              <p className="p00-limit" role="status">
+                <span className="p00-limit__icon">
+                  <SleepingPrinter />
+                </span>
+                <span>{LIMIT_COPY.notice}</span>
+                <span className="p00-limit__dot" aria-hidden="true" />
+                <span className="p00-limit__mail">{LIMIT_COPY.noticeSub}</span>
+              </p>
+            </>
           ) : (
             <p className="p00-hint">화면 어디든 터치해 주세요</p>
           )}

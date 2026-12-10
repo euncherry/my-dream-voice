@@ -3,7 +3,7 @@
  * PAGE_SPEC §7-1 · 화면 번호는 PAGE_SPEC v0.3 (v2)
  */
 
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useSession, type ScreenId } from './store/session'
 import { D01HardwareCheck } from './screens/D01HardwareCheck'
 import { D02Admin } from './screens/D02Admin'
@@ -17,8 +17,7 @@ import { P05Speak } from './screens/P05Speak'
 import { P06Capture } from './screens/P06Capture'
 import { P07AnalyzePrint } from './screens/P07AnalyzePrint'
 import { M02Fallback } from './screens/M02Fallback'
-import { M03Done } from './screens/M03Done'
-import { DevBar } from './components/DevBar'
+import { DEV_REMOUNT_EVENT, DevBar } from './components/DevBar'
 
 const SCREENS: Record<ScreenId, () => ReactNode> = {
   'D-01': D01HardwareCheck,
@@ -38,6 +37,13 @@ export function App(): ReactNode {
   const screen = useSession((s) => s.screen)
   const setPrintMode = useSession((s) => s.setPrintMode)
   const Current = SCREENS[screen]
+  /** 개발용 띠가 지금 화면을 다시 그리게 할 때 (2026-12-09 — 가짜 인쇄 장수를 넣은 뒤 마감 안내를 바로 보려고) */
+  const [remount, setRemount] = useState(0)
+  useEffect(() => {
+    const again = (): void => setRemount((n) => n + 1)
+    window.addEventListener(DEV_REMOUNT_EVENT, again)
+    return () => window.removeEventListener(DEV_REMOUNT_EVENT, again)
+  }, [])
 
   // 인쇄 기본값(실제 / 가짜)은 메인이 정한다 — 설치판은 실제, 개발 실행은 가짜
   useEffect(() => {
@@ -46,9 +52,8 @@ export function App(): ReactNode {
 
   return (
     <>
-      <Current />
-      {/* M-03[완료 안내] · M-02[오류·폴백 안내]는 화면 위에 뜨는 창이다 */}
-      <M03Done />
+      <Current key={remount} />
+      {/* M-02[오류·폴백 안내]는 화면 위에 뜨는 창이다. M-03[완료 안내]은 2026-12-09부터 P-07 화면 안에 있다 (screens/M03Done.tsx) */}
       <M02Fallback />
       <DevBar />
     </>

@@ -62,6 +62,11 @@ const AFTER_AGE: ReadonlySet<ScreenId> = new Set<ScreenId>(['P-04', 'P-05', 'P-0
 /** P-04 [직업 선택]을 지난 화면 — 직업이 있어야 한다 */
 const AFTER_JOB: ReadonlySet<ScreenId> = new Set<ScreenId>(['P-05', 'P-06', 'P-07'])
 
+/** App.tsx가 듣는다 — 지금 화면을 다시 그린다 (개발용 · 2026-12-09) */
+export const DEV_REMOUNT_EVENT = 'mdv:dev-remount'
+/** 하루 인쇄 장수를 들어올 때 읽는 화면 — 가짜 장수를 넣으면 다시 그린다 */
+const REMOUNT_ON_DAILY: ScreenId[] = ['P-00', 'P-01', 'P-02a']
+
 export function DevBar(): ReactNode {
   const screen = useSession((s) => s.screen)
   const goto = useSession((s) => s.goto)
@@ -84,6 +89,8 @@ export function DevBar(): ReactNode {
   const setServerTarget = useSession((s) => s.setServerTarget)
   /** 오늘 인쇄 · 하루 한도 — 메인(settings.json)이 갖고 있다. null = 아직 못 읽음 */
   const [daily, setDaily] = useState<DailyPrintStatus | null>(null)
+  /** 가짜 장수 입력칸 (2026-12-09) */
+  const [printedDraft, setPrintedDraft] = useState('')
   const [jumping, setJumping] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -237,6 +244,20 @@ export function DevBar(): ReactNode {
     : daily.reached
       ? `남은 0장 (오늘 마감 · ${daily.printed}/${daily.limit})`
       : `남은 ${remaining}장 (${daily.printed}/${daily.limit})`
+  /** 가짜 장수를 넣어 둔 동안은 접힌 띠에도 적는다 (2026-12-09) */
+  const dailyShortText = daily?.fake ? `${dailyShort} · 가짜` : dailyShort
+
+  /** 오늘 인쇄 장수를 가짜로 넣는다 (개발 실행만 · 메모리에만) — null이면 진짜 장수로 (2026-12-09) */
+  async function setFakePrinted(printed: number | null): Promise<void> {
+    try {
+      setDaily(await window.api.print.devSetToday(printed))
+      setError(null)
+      // 장수를 들어올 때 읽는 화면은 다시 그려 바로 보이게 — 흐름 중간(P-05~P-07)은 건드리지 않는다
+      if (REMOUNT_ON_DAILY.includes(screen)) window.dispatchEvent(new Event(DEV_REMOUNT_EVENT))
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    }
+  }
 
   if (!open) {
     return (
@@ -245,7 +266,7 @@ export function DevBar(): ReactNode {
           DEV · {screen} · 분석 {scenario?.short} · 받아쓰기 {stt?.short} · 서버 {serverShort} · 인쇄{' '}
           {printLabel} ·{' '}
           <span className={daily?.reached ? 'devbar__daily devbar__daily--reached' : 'devbar__daily'}>
-            {dailyShort}
+            {dailyShortText}
           </span>
         </span>
         {warnReal && <span className="devbar__real">진짜 서버 — 메일이 실제로 나가요</span>}
@@ -311,10 +332,55 @@ export function DevBar(): ReactNode {
       <div className="devbar__row">
         <span className={daily?.reached ? 'devbar__daily devbar__daily--reached' : 'devbar__daily'}>
           {daily
-            ? `오늘(${daily.day}) 손님 네컷 ${daily.printed}장 인쇄 · 하루 ${daily.limit}장 · 남은 ${remaining}장${daily.reached ? ' — 마감: A 막힘 · B는 사진을 메일로' : ''}`
+            ? `오늘(${daily.day}) 손님 네컷 ${daily.printed}장 인쇄${daily.fake ? ' (가짜로 넣음)' : ''} · 하루 ${daily.limit}장 · 남은 ${remaining}장${daily.reached ? ' — 마감: A 막힘 · B는 사진을 메일로' : ''}`
             : '오늘 인쇄: …'}
         </span>
         <span className="devbar__label">가짜 인쇄는 세지 않음 · 한도는 D-02</span>
+      </div>
+
+      <div className="devbar__row">
+        <span className="devbar__label">오늘 장수 가짜로</span>
+        {(() => {
+          const off = !daily || Boolean(server?.packaged)
+          const limit = daily?.limit ?? 0
+          const printed = daily?.printed ?? 0
+          return (
+            <>
+              <button disabled={off} onClick={() => void setFakePrinted(0)}>0장</button>
+              <button disabled={off || limit < 1} onClick={() => void setFakePrinted(limit - 1)}>
+                {Math.max(0, limit - 1)}장 (1장 남음)
+              </button>
+              <button disabled={off} onClick={() => void setFakePrinted(limit)}>
+                {limit}장 (마감)
+              </button>
+              <button disabled={off || printed <= 0} onClick={() => void setFakePrinted(printed - 1)}>−1</button>
+              <button disabled={off} onClick={() => void setFakePrinted(printed + 1)}>+1</button>
+              <input
+                className="devbar__number"
+                type="number"
+                min={0}
+                max={400}
+                placeholder="장수"
+                value={printedDraft}
+                disabled={off}
+                onChange={(e) => setPrintedDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && printedDraft.trim() !== '') void setFakePrinted(Number(printedDraft))
+                }}
+              />
+              <button
+                disabled={off || printedDraft.trim() === ''}
+                onClick={() => void setFakePrinted(Number(printedDraft))}
+              >
+                넣기
+              </button>
+              <button disabled={off || !daily?.fake} onClick={() => void setFakePrinted(null)}>
+                진짜 장수로
+              </button>
+            </>
+          )
+        })()}
+        <span className="devbar__label">메모리에만 · 앱 다시 켜면 진짜 장수 · P-00 · P-01 · P-02a는 바로 다시 그림</span>
       </div>
 
       {error && <div className="devbar__error">{error}</div>}
