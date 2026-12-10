@@ -11,7 +11,7 @@
 | `audio/bgm/*.mp3` | 대기 화면(P-00)·플로우 배경음 | 미정 |
 | `audio/sfx/ding.wav` | **P-05 말하는 신호 '띵!'** (2026-11-23 받음 · 0.49초) — 이 신호에만 쓴다 | 있음 |
 | `audio/sfx/*.mp3` | 누름음·체크음·타자음·셔터음 (`press-next` `press-back` `press-detail` `consent-check` `typing` `shutter`) | mp3 |
-| `audio/narration/*.mp3` | 화면 안내 음성 43개 — 이름 ↔ 대사는 `narration/_원본대응.txt`, 재생은 `audio/narration.ts` | mp3 |
+| `audio/narration/*.mp3` | 화면 안내 음성 45개 — 이름 ↔ 대사는 `narration/_원본대응.txt`, 재생은 `audio/narration.ts` | mp3 |
 
 `speaker-test.mp3` 는 **좌/우 채널이 모두 들리는 소리**면 좋다 — 스피커 한쪽만 물린 상태를 잡아낼 수 있다.
 
