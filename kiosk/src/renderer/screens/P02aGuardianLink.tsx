@@ -67,6 +67,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react'
+import { narrate, sfx, useStopNarrationOnLeave } from '../audio/narration'
 import { BackButton } from '../components/BackButton'
 import { EmailKeyboard } from '../components/EmailKeyboard'
 import { DevStrip, PlaceholderTag, Screen } from '../components/Screen'
@@ -321,12 +322,29 @@ export function P02aGuardianLink(): ReactNode {
     return () => clearEmail()
   }, [clearEmail])
 
+  // 화면 안내
+  useStopNarrationOnLeave()
+  useEffect(() => {
+    narrate('p02a-enter')
+  }, [])
+
+  // 주소 확인 창이 뜰 때 (다시 시도로 돌아올 때도)
+  useEffect(() => {
+    if (phase === 'confirm') narrate('p02a-confirm')
+  }, [phase])
+
+  // 연결 실패 — 처음은 "연결이 잘 안 돼요", 다시 해도 안 되면 "사진만 찍을 수 있어요"
+  useEffect(() => {
+    if (phase === 'error') narrate(failCount >= 2 ? 'p02a-photo-only' : 'p02a-error')
+  }, [phase, failCount])
+
   // [맞아요] · ([다시 시도] → 주소 확인 창 → [맞아요]) — 이메일을 로컬에 저장한다 (서버 전송은 P-07 complete 때)
   useEffect(() => {
     if (phase !== 'sending') return
 
     if (!EMAIL_SHAPE.test(email)) {
       setFormatNotice('all')
+      narrate('p02a-format')
       setPhase('email')
       return
     }
@@ -347,6 +365,7 @@ export function P02aGuardianLink(): ReactNode {
   // 연결됨 — "연결됐어요"를 잠깐 보여 주고 P-03으로
   useEffect(() => {
     if (phase !== 'linked') return
+    narrate('p02a-linked')
     const timer = setTimeout(next, LINKED_SHOW_MS)
     return () => clearTimeout(timer)
   }, [phase, next])
@@ -393,6 +412,7 @@ export function P02aGuardianLink(): ReactNode {
   /** 화면 키 하나 — 켜진 칸의 끝에 붙는다. @ 는 글자로 넣지 않고 주소 칸으로 넘어간다 */
   function handleKey(char: string): void {
     if (tappedTooSoon()) return
+    sfx('typing')
     setFormatNotice(null)
     if (char === '@') {
       setField('domain')
@@ -407,6 +427,7 @@ export function P02aGuardianLink(): ReactNode {
   /** [⌫ 지우기] — 켜진 칸의 마지막 한 글자. 빈 주소 칸에서 누르면 아이디 칸으로 돌아간다 */
   function handleBackspace(): void {
     if (tappedTooSoon()) return
+    sfx('typing')
     setFormatNotice(null)
     if (field === 'local') {
       setLocal((value) => value.slice(0, -1))
@@ -420,6 +441,7 @@ export function P02aGuardianLink(): ReactNode {
   /** 자주 쓰는 주소 — 어느 칸이 켜져 있든 주소 칸을 통째로 바꾼다 (켜진 칸은 그대로) */
   function handleDomain(chosen: string): void {
     if (tappedTooSoon()) return
+    sfx('typing')
     setFormatNotice(null)
     const filled = chosen.replace(/^@/, '')
     if (local.length + filled.length + 1 > EMAIL_MAX_LENGTH) return
@@ -434,6 +456,7 @@ export function P02aGuardianLink(): ReactNode {
       const wrong: Field = local.length === 0 ? 'local' : 'domain'
       setFormatNotice(wrong)
       setField(wrong)
+      narrate('p02a-format')
       return
     }
     setFormatNotice(null)

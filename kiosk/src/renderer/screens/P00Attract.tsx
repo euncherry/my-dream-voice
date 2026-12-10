@@ -20,6 +20,7 @@
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import { DevStrip, Screen } from '../components/Screen'
 import { Stage } from '../components/Stage'
+import { narrate, sfx, stopNarration } from '../audio/narration'
 import { useSession } from '../store/session'
 import skyUrl from '../assets/bg/sky.webp'
 import logoEnUrl from '../assets/brand/logo-en.png'
@@ -39,6 +40,10 @@ const BOUNCE_MS = 650
 const BOUNCE_WAIT_MS = 420
 
 const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
+
+/** 손님이 없을 때 안내 음성을 되풀이하는 간격 — 60~90초 사이 */
+const IDLE_VOICE_MIN_MS = 60_000
+const IDLE_VOICE_MAX_MS = 90_000
 
 /** 하루 인쇄 한도를 다시 묻는 간격 — 대기 화면은 오래 떠 있으므로 (자정 · 다른 회차 인쇄) */
 const DAILY_POLL_MS = 60_000
@@ -116,9 +121,27 @@ export function P00Attract(): ReactNode {
   const buttonRef = useRef<HTMLButtonElement>(null)
   const limitReached = useDailyLimitReached()
 
+  // 대기 중 60~90초마다 안내 음성 (마이 드림 보이스! / 꿈을 찍고… / 화면을 눌러 보세요!)
+  useEffect(() => {
+    let timer: number
+    const arm = (): void => {
+      const ms = IDLE_VOICE_MIN_MS + Math.random() * (IDLE_VOICE_MAX_MS - IDLE_VOICE_MIN_MS)
+      timer = window.setTimeout(() => {
+        if (!startingRef.current) {
+          narrate('p00-idle-1', 'p00-idle-2', 'p00-idle-3')
+        }
+        arm()
+      }, ms)
+    }
+    arm()
+    return () => window.clearTimeout(timer)
+  }, [])
+
   async function start(): Promise<void> {
     if (startingRef.current) return
     startingRef.current = true
+    stopNarration() // 대기 안내가 나오던 중이면 끊는다
+    sfx('press-next') // 누름음 ("시작해요!" 음성은 바로 넘어가서 뺐다)
     setBusy(true)
     setError(null)
     try {

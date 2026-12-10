@@ -33,6 +33,7 @@
  */
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { narrate, sfx } from '../audio/narration'
 import { DevStrip, Screen } from '../components/Screen'
 import { Stage } from '../components/Stage'
 import { useSession } from '../store/session'
@@ -263,6 +264,7 @@ export function P06Capture(): ReactNode {
       setError(detail)
       setPhase('error')
       setFallback({ kind: 'device', message: CAMERA_FALLBACK_MESSAGE, detail })
+      narrate('m02-camera')
     }
 
     async function shoot(session: string, jobId: JobId): Promise<void> {
@@ -286,13 +288,17 @@ export function P06Capture(): ReactNode {
           setPhase('countdown')
           const startedAt = performance.now()
           countStartRef.current = startedAt
+          // 첫 컷은 화면 안내, 2~4번째 컷은 "두 번째 사진!" …
+          narrate(index === 0 ? 'p06-enter' : `p06-shot-${index + 1}`)
           for (let n = CAPTURE_INTERVAL_SEC; n > 0; n--) {
             setCount(n)
+            if (n <= 3) narrate(`p06-count-${n}`) // 셋! 둘! 하나!
             await waitUntil(run, startedAt + (CAPTURE_INTERVAL_SEC - n + 1) * 1000)
             if (run.cancelled) return
           }
 
           setPhase('shutter')
+          sfx('shutter')
           const saved = await window.api.camera.capture({ sessionId: session, index })
           if (run.cancelled) return
           const bytes = await window.api.photo.read(saved.path)
@@ -315,6 +321,7 @@ export function P06Capture(): ReactNode {
         videoRef.current = saveRecording(session, recording)
 
         setPhase('composing')
+        narrate('p06-done')
         setLiveUrl(null)
         // 사진은 이미 다 받았다 — 정지에 실패해도 합성은 계속한다
         await window.api.camera.stopLiveView().catch(() => undefined)

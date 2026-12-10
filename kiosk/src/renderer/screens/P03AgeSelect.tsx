@@ -26,9 +26,10 @@
  *   (P-02a "연결됐어요" 카드가 LINKED_SHOW_MS 뒤 저절로 넘어올 때, 그 카드를 두드리던 터치가 자리가 겹치는 나이 카드에 떨어지는 것 등).
  */
 
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import type { AgeGroup } from '@shared/types'
 import { AGE_GROUPS, ageGroupLabel } from '@shared/jobs'
+import { narrate, sfx, useStopNarrationOnLeave } from '../audio/narration'
 import { BackButton } from '../components/BackButton'
 import { Screen } from '../components/Screen'
 import { Stage } from '../components/Stage'
@@ -110,19 +111,34 @@ function TitleMark(): ReactNode {
   )
 }
 
+/** 나이 카드를 누를 때 읽어 주는 음성 */
+const AGE_VOICE: Record<AgeGroup, string> = {
+  '4': 'p03-age-4',
+  '5': 'p03-age-5',
+  '6+': 'p03-age-6',
+}
+
 export function P03AgeSelect(): ReactNode {
   const ageGroup = useSession((s) => s.session.ageGroup)
   const setAgeGroup = useSession((s) => s.setAgeGroup)
   const next = useSession((s) => s.next)
   const back = useSession((s) => s.back)
 
+  // 화면 안내
+  useStopNarrationOnLeave()
+  useEffect(() => {
+    narrate('p03-enter')
+  }, [])
+
   function pick(group: AgeGroup): void {
     if (justChangedScreen()) return
+    narrate(AGE_VOICE[group])
     setAgeGroup(group)
   }
 
   function goNext(): void {
     if (justChangedScreen() || !ageGroup) return
+    sfx('press-next')
     next() // → P-04
   }
 

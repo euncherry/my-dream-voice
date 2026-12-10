@@ -33,6 +33,7 @@
  */
 
 import { useEffect, useState, type ReactNode } from 'react'
+import { narrate, sfx, useStopNarrationOnLeave } from '../audio/narration'
 import type { KioskMode } from '@shared/types'
 import { BackButton } from '../components/BackButton'
 import { Blob } from '../components/Blob'
@@ -131,6 +132,12 @@ export function P01ModeSelect(): ReactNode {
   /** 마감일 때 B 카드를 누르면 뜨는 확인 창 */
   const [confirmOpen, setConfirmOpen] = useState(false)
 
+  // 화면 안내 — 화면을 떠나면 끊긴다
+  useStopNarrationOnLeave()
+  useEffect(() => {
+    narrate('p01-enter')
+  }, [])
+
   useEffect(() => {
     let cancelled = false
     window.api.print
@@ -156,6 +163,7 @@ export function P01ModeSelect(): ReactNode {
   }
 
   function go(mode: KioskMode): void {
+    sfx('press-next') // 카드 이름 음성 대신 누름음 (바로 넘어가서)
     setMode(mode)
     next() // A → P-04 · B → P-02
   }

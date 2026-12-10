@@ -140,6 +140,11 @@ export function playClip(
   return { done, stop }
 }
 
+/** 녹음 중 잠금이 켜져 있나 — 클립 말고 직접 소리를 내는 곳(효과음 미리 불러 둔 것)이 확인한다 */
+export function clipsMuted(): boolean {
+  return muted
+}
+
 /** 재생 중인 것을 모두 멈춘다 (화면을 떠날 때 · 녹음 시작 전) */
 export function stopClips(): void {
   for (const stop of [...stoppers]) stop()

@@ -18,6 +18,7 @@
  */
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { narrate, useStopNarrationOnLeave } from '../audio/narration'
 import { PlaceholderTag } from '../components/Screen'
 import { useSession } from '../store/session'
 import { DONE_MODAL_SEC } from '@shared/constants'
@@ -38,6 +39,12 @@ function DoneCountdown(): ReactNode {
   /** 그 메일을 실제로 보냈나 — 보냈으면 지난 일로 · 세 번 다 실패했으면 "보내 드려요"(다시 보내기로 나중에 간다 · 2026-12-08) */
   const mailSent = useSession((s) => s.session.reportSend?.status === 'sent')
   const [left, setLeft] = useState(DONE_MODAL_SEC)
+
+  useStopNarrationOnLeave()
+  // 안내 음성 — "사진이 나왔어요!"가 화면에 뜨는 보통의 경우에만 (인쇄 실패 · 메일 안내는 말하지 않는다)
+  useEffect(() => {
+    if (!printFailed && !photoByMail) narrate('m03-done')
+  }, [printFailed, photoByMail])
   /** endSession은 한 번만 — StrictMode · 재렌더로 effect가 다시 돌아도 두 번 부르지 않는다 */
   const ended = useRef(false)
 

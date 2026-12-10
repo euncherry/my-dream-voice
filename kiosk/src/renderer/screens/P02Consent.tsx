@@ -29,6 +29,7 @@
  */
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { narrate, sfx, useStopNarrationOnLeave } from '../audio/narration'
 import { TAP_GUARD_MS } from '@shared/constants'
 import type { Consents } from '@shared/types'
 import { BackButton } from '../components/BackButton'
@@ -147,14 +148,22 @@ export function P02Consent(): ReactNode {
   }, [])
   const showWarn = warnCount > 0 && !allChecked
 
+  // 화면 안내 (뒤로 돌아와 다시 열려도 한 번 더 말한다)
+  useStopNarrationOnLeave()
+  useEffect(() => {
+    narrate('p02-enter')
+  }, [])
+
   function showDoc(next: DocId | null): void {
     if (justChangedScreen() || docJustChanged()) return
     docChangedAt.current = performance.now()
+    if (next) sfx('press-detail')
     setDoc(next)
   }
 
   function toggle(key: ConsentKey): void {
     if (justChangedScreen() || docJustChanged()) return
+    if (!checked[key]) sfx('consent-check') // 체크할 때만 — 해제할 때는 소리 없음
     setChecked((c) => ({ ...c, [key]: !c[key] }))
   }
 
@@ -163,8 +172,10 @@ export function P02Consent(): ReactNode {
     if (justChangedScreen() || docJustChanged()) return
     if (!allChecked) {
       setWarnCount((n) => n + 1)
+      narrate('p02-warn')
       return
     }
+    sfx('press-next')
     setConsents({ guardian: true, voice: true, photo: true })
     next() // → P-02a
   }

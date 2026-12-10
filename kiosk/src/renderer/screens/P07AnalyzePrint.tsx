@@ -36,6 +36,7 @@
  */
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { narrate } from '../audio/narration'
 import { DevStrip, Placeholder, PlaceholderTag, Screen } from '../components/Screen'
 import { ReportPreview } from '../report/ReportPreview'
 import { positiveMessageFor } from '../report/copy'
@@ -146,6 +147,7 @@ async function runPrint(
   } catch (e) {
     if (!w.alive()) return
     // M-02를 먼저 띄우고 상태를 바꾼다 — "failed인데 M-02가 없다"는 곧 사용자가 [확인]으로 닫았다는 뜻이 된다
+    narrate('m02-print')
     useSession.getState().setFallback({
       kind: 'print',
       message: PRINT_FAIL_MESSAGE,
@@ -267,6 +269,8 @@ async function runPipeline(sessionId: string): Promise<void> {
   const first = await analyzeOnce(session, sessionId, ageGroup, job)
   if (!w.alive()) return
   if (first) {
+    // 분석이 끝났다 — 메일 안내 뒤에 인쇄 안내 (하루 한도로 인쇄를 건너뛰면 메일 안내만)
+    narrate(...(byMail ? ['p07-report-mail'] : ['p07-report-mail', 'p07-printing']))
     await finishAnalysis(w, session, sessionId, ageGroup, job, first)
     // 손님이 바뀌었으면(개발용 화면 이동 등) 인쇄하지 않는다
     if (!w.alive()) return
@@ -281,16 +285,19 @@ async function runPipeline(sessionId: string): Promise<void> {
     await finishAnalysis(w, session, sessionId, ageGroup, job, again)
     if (!w.alive()) return
     if (again) {
+      narrate('p07-report-mail')
       w.patch({ print: { status: 'skipped' } })
       return
     }
     console.warn('[P-07] 분석이 두 번 다 실패 — 메일이 안 나가 한도를 넘겨 인쇄한다')
+    narrate('p07-printing')
     w.patch({ photoByMail: false })
     await runPrint(w, sessionId, session.composedPhoto)
     return
   }
   // 분석 실패 — 사진은 먼저 뽑고, 그동안 한 번 더 분석한다 (2026-12-04 사용자 확정)
   console.warn('[P-07] 분석 실패 — 인쇄하면서 한 번 더 분석한다')
+  narrate('p07-printing')
   await Promise.all([
     runPrint(w, sessionId, session.composedPhoto),
     analyzeOnce(session, sessionId, ageGroup, job).then((again) =>
@@ -439,6 +446,9 @@ export function P07AnalyzePrint(): ReactNode {
     startedFor.current = sessionId
     const current = useSession.getState().session
     if (current.analysis || current.print) return
+    // 화면 안내 — A: "멋진 ○○이 되었어요!"(뒤에 인쇄 안내가 이어진다) · B: "목소리를 살펴보고 있어요"
+    if (current.mode === 'B') narrate('p07-analyzing')
+    else if (current.job) narrate(`p07-a-${current.job}`, 'p07-printing')
     void runPipeline(sessionId)
   }, [ready, sessionId])
 
