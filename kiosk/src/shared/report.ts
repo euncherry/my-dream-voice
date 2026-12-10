@@ -84,6 +84,9 @@ export interface ReportSoundItem {
 }
 
 /** 앞부분 — P-07 미리보기에는 이것만 나온다 (결과를 모르고도 만들 수 있다) */
+/** 1쪽 머리 맨 위 작은 글자 — PDF와 P-07 미리보기가 같이 쓴다 */
+export const REPORT_BRAND = 'MY DREAM VOICE'
+
 export interface ReportFront {
   job: JobId
   title: string
@@ -197,6 +200,11 @@ function dateLabel(createdAt: string): string {
   return `${date.getFullYear()}.${p(date.getMonth() + 1)}.${p(date.getDate())}`
 }
 
+/** 마무리 장면 문장 (리포트 2쪽 끝) — 직업만으로 정해진다. P-07 A모드 화면에도 쓴다 (2026-12-09 — 직업 칭찬 · 목소리 이야기 없음) */
+export function reportClosing(job: JobId): string {
+  return JOB_COPY[job].closing
+}
+
 export function buildReportFront(input: Omit<ReportInput, 'sounds'>): ReportFront {
   const { ageGroup, job } = input
   const copy = JOB_COPY[job]
@@ -255,7 +263,7 @@ export function buildReport(input: ReportInput): ReportContent {
 
   const content: ReportContent = {
     ...buildReportFront(input),
-    brand: 'MY DREAM VOICE',
+    brand: REPORT_BRAND,
     guardianTitle: '보호자님께',
     observation: {
       title: '오늘의 관찰 결과',

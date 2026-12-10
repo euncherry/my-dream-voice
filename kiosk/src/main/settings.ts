@@ -128,16 +128,39 @@ export async function takePaperSheet(): Promise<void> {
   await saveSettings({ paperLeft: paperLeft - 1 })
 }
 
+/**
+ * 개발 실행에서 개발용 띠가 넣은 가짜 "오늘 인쇄 장수" (2026-12-09) — 마감 화면 · 흐름 확인용.
+ * 메모리에만 둔다 — settings.json의 진짜 장수는 건드리지 않고, 앱을 다시 켜면 사라진다.
+ * 설치판은 ipc.ts가 막는다.
+ */
+let devPrintedToday: number | undefined
+
+export function setDevPrintedToday(value: number | null): DailyPrintStatus {
+  if (value === null) {
+    devPrintedToday = undefined
+  } else {
+    const n = Math.round(Number(value))
+    devPrintedToday = Number.isFinite(n) ? Math.min(PAPER_ROLL_SHEETS, Math.max(0, n)) : undefined
+  }
+  return dailyPrintStatus()
+}
+
 /** 오늘 인쇄한 손님 네컷 수 · 한도 (2026-12-08) — 저장된 날짜가 오늘이 아니면 0장 */
 export function dailyPrintStatus(): DailyPrintStatus {
   const day = localDay()
-  const printed = current.printDay === day ? current.printedToday : 0
+  const fake = devPrintedToday !== undefined
+  const printed = fake ? (devPrintedToday as number) : current.printDay === day ? current.printedToday : 0
   const limit = current.dailyPrintLimit
-  return { day, printed, limit, reached: printed >= limit }
+  return { day, printed, limit, reached: printed >= limit, ...(fake ? { fake: true } : {}) }
 }
 
 /** 손님 네컷 1장 — 인쇄 요청이 성공했을 때만 (print.ts). 한도를 넘어도 센다 (분석이 실패해 넘겨 인쇄하는 경우) */
 export async function countCustomerPrint(): Promise<void> {
+  // 가짜 장수를 넣어 둔 동안은 가짜 장수에 더한다 — 진짜 장수(settings.json)는 그대로
+  if (devPrintedToday !== undefined) {
+    devPrintedToday += 1
+    return
+  }
   const { day, printed } = dailyPrintStatus()
   await saveSettings({ printDay: day, printedToday: printed + 1 })
 }

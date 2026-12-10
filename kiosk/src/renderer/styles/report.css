@@ -1343,3 +1343,92 @@ mark[data-tone='s'] {
   font-weight: 700;
   color: var(--navy);
 }
+
+/* ────────────────────────────────────────────────
+   P-07 리포트 미리보기 (2026-12-09 · report/reportMain.tsx #preview=…)
+   PDF 1쪽과 같은 틀을 P-07의 iframe 안에 그린다 — 쪽 높이를 A4로 늘리지 않고 ③ 빈 카드에서 끝낸다.
+   ③ 빈 카드에는 글자가 없다 — 칸 수 · 크기는 고정 (관찰 결과에 따라 모양이 달라지지 않게)
+   ──────────────────────────────────────────────── */
+html.report-preview,
+html.report-preview body {
+  background: transparent;
+  overflow: hidden;
+}
+
+.page--preview {
+  min-height: 0;
+  padding-bottom: 8mm;
+}
+
+.page--preview main {
+  justify-content: flex-start;
+}
+
+.ghost__title {
+  width: 52mm;
+  height: 6mm;
+  margin: 0.5mm 0 3.4mm 7mm;
+  border-radius: 3mm;
+  background: var(--row);
+}
+
+.ghost__row {
+  display: flex;
+  align-items: center;
+  gap: 3.2mm;
+  height: 17mm;
+  padding: 0 3.6mm;
+  border-radius: 4.5mm;
+  background: var(--r-bg);
+}
+
+.ghost__row[data-tone=s] {
+  background: var(--s-bg);
+}
+
+.ghost__tile {
+  flex: none;
+  width: 10mm;
+  height: 10mm;
+  border-radius: 2.6mm;
+  background: var(--paper);
+}
+
+.ghost__bar {
+  flex: 1;
+  height: 4mm;
+  border-radius: 2mm;
+  background: var(--r-text);
+  opacity: 0.55;
+}
+
+.ghost__row[data-tone=s] .ghost__bar {
+  background: var(--s-text);
+}
+
+.ghost__line {
+  width: 70%;
+  height: 3.6mm;
+  margin-top: 3mm;
+  border-radius: 1.8mm;
+  background: var(--row);
+}
+
+/* ────────────────────────────────────────────────
+   P-07 A모드 마무리 장면 (2026-12-09 · report/reportMain.tsx #closing=…)
+   2쪽 끝 장면만 그린다 — 높이는 남은 자리 대신 고정 (P-07 칸 비율 648:166에 맞춤)
+   ──────────────────────────────────────────────── */
+.page--closing {
+  min-height: 0;
+  background: none;
+}
+
+.page--closing main {
+  margin-top: 0;
+}
+
+.page--closing .closing {
+  flex: none;
+  height: 47mm;
+  box-shadow: none;
+}

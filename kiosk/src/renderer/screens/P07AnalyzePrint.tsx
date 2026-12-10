@@ -5,13 +5,13 @@
  * 구성 스케치: docs/user-flow/wf/p07-result-a.svg · p07-result-b-analyzing.svg · p07-result-b.svg
  * (v1의 P-07[분석 중] · P-08[결과] · P-09[인쇄] · P-10[QR 제공]을 한 화면으로 합쳤다. QR은 없다)
  *
- * 화면 구성
- *   ① 진행도 — B: 분석 중 → 프린트 중 / A: 프린트 중
- *   ② 촬영 장면 영상 — 도착 즉시 반복 재생 (거울처럼 좌우 반전 · 소리 없음)
- *   ③ A: SD 캐릭터 + 한 줄 긍정 문구 (직업 · 사진 칭찬 — 목소리 칭찬 금지)
- *      B: 분석 중 연출 → 분석이 끝나면 리포트 미리보기 (관찰 결과는 가린다)
- *   ④ 메일 안내 (B만 · QR 없음)
- *   ⑤ 사진 나오는 곳 안내
+ * 화면 구성 (2026-12-09 사용자 시안 「사진이 나왔어요!」 — 하늘 배경 · 제목 · 흰 카드 · 아래 안내)
+ *   제목 — 지금 하는 일(목소리를 살펴보고 / 사진을 뽑고 있어요) → 끝나면 "사진이 나왔어요!"
+ *   흰 카드 왼쪽  ② 촬영 장면 영상 — 도착 즉시 반복 재생 (거울처럼 좌우 반전 · 소리 없음)
+ *   흰 카드 오른쪽 ③ A: SD 캐릭터 + 한 줄 긍정 문구 (직업 · 사진 칭찬 — 목소리 칭찬 금지)
+ *                    B: 분석 중 연출 → 분석이 끝나면 리포트 미리보기 = PDF 1쪽과 같은 틀(머리 · ① · ②)
+ *                       ② 아래쪽부터 흐리게 덮고 자물쇠 + ④ 메일 안내 (report/ReportPreview.tsx — 관찰 결과는 아예 넘기지 않는다)
+ *   아래          ⑤ 사진 나오는 곳 안내(↓) + ① 진행도 → 끝나면 M-03 카운트다운 (4초 뒤 "N초 뒤 처음 화면으로 돌아가요" — screens/M03Done.tsx)
  *   [뒤로] 없음
  *
  * 동작 — 한 세션에 한 번만 돈다 (runPipeline)
@@ -23,7 +23,7 @@
  *            (photoByMail · print.status = 'skipped' — 네컷은 원래대로 서버로 가서 메일에 붙는다).
  *            분석이 두 번 다 실패하면 메일이 안 나가므로 한도를 넘겨도 인쇄한다. 전송만 실패하면 인쇄하지 않는다(다시 보내기).
  *   인쇄 실패만 M-02[오류·폴백 안내]를 띄운다. [확인]으로 닫히면 완료로 넘어간다
- *   완료: 인쇄가 끝나고 (B) 분석 · 전송까지 끝나면(성공이든 실패든) M-03[완료 안내]
+ *   완료: 인쇄가 끝나고 (B) 분석 · 전송까지 끝나면(성공이든 실패든) M-03[완료 안내] — 2026-12-09부터 창이 아니라 이 화면 안
  *         — 먼저 띄우면 리포트 데이터가 나가기 전에 세션이 지워진다
  *
  * 진행 상태는 세션 스토어(session.analysis · reportSend · print)가 단일 소스이고, 화면은 그것을 그린다.
@@ -32,13 +32,22 @@
  *    분석 실패 · 전송 실패도 화면에 쓰지 않는다 (아이가 할 수 있는 일이 없다 — SPEC §6-1).
  * ⚠️ 분석 · PDF · 인쇄 · 서버 통신 · 파일 읽기는 전부 메인(window.api)이 한다 (CLAUDE.md 금지사항 2).
  * 분석은 실제(main/analysis.ts — 사이드카)이고, 서버는 설치판이면 설정 파일의 진짜 서버 · 개발 실행이면 가짜 서버(mock)로 시작한다 (2026-12-03).
- * ⚠️ 색 · 글꼴 · 배치는 임시 — 피그마 디자인이 오면 입힌다. 문구 · 아트 미확정 자리는 PLACEHOLDER.
+ * 🎨 2026-12-09 시안(끝난 모습 한 장)을 입혔다 — 진행 중 제목 · 분석 중 캐릭터 · 진행도 모양은 같은 꼴로 만든 것 (시안 없음).
  */
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { DevStrip, Placeholder, PlaceholderTag, Screen } from '../components/Screen'
+import { Stage } from '../components/Stage'
 import { ReportPreview } from '../report/ReportPreview'
-import { positiveMessageFor } from '../report/copy'
+import { ReportClosing } from '../report/ReportClosing'
+import { DoneCountdown } from './M03Done'
+import skyUrl from '../assets/bg/sky.webp'
+import logoEnUrl from '../assets/brand/logo-en.png'
+import cloudFrontUrl from '../assets/deco/cloud-front.webp'
+import starYellowUrl from '../assets/deco/star-yellow.png'
+import astronautThumbsUrl from '../assets/characters/astronaut-thumbsup.webp'
+import printerArt from '../assets/deco/printer.webp'
+import astronautMicUrl from '../assets/characters/astronaut-mic.webp'
 import { useSession } from '../store/session'
 import { PRINT_REQUEST_TIMEOUT_MS, PRINT_WAIT_MS } from '@shared/constants'
 import { targetLinesFor } from '@shared/jobs'
@@ -379,39 +388,164 @@ function CaptureVideo({ path }: { path: string | undefined }): ReactNode {
   )
 }
 
-/** ③ SD 캐릭터 자리 + 말풍선. 말풍선 글이 없으면 캐릭터 자리만 */
+/** "나왔어요" 같은 한 낱말 밑에 깔리는 분홍 붓질 — P-03 · P-04 제목과 같은 그림 */
+function TitleMark(): ReactNode {
+  return (
+    <svg className="p07-title__mark" viewBox="0 0 290 56" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+      <path d="M7 31C8 18 17 9 32 8L262 2c14-.5 23 6 23 17 0 13-9 24-22 25L150 45 44 52C20 53 6 45 7 31Z" />
+    </svg>
+  )
+}
+
+/** 제목 — em 낱말에 분홍 붓질 */
+function Title({ before, em, after }: { before: string; em: string; after: string }): ReactNode {
+  return (
+    <h1 className="p07-title">
+      {before}
+      <span className="p07-title__em">
+        <TitleMark />
+        <span className="p07-title__text">{em}</span>
+      </span>
+      {after}
+    </h1>
+  )
+}
+
+/** 오른쪽 칸 — 캐릭터 + 말풍선 (A모드 · 분석 중 · 분석 실패) */
 function Buddy({
   art,
   main,
   sub,
   tag,
+  busy,
 }: {
-  /** 캐릭터 아트 자리 라벨 (아트 미확정) */
   art: string
   main?: string
   sub?: string
   /** 미확정 문구 표시 */
   tag?: string
+  /** 점 세 개가 통통 — 기다리는 중 */
+  busy?: boolean
 }): ReactNode {
   return (
     <div className={main ? 'p07-buddy' : 'p07-buddy p07-buddy--solo'}>
-      <div className="p07-buddy__char">
-        <Placeholder label={art} />
-      </div>
       {main && (
         <div className="p07-bubble">
           <p className="p07-bubble__main">{main}</p>
           {sub && <p className="p07-bubble__sub">{sub}</p>}
+          {busy && (
+            <span className="p07-dots" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </span>
+          )}
           {tag && <PlaceholderTag label={tag} />}
         </div>
       )}
+      <img className="p07-buddy__char" src={art} alt="" draggable={false} />
     </div>
+  )
+}
+
+/**
+ * A모드 오른쪽 칸 — 위: 프린터 입에서 네컷이 미끄러져 나온다 · 아래: 리포트 마지막 장면의 작은 판(직업별) (2026-12-09 사용자)
+ *   (같은 날 한때 아래는 엄지 캐릭터 + 긍정 문구 말풍선 → 사용자 "보고서 마지막 영역을 작은 버전으로 · 직업별로")
+ * 사진은 P-06이 만든 합성본(fourcut.png) — 인쇄되는 그 사진이다. 화면에만 띄우고 어디로도 보내지 않는다.
+ * 뽑는 중에는 7초에 걸쳐 내려오고(실제 인쇄 약 8초), 다 뽑으면 반짝이 + 살짝 튀어 오른다.
+ */
+function PhotoOut({
+  path,
+  printed,
+  job,
+}: {
+  path: string | undefined
+  /** 다 뽑았다 (M-03 — 「사진이 나왔어요!」) */
+  printed: boolean
+  job: JobId
+}): ReactNode {
+  const [url, setUrl] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!path) return
+    let cancelled = false
+    let objectUrl: string | null = null
+    window.api.photo
+      .read(path)
+      .then((bytes) => {
+        if (cancelled) return
+        objectUrl = URL.createObjectURL(new Blob([bytes], { type: 'image/png' }))
+        setUrl(objectUrl)
+      })
+      .catch(() => undefined) // 못 읽으면 입구만 남긴다 — 인쇄는 그대로 간다
+    return () => {
+      cancelled = true
+      setUrl(null)
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    }
+  }, [path])
+
+  return (
+    <div className="p07-snap" data-state={printed ? 'done' : 'printing'}>
+      <div className="p07-snap__tray">
+        {/* 프린터 — 사용자가 준 그림 (2026-12-09 · 아래 짙은 입에서 사진이 나온다 — 입 자리는 p07.css와 맞춘다) */}
+        <img className="p07-printer" src={printerArt} alt="" aria-hidden="true" draggable={false} />
+        <div className="p07-snap__window">
+          {url && <img className="p07-snap__photo" src={url} alt="오늘 찍은 네컷 사진" draggable={false} />}
+        </div>
+        {printed && (
+          <span className="p07-snap__sparkles" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+            <i />
+          </span>
+        )}
+      </div>
+      <div className="p07-snap__cheer">
+        <ReportClosing job={job} width={CLOSING_WIDTH} />
+      </div>
+    </div>
+  )
+}
+
+/** 아래 안내의 빨간 화살표 (시안) */
+function DownArrow(): ReactNode {
+  return (
+    <svg className="p07-out__arrow" viewBox="0 0 100 104" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id="p07-arrow-grad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#ff8a73" />
+          <stop offset="1" stopColor="#f0482c" />
+        </linearGradient>
+      </defs>
+      <path
+        d="M34 8a8 8 0 0 1 8-8h16a8 8 0 0 1 8 8v38h18c7 0 10 8 5 13L56 96a8 8 0 0 1-12 0L11 59c-5-5-2-13 5-13h18z"
+        fill="url(#p07-arrow-grad)"
+      />
+      <path d="M41 9h9v40h-9z" fill="#fff" opacity="0.35" />
+    </svg>
+  )
+}
+
+/** 메일 봉투 — 사진을 메일로 보낼 때 (하루 인쇄 한도) */
+function MailIcon(): ReactNode {
+  return (
+    <svg className="p07-out__mail" viewBox="0 0 96 70" aria-hidden="true" focusable="false">
+      <rect x="3" y="3" width="90" height="64" rx="12" fill="#fff" stroke="#bcd8f1" strokeWidth="4" />
+      <path d="M8 10l40 30 40-30" fill="#4aa8ff" stroke="#2f8be8" strokeWidth="4" strokeLinejoin="round" />
+    </svg>
   )
 }
 
 // ────────────────────────────────────────────────────────────
 // 화면
 // ────────────────────────────────────────────────────────────
+
+/** 오른쪽 리포트 미리보기 칸의 폭 (1920 도화지 px) — p07.css .p07-side 폭과 같게 */
+const REPORT_WIDTH = 700
+/** A모드 마무리 장면 폭 — 오른쪽 칸(700)에서 양옆 여백 26씩 */
+const CLOSING_WIDTH = 648
 
 export function P07AnalyzePrint(): ReactNode {
   const session = useSession((s) => s.session)
@@ -442,7 +576,7 @@ export function P07AnalyzePrint(): ReactNode {
     void runPipeline(sessionId)
   }, [ready, sessionId])
 
-  // ── 완료 → M-03[완료 안내] ──
+  // ── 완료 → M-03[완료 안내] (2026-12-09부터 이 화면 안 — 제목이 바뀌고 아래에 카운트다운) ──
   // 인쇄: 끝났고(done), 실패했으면 M-02가 [확인]으로 닫힌 뒤 — M-02와 M-03이 겹치지 않는다
   const printSettled =
     (print?.status === 'done' || print?.status === 'failed' || print?.status === 'skipped') && fallback === null
@@ -474,6 +608,7 @@ export function P07AnalyzePrint(): ReactNode {
     )
   }
 
+  const done = doneOpen
   // ① 진행도 — 지금 단계 강조 · 끝난 단계는 완료 표시
   // 분석이 실패해도 화면에는 실패라고 쓰지 않는다 — 끝난 단계로만 표시한다
   const analysisEnded = analysis?.status === 'done' || analysis?.status === 'failed'
@@ -486,107 +621,138 @@ export function P07AnalyzePrint(): ReactNode {
   const mailStep: StepState = mailEnded ? 'done' : reportSend || analysis?.status === 'done' ? 'active' : 'todo'
   /** 보내기에 성공했으면 지난 일로 쓴다 — "메일로 보냈어요!" (2026-12-08 사용자). 실패면 "보내 드려요" 그대로 */
   const mailSent = reportSend?.status === 'sent'
-  const outText = mailSent
-    ? '메일로 보냈어요!'
-    : reportSend?.status === 'failed'
-      ? '오늘 사진은 보호자님 메일로 보내 드려요'
-      : '사진을 보호자님 메일로 보내고 있어요'
+  const printFailed = print?.status === 'failed'
+
+  // 제목 — 지금 하는 일 → 끝나면 "사진이 나왔어요!" (2026-12-09 시안 · 진행 중 제목은 임시 문구 · 끝난 제목은 느낌표까지 분홍 붓질 — 같은 날 사용자)
+  const title = done
+    ? printFailed
+      ? { before: '오늘 체험 ', em: '끝!', after: '' }
+      : byMail
+        ? mailSent
+          ? { before: '메일로 ', em: '보냈어요!', after: '' }
+          : { before: '사진은 메일로 ', em: '보내 드려요!', after: '' }
+        : { before: '사진이 ', em: '나왔어요!', after: '' }
+    : isB && !analysisEnded
+      ? { before: '', em: '목소리', after: '를 살펴보고 있어요' }
+      : byMail
+        ? { before: '사진을 ', em: '메일', after: '로 보내고 있어요' }
+        : { before: '사진을 ', em: '뽑고', after: ' 있어요' }
+
+  // 아래 안내 — 사진 나오는 곳 (하루 한도면 메일 — 제목과 같은 말을 되풀이하지 않는다 · 끝난 뒤 두 줄은 예전 M-03 창의 아랫줄 · 임시 문구)
+  const outText = byMail
+    ? mailSent
+      ? '보호자님 메일함을 확인해 주세요'
+      : reportSend?.status === 'failed'
+        ? '조금 늦게 도착할 수 있어요'
+        : '오늘 사진은 보호자님 메일로 가요'
+    : done
+      ? '아래에서 사진을 가져가세요'
+      : '사진은 아래에서 나와요'
+
+  // 자물쇠 아래 문구 — 예전 ④ 메일 안내를 여기로 옮겼다 (2026-12-09)
+  const lockText = byMail ? (
+    mailSent ? (
+      <>
+        사진과 자세한 리포트를
+        <br />
+        보호자님 메일로 보냈어요
+      </>
+    ) : (
+      <>
+        사진과 자세한 리포트는
+        <br />
+        보호자님 메일로 보내 드려요
+      </>
+    )
+  ) : (
+    <>
+      자세한 리포트는
+      <br />
+      보호자님 메일로 보내 드려요
+    </>
+  )
 
   return (
-    <Screen
-      id="P-07"
-      note={isB ? 'B — 분석 → 전송(뒤에서) → 인쇄' : 'A — 인쇄만'}
-    >
+    <Screen id="P-07" designed>
       <div className="p07">
-        <div className="p07-top">
-          <ol className="p07-progress" aria-label="진행도">
-            {isB && (
-              <>
-                <Step state={analysisStep} label={analysisEnded ? '분석 완료' : '분석 중'} />
-                <li className="p07-progress__arrow" aria-hidden="true">
-                  →
-                </li>
-              </>
-            )}
-            {/* "프린트 완료"는 스케치에 없다 — "분석 완료"에 맞춘 임시 문구 · 메일 단계 문구도 임시 (2026-12-08) */}
-            {byMail ? (
-              <Step state={mailStep} label={mailStep === 'done' ? '메일 보내기 완료' : '메일 보내는 중'} />
-            ) : (
-              <Step state={printStep} label={printStep === 'done' ? '프린트 완료' : '프린트 중'} />
-            )}
-          </ol>
-          {printMode === 'fake' && <PlaceholderTag label="가짜 인쇄 — 종이를 쓰지 않습니다" />}
-        </div>
+        <Stage background={skyUrl}>
+          <img className="p07-logo" src={logoEnUrl} alt="MY DREAM VOICE" draggable={false} />
+          <img className="p07-star" src={starYellowUrl} alt="" draggable={false} />
+          <img className="p07-cloud p07-cloud--left" src={cloudFrontUrl} alt="" draggable={false} />
+          <img className="p07-cloud p07-cloud--right" src={cloudFrontUrl} alt="" draggable={false} />
 
-        <div className="p07-main">
-          <div className="p07-col">
+          <Title {...title} />
+
+          {/* 흰 카드 — 왼쪽 촬영 장면 영상 · 오른쪽 리포트 미리보기(B) / 캐릭터 + 긍정 문구(A) */}
+          <div className="p07-card">
             <CaptureVideo path={session.captureVideo} />
 
-            {byMail ? (
-              // 하루 인쇄 한도 — 사진은 메일로 (2026-12-08 · 임시 문구)
-              <div className="p07-out">
-                <p className="p07-out__text">{outText}</p>
-                <PlaceholderTag label="문구 미확정" />
-              </div>
+            <div className="p07-side">
+              {!isB ? (
+                // A모드 — 위: 지금 뽑는 네컷 · 아래: 캐릭터 + 긍정 문구 (2026-12-09 사용자 "영역 2개로 · 위에는 나오는 사진")
+                // 말하기가 없다. 목소리를 칭찬하지 않는다: 문구는 copy.ts가 주는 직업 · 사진 칭찬만 쓴다
+                <PhotoOut path={session.composedPhoto} printed={done} job={job} />
+              ) : analysis?.status === 'done' && ageGroup ? (
+                <ReportPreview
+                  ageGroup={ageGroup}
+                  job={job}
+                  createdAt={session.createdAt}
+                  width={REPORT_WIDTH}
+                  lockText={lockText}
+                />
+              ) : analysisEnded ? (
+                // 분석 실패 — 미리보기 · 메일 안내 없이 캐릭터만 남긴다. 실패했다는 말을 화면에 쓰지 않는다 (2026-12-06)
+                <Buddy art={astronautThumbsUrl} />
+              ) : (
+                <Buddy
+                  art={astronautMicUrl}
+                  main="리포트를 만들고 있어요"
+                  sub="조금만 기다려 주세요"
+                  tag="문구 미확정"
+                  busy
+                />
+              )}
+            </div>
+          </div>
+
+          {/* 아래 — 사진 나오는 곳 · 끝나면 카운트다운 */}
+          <div className="p07-out" data-done={done ? 'true' : 'false'}>
+            {printFailed && done ? (
+              // TODO: 인쇄가 실패했을 때의 완료 문구는 문서에 없다 — 정해지면 넣는다
+              <PlaceholderTag label="인쇄 실패 때 완료 문구 미확정" />
             ) : (
-              <div className="p07-out">
-                <svg className="p07-out__arrow" viewBox="0 0 140 155" aria-hidden="true">
-                  <path d="M45 0h50v75h45l-70 80l-70-80h45z" />
-                </svg>
-                <p className="p07-out__text">사진은 아래에서 나와요</p>
-                <PlaceholderTag label="문구 미확정" />
-              </div>
+              <p className="p07-out__line">
+                {byMail ? <MailIcon /> : <DownArrow />}
+                <span className="p07-out__text">{outText}</span>
+              </p>
+            )}
+            {done ? (
+              <DoneCountdown className="p07-out__note" />
+            ) : (
+              <ol className="p07-progress" aria-label="진행도">
+                {isB && <Step state={analysisStep} label={analysisEnded ? '분석 완료' : '분석 중'} />}
+                {/* 진행 문구는 임시 (2026-12-08 메일 단계 포함) */}
+                {byMail ? (
+                  <Step state={mailStep} label={mailStep === 'done' ? '메일 보내기 완료' : '메일 보내는 중'} />
+                ) : (
+                  <Step state={printStep} label={printStep === 'done' ? '프린트 완료' : '프린트 중'} />
+                )}
+              </ol>
             )}
           </div>
 
-          <div className="p07-col">
-            {!isB ? (
-              // A모드 — 말하기가 없다. 목소리를 칭찬하지 않는다: 문구는 copy.ts가 주는 직업 · 사진 칭찬만 쓴다
-              <Buddy
-                art="SD 캐릭터 — 긍정적인 모습"
-                main={positiveMessageFor(job).text}
-                tag="긍정 문구 세트 미확정"
-              />
-            ) : analysis?.status === 'done' && ageGroup ? (
-              <ReportPreview ageGroup={ageGroup} job={job} createdAt={session.createdAt} />
-            ) : analysisEnded ? (
-              // 분석 실패 — 미리보기 없이 캐릭터 자리만 남긴다. 실패했다는 말을 화면에 쓰지 않는다
-              <Buddy art="SD 캐릭터 — 긍정적인 모습" />
-            ) : (
-              <Buddy
-                art="SD 캐릭터 — 분석 중 연출"
-                main="목소리를 살펴보고 있어요"
-                sub="끝나면 미리보기가 나와요"
-                tag="문구 미확정"
-              />
-            )}
-
-            {/* 분석이 두 번 다 실패하면 보내지 않으므로(2026-12-04) 메일 안내도 띄우지 않는다 — 실패했다는 말은 쓰지 않는다 (2026-12-06) */}
-            {isB && analysis?.status !== 'failed' && (
-              <div className="p07-mail">
-                <p className="p07-mail__text">
-                  {byMail
-                    ? mailSent
-                      ? '사진과 자세한 리포트를 보호자님 메일로 보냈어요'
-                      : '사진과 자세한 리포트는 보호자님 메일로 보내 드려요'
-                    : '자세한 리포트는 보호자님 메일로 보내 드려요'}
-                </p>
-                <PlaceholderTag label="메일 그림 · 문구 미확정" />
-              </div>
-            )}
+          <div className="p07-dev">
+            <DevStrip label="P-07 진행 상태">
+              <span>분석 {isB ? (analysis?.status ?? '—') : '없음(A)'}</span>
+              <span>전송 {isB ? (reportSend?.status ?? '—') : '없음(A)'}</span>
+              <span>
+                인쇄 {print?.status ?? '—'} ({printMode === 'fake' ? '가짜' : '실제'}){byMail ? ' · 하루 한도 — 사진은 메일로' : ''}
+              </span>
+              {isB && <span>MOCK 시나리오 {mockScenario}</span>}
+              {done && <span>M-03 완료</span>}
+            </DevStrip>
           </div>
-        </div>
-
-        <div className="p07-dev">
-          <DevStrip label="P-07 진행 상태">
-            <span>분석 {isB ? (analysis?.status ?? '—') : '없음(A)'}</span>
-            <span>전송 {isB ? (reportSend?.status ?? '—') : '없음(A)'}</span>
-            <span>
-              인쇄 {print?.status ?? '—'} ({printMode === 'fake' ? '가짜' : '실제'}){byMail ? ' · 하루 한도 — 사진은 메일로' : ''}
-            </span>
-            {isB && <span>MOCK 시나리오 {mockScenario}</span>}
-          </DevStrip>
-        </div>
+        </Stage>
       </div>
     </Screen>
   )

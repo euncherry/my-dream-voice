@@ -25,9 +25,10 @@
  *   전에 있던 두 가지를 화면에서 뺐다 —
  *     · A 안내("사진과 촬영 영상은 이 기기에서만 쓰고 체험이 끝나면 지워요 · 보호자와 함께 이용해 주세요")
  *     · B의 받는 방법("보호자 메일로 목소리 리포트 (카카오 로그인 또는 이메일 입력)")
- * 하루 인쇄 한도 (2026-12-08 · SPEC 12-08 마감 안내 "1안") — 오늘 손님 네컷 인쇄가 한도(기본 100장 · D-02)에 닿으면
- *   A 카드를 빼고 B 카드 하나를 가운데에 둔다 · 제목이 마감 안내로 바뀌고 그 아래 노란 띠 · B 카드에 "메일로 받기" 배지.
- *   B 카드를 누르면 확인 창 — [처음으로] → P-00 / [메일로 받을게요] → P-02. 문구는 아래 LIMIT_COPY (임시 · 시안 없음).
+ * 하루 인쇄 한도 (2026-12-08 · SPEC 12-08 마감 안내) — 오늘 손님 네컷 인쇄가 한도(기본 100장 · D-02)에 닿으면
+ *   A 카드를 빼고 B 카드를 왼쪽(A 자리)에, 오른쪽에는 반투명 "오늘 인쇄는 끝났어요" 안내 카드를 둔다 · 제목은 "목소리 체험을 시작할까요?" · B 이름은 "목소리 분석받기"("도"를 뺌)
+ *   (2026-12-09 사용자 시안 — 예전 1안: 제목이 마감 안내 · 노란 띠 · "메일로 받기" 배지).
+ *   B 카드를 누르면 확인 창 — [처음으로] → P-00 / [메일로 받을게요] → P-02. 문구는 아래 LIMIT_COPY.
  * ⚠️ A는 동의 화면을 거치지 않는다 — A 안내를 뺀 지금은 A모드에 고지가 어디에도 없다.
  *    고지가 필요한지 · 필요하면 어디에 둘지는 법무 확인 (SPEC §10-3 · T-7). B는 P-02[동의] · P-02a[보호자 연결]에서 안내한다.
  */
@@ -45,6 +46,11 @@ import pilotCameraUrl from '../assets/characters/pilot-camera.webp'
 import astronautMicUrl from '../assets/characters/astronaut-mic.webp'
 import starCoralUrl from '../assets/deco/star-coral.png'
 import starYellowUrl from '../assets/deco/star-yellow.png'
+import warningUrl from '../assets/deco/warning.webp'
+import paperPlaneUrl from '../assets/deco/paper-plane.webp'
+import pinkCloudLeftUrl from '../assets/deco/pink-cloud-left.webp'
+import pinkCloudCenterUrl from '../assets/deco/pink-cloud-center.webp'
+import pinkCloudRightUrl from '../assets/deco/pink-cloud-right.webp'
 import '../styles/p01.css'
 
 interface ModeCard {
@@ -91,35 +97,38 @@ function Star({ className, src }: { className: string; src: string }): ReactNode
  * 하루 인쇄 한도 (2026-12-08 · SPEC 12-08) — 오늘 손님 네컷 인쇄가 한도에 닿으면 A를 뺀다.
  * A는 이메일을 받지 않아 사진을 보낼 길이 없고, B는 사진을 메일로 받는다.
  * 묻기 전 · 묻기가 실패하면 막지 않는다 (평소 화면). 숫자는 화면에 보이지 않는다.
- * ⚠️ 문구는 임시 — 정해지면 바꾼다.
+ * 문구 · 모양은 2026-12-09 사용자 시안 (확인 창 문구는 그 전 그대로).
  */
 const LIMIT_COPY = {
-  title: '오늘 사진 인쇄는 마감되었어요',
-  notice: '목소리 체험을 하면 사진을 메일로 보내 드려요',
-  bDesc: '사진과 목소리 리포트를 메일로 받아요.',
-  badge: '메일로 받기',
-  confirmTitle: '오늘은 사진이 인쇄되지 않아요',
-  confirmBody: ['네컷 사진과 목소리 리포트를', '보호자님 메일로 보내 드려요'],
-  confirmNote: '다음 화면에서 보호자님 이메일을 입력해요',
+  title: '목소리 체험을 시작할까요?',
+  /** A 카드가 없어 '목소리도'의 '도'를 뺀다 (2026-12-09 사용자) */
+  bName: { em: '목소리 분석', rest: '받기' },
+  bDesc: '직업 대사를 따라 말하고 네컷 사진을 찍어요.',
+  /** 하루 한도를 '오늘 몫이 다 나갔다'로 말한다 · 두 줄 (2026-12-09 사용자 — 예전 '인쇄 마감 안내' · '오늘 인쇄는 끝났어요') */
+  infoTitle: ['오늘 준비한 사진이', '다 떨어졌어요'],
+  /** 끝났다는 말 뒤에 아이를 안심시키는 줄 (2026-12-09 사용자) */
+  infoLine: '그래도 체험은 그대로 할 수 있어요!',
+  /** 가운데 낱말만 강조색 — 이어 붙이면 한 문장이다 */
+  infoMail: ['네컷 사진과 목소리 리포트는', '보호자님 ', '메일', '로 보내 드려요.'],
+  /** 뒤 낱말 묶음에만 산호색 밑줄 — 이어 붙이면 한 문장이다 */
+  confirmTitle: ['오늘 준비한 사진이 ', '다 떨어졌어요'],
+  /** 둘째 줄의 "메일"만 강조색 — 이어 붙이면 한 문장이다 */
+  confirmBody: ['네컷 사진과 목소리 리포트를', '보호자님 ', '메일', '로 보내 드려요'],
+  /** 차례를 말하지 않는다 — 이메일은 동의(P-02) 다음 P-02a에서 넣는다 (2026-12-09 · 예전 '다음 화면에서 보호자님 이메일을 입력해요') */
+  confirmNote: '보호자님 이메일 주소가 꼭 필요해요',
   confirmBack: '처음으로',
   confirmGo: '메일로 받을게요',
 } as const
 
-/** 편지 봉투 — 노란 띠 · 배지 안의 작은 그림 (그림 파일 없이 코드로) */
-function MailIcon({ className }: { className: string }): ReactNode {
+/** 종이비행기 + 지나온 점선 — 안내 카드 오른쪽 아래. 비행기는 그림(assets/deco/paper-plane.webp · 2026-12-09 사용자) · 점선은 코드로 */
+function PaperPlane(): ReactNode {
   return (
-    <svg className={className} viewBox="0 0 48 36" aria-hidden="true" focusable="false">
-      <rect x="2.5" y="2.5" width="43" height="31" rx="6" fill="currentColor" opacity="0.16" />
-      <rect x="2.5" y="2.5" width="43" height="31" rx="6" fill="none" stroke="currentColor" strokeWidth="4" />
-      <path
-        d="M6 8l18 13 18-13"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
+    <span className="p01-info__plane" aria-hidden="true">
+      <svg className="p01-info__trail" viewBox="0 0 220 70" focusable="false">
+        <path d="M6 62q60-22 110-8t100-30" fill="none" stroke="#5a8ee0" strokeWidth="4" strokeDasharray="12 10" strokeLinecap="round" />
+      </svg>
+      <img className="p01-info__plane-img" src={paperPlaneUrl} alt="" draggable={false} />
+    </span>
   )
 }
 
@@ -176,10 +185,33 @@ export function P01ModeSelect(): ReactNode {
           {limitReached ? (
             <>
               <h1 className="p01-title">{LIMIT_COPY.title}</h1>
-              <p className="p01-notice">
-                <MailIcon className="p01-notice__icon" />
-                {LIMIT_COPY.notice}
-              </p>
+              {/* 인쇄 마감 안내 — 반투명 유리 카드 · 뒤에 분홍 구름이 비친다 (2026-12-09 시안). 누르는 곳이 아니다 */}
+              <aside className="p01-info" aria-label={LIMIT_COPY.infoTitle.join(' ')}>
+                <span className="p01-info__clouds" aria-hidden="true">
+                  <img className="p01-info__cloud p01-info__cloud--left" src={pinkCloudLeftUrl} alt="" draggable={false} />
+                  <img className="p01-info__cloud p01-info__cloud--center" src={pinkCloudCenterUrl} alt="" draggable={false} />
+                  <img className="p01-info__cloud p01-info__cloud--right" src={pinkCloudRightUrl} alt="" draggable={false} />
+                </span>
+                <span className="p01-info__glass" aria-hidden="true" />
+                <h2 className="p01-info__title">
+                  <img className="p01-info__horn" src={warningUrl} alt="" draggable={false} />
+                  <span>
+                    {LIMIT_COPY.infoTitle[0]}
+                    <br />
+                    {LIMIT_COPY.infoTitle[1]}
+                  </span>
+                </h2>
+                <i className="p01-info__rule" aria-hidden="true" />
+                <p className="p01-info__line">{LIMIT_COPY.infoLine}</p>
+                <p className="p01-info__line p01-info__line--mail">
+                  {LIMIT_COPY.infoMail[0]}
+                  <br />
+                  {LIMIT_COPY.infoMail[1]}
+                  <strong>{LIMIT_COPY.infoMail[2]}</strong>
+                  {LIMIT_COPY.infoMail[3]}
+                </p>
+                <PaperPlane />
+              </aside>
             </>
           ) : (
             <>
@@ -190,6 +222,7 @@ export function P01ModeSelect(): ReactNode {
 
           {cards.map((card) => {
             const desc = limitReached ? LIMIT_COPY.bDesc : card.desc
+            const name = limitReached ? LIMIT_COPY.bName : card.name
             return (
               <button
                 key={card.mode}
@@ -207,17 +240,10 @@ export function P01ModeSelect(): ReactNode {
                 </span>
 
                 <span className="p01-card__name">
-                  <em>{card.name.em}</em>
-                  {card.name.rest}
+                  <em>{name.em}</em>
+                  {name.rest}
                 </span>
                 <span className="p01-card__desc">{desc}</span>
-
-                {limitReached && (
-                  <span className="p01-badge">
-                    <MailIcon className="p01-badge__icon" />
-                    {LIMIT_COPY.badge}
-                  </span>
-                )}
 
                 <span className="p01-go">
                   <span className="p01-go__label">선택하기</span>
@@ -238,18 +264,32 @@ export function P01ModeSelect(): ReactNode {
             )
           })}
 
-          {/* 마감 확인 창 — 보호자가 "인쇄 안 됨 · 메일로 받음"을 알고 들어오게 (SPEC 12-08 · 시안 없음 — P-02a 주소 확인 창과 같은 꼴) */}
+          {/* 마감 확인 창 — 보호자가 "인쇄 안 됨 · 메일로 받음"을 알고 들어오게 (SPEC 12-08 · 2026-12-09 안내 카드에 맞춰 다듬음 — 위에 걸쳐 떠 있는 경고 표지 · 제목 아래 산호 밑줄 · 분홍 구름) */}
           {confirmOpen && (
-            <div className="p01-scrim" role="dialog" aria-modal="true" aria-label={LIMIT_COPY.confirmTitle}>
+            <div className="p01-scrim" role="dialog" aria-modal="true" aria-label={LIMIT_COPY.confirmTitle.join('')}>
               <div className="p01-confirm">
-                <MailIcon className="p01-confirm__icon" />
-                <strong className="p01-confirm__title">{LIMIT_COPY.confirmTitle}</strong>
+                {/* 창 아래 모서리에 비치는 분홍 구름 — 안내 카드와 같은 그림 */}
+                <span className="p01-confirm__clouds" aria-hidden="true">
+                  <img className="p01-confirm__cloud p01-confirm__cloud--left" src={pinkCloudLeftUrl} alt="" draggable={false} />
+                  <img className="p01-confirm__cloud p01-confirm__cloud--right" src={pinkCloudRightUrl} alt="" draggable={false} />
+                </span>
+                {/* 위 가장자리에 걸쳐 떠 있는 경고 표지 (안내 카드와 같은 그림 · 2026-12-09 사용자 — 예전: 하늘색 동그라미 + 봉투 + 종이비행기) */}
+                <img className="p01-confirm__warn" src={warningUrl} alt="" draggable={false} />
+                <strong className="p01-confirm__title">
+                  {LIMIT_COPY.confirmTitle[0]}
+                  <span className="p01-confirm__under">{LIMIT_COPY.confirmTitle[1]}</span>
+                </strong>
                 <p className="p01-confirm__body">
                   {LIMIT_COPY.confirmBody[0]}
                   <br />
                   {LIMIT_COPY.confirmBody[1]}
+                  <strong>{LIMIT_COPY.confirmBody[2]}</strong>
+                  {LIMIT_COPY.confirmBody[3]}
                 </p>
-                <p className="p01-confirm__note">{LIMIT_COPY.confirmNote}</p>
+                <p className="p01-confirm__note">
+                  <span className="p01-confirm__at" aria-hidden="true">@</span>
+                  {LIMIT_COPY.confirmNote}
+                </p>
                 <div className="p01-confirm__actions">
                   <button type="button" className="p01-pill" onClick={back}>
                     {LIMIT_COPY.confirmBack}
