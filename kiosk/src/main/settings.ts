@@ -11,11 +11,15 @@
  *   dailyPrintLimit  하루에 실제로 인쇄할 손님 네컷 수 (0~400 · 기본 100 · 2026-12-08) — 닿으면 P-01의 A를 막고 B는 사진을 메일로만
  *   printDay · printedToday  오늘(키오스크 PC 날짜 YYYY-MM-DD) 인쇄한 손님 네컷 수 — 날짜가 바뀌면 0부터
  *
+ * 저장 (2026-12-10 · V2_BUILD_CHECKLIST 18단계): 임시 파일에 쓰고 디스크까지 밀어낸(sync) 뒤 바꿔 끼운다.
+ * 진짜 파일을 다 쓰면 같은 방법으로 settings.json.bak도 쓴다 — 쓰는 순간 전원이 나가 한쪽이 깨져도 다른 쪽이 남는다.
+ * 읽을 때 진짜 파일이 없거나 깨졌으면 백업을, 둘 다 안 되면 기본값을 쓴다 (오늘 인쇄 장수가 0으로 돌아가지 않게).
+ *
  * ⚠️ 손님 데이터는 여기에 넣지 않는다.
  */
 
 import { app } from 'electron'
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { mkdir, open, readFile, rename } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { DAILY_PRINT_LIMIT_DEFAULT, PAPER_ROLL_SHEETS } from '../shared/constants'
 import type { DailyPrintStatus } from '../shared/types'
@@ -87,13 +91,50 @@ function sanitize(raw: Partial<KioskSettings>): KioskSettings {
   }
 }
 
-/** 앱 시작 때 한 번 — 없거나 깨졌으면 기본값 */
-export async function loadSettings(): Promise<KioskSettings> {
+function backupPath(): string {
+  return `${settingsPath()}.bak`
+}
+
+/** 파일 하나를 읽는다 — 없으면 'missing', 읽었는데 JSON 객체가 아니면(반쯤 쓴 파일 · 빈 파일) 'broken' */
+async function readSettingsFile(path: string): Promise<Partial<KioskSettings> | 'missing' | 'broken'> {
+  let text: string
   try {
-    current = sanitize(JSON.parse(await readFile(settingsPath(), 'utf-8')) as Partial<KioskSettings>)
-  } catch {
-    current = sanitize({})
+    text = await readFile(path, 'utf-8')
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === 'ENOENT' ? 'missing' : 'broken'
   }
+  try {
+    const raw: unknown = JSON.parse(text)
+    return raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Partial<KioskSettings>) : 'broken'
+  } catch {
+    return 'broken'
+  }
+}
+
+/** 앱 시작 때 한 번 — 진짜 파일이 없거나 깨졌으면 백업, 둘 다 안 되면 기본값 (2026-12-10) */
+export async function loadSettings(): Promise<KioskSettings> {
+  const main = await readSettingsFile(settingsPath())
+  if (typeof main === 'object') {
+    current = sanitize(main)
+  } else {
+    const backup = await readSettingsFile(backupPath())
+    if (typeof backup === 'object') {
+      current = sanitize(backup)
+      console.warn(`[settings] settings.json ${main === 'missing' ? '없음' : '깨짐'} — 백업(settings.json.bak)에서 읽음`)
+      // 진짜 파일을 바로 되살린다 — 다음 저장을 기다리는 동안 백업마저 깨지면 남는 것이 없다
+      await saveSettings({}).catch((e: unknown) =>
+        console.warn('[settings] 진짜 파일을 되살리지 못함', (e as Error).message),
+      )
+    } else {
+      current = sanitize({})
+      // 처음 켠 기계(둘 다 없음)는 조용히 · 하나라도 깨졌으면 알린다 — 오늘 인쇄 장수 · 한도 · 남은 용지가 기본값으로 돌아갔다
+      if (main === 'broken' || backup === 'broken') {
+        console.warn('[settings] settings.json · 백업 모두 읽지 못함 — 기본값으로 시작 (오늘 인쇄 0장 · 한도 · 남은 용지 다시 확인)')
+      }
+    }
+  }
+  const daily = dailyPrintStatus()
+  console.log(`[settings] 오늘(${daily.day}) 손님 네컷 ${daily.printed}장 / 하루 ${daily.limit}장`)
   return current
 }
 
@@ -104,15 +145,32 @@ export function getSettings(): KioskSettings {
 /** 앞의 저장이 끝난 뒤에 쓴다 — 인쇄 장수 빼기와 관리자 저장이 겹쳐도 같은 임시 파일을 두고 다투지 않게 (2026-12-03) */
 let writing: Promise<void> = Promise.resolve()
 
-async function writeCurrent(): Promise<void> {
-  const path = settingsPath()
-  await mkdir(dirname(path), { recursive: true })
+/** 임시 파일에 쓰고 디스크까지 밀어낸 뒤 바꿔 끼운다 — 전원이 나가도 path는 앞의 내용이거나 새 내용 둘 중 하나 */
+async function writeDurably(path: string, text: string): Promise<void> {
   const tmp = `${path}.tmp`
-  await writeFile(tmp, JSON.stringify(current, null, 2), 'utf-8')
+  const file = await open(tmp, 'w')
+  try {
+    await file.writeFile(text, 'utf-8')
+    await file.sync()
+  } finally {
+    await file.close()
+  }
   await rename(tmp, path)
 }
 
-/** 바꾼 값만 넘긴다 — 임시 파일에 쓰고 바꿔 끼워 반쯤 쓴 파일이 남지 않게 */
+async function writeCurrent(): Promise<void> {
+  const path = settingsPath()
+  await mkdir(dirname(path), { recursive: true })
+  const text = JSON.stringify(current, null, 2)
+  await writeDurably(path, text)
+  // 진짜 파일이 다 써진 뒤에 백업 — 둘을 한꺼번에 쓰지 않아 어느 순간에도 하나는 멀쩡하다 (2026-12-10)
+  // 백업을 못 써도 진짜 파일은 저장됐다 — 저장 실패로 돌려주지 않는다
+  await writeDurably(backupPath(), text).catch((e: unknown) =>
+    console.warn('[settings] 백업을 쓰지 못함', (e as Error).message),
+  )
+}
+
+/** 바꾼 값만 넘긴다 — 진짜 파일 · 백업을 차례로 써서 반쯤 쓴 파일만 남는 일이 없게 */
 export async function saveSettings(patch: Partial<KioskSettings>): Promise<KioskSettings> {
   current = sanitize({ ...current, ...patch })
   const mine = writing.then(writeCurrent)
