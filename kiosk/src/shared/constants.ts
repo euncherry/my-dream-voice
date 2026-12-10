@@ -84,8 +84,10 @@ export const PAPER_ROLL_SHEETS = 400
 /** 이 장수 이하면 관리자 화면에서 빨갛게 — ⚠️ 임시값 */
 export const PAPER_LOW_SHEETS = 40
 
-/** 하루에 실제로 인쇄할 손님 네컷 수 기본값 (2026-12-08 사용자 "하루당 100장") — 관리자 화면에서 0~400으로 바꾼다 */
-export const DAILY_PRINT_LIMIT_DEFAULT = 100
+/** 하루에 실제로 인쇄할 손님 네컷 수 기본값 (2026-12-10 사용자 "하루 50장으로" · 예전 12-08 "하루당 100장") — 관리자 화면에서 0~400으로 바꾼다.
+ *  ⚠️ 이미 settings.json에 한도가 적힌 기계는 그 값을 그대로 쓴다 — 기본값을 바꿔도 안 바뀌니 D-02 [한도 바꾸기]로 50을 맞춘다.
+ *  남은 용지가 한도보다 적으면 따로 막지 않고 그날 다 쓴다 — 0장이 되면 인쇄 마감 (settings.ts dailyPrintStatus · 2026-12-10) */
+export const DAILY_PRINT_LIMIT_DEFAULT = 50
 
 /** M-03 — 카운트다운 전에 "사진이 나왔어요"만 보여 주는 시간 (2026-12-09 사용자 "4초 더 보여주고 5초 카운트다운" — 예전: 바로 5초) */
 export const DONE_HOLD_SEC = 4

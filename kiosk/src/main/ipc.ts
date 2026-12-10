@@ -25,8 +25,13 @@ import {
   adminLock,
   adminResendNow,
   adminOpenConfigFolder,
+  adminOpenDataFolder,
   adminRestart,
+  adminMinimize,
+  adminQuit,
   adminSetDailyPrintLimit,
+  adminSetDevBar,
+  adminSetKioskMode,
   adminSetPaperLeft,
   adminSetRetentionDays,
   adminStatus,
@@ -102,6 +107,7 @@ function envInfo(): EnvInfo {
     printMode: defaultPrintMode(),
     retentionDays: getSettings().retentionDays,
     config: configStatus(),
+    devBar: getSettings().devBar,
   }
 }
 
@@ -146,11 +152,16 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.ADMIN_SET_RETENTION, (_e, days: number) => adminSetRetentionDays(days))
   ipcMain.handle(IPC.ADMIN_SET_PAPER_LEFT, (_e, sheets: number) => adminSetPaperLeft(sheets))
   ipcMain.handle(IPC.ADMIN_SET_DAILY_PRINT_LIMIT, (_e, limit: number) => adminSetDailyPrintLimit(limit))
+  ipcMain.handle(IPC.ADMIN_SET_DEV_BAR, (_e, on: boolean) => adminSetDevBar(on))
+  ipcMain.handle(IPC.ADMIN_SET_KIOSK_MODE, (_e, on: boolean) => adminSetKioskMode(on))
   ipcMain.handle(IPC.ADMIN_CHOOSE_DATA_DIR, () => adminChooseDataDir())
   ipcMain.handle(IPC.ADMIN_RESEND_NOW, () => adminResendNow())
   ipcMain.handle(IPC.ADMIN_DELETE_ALL, () => adminDeleteAll())
   ipcMain.handle(IPC.ADMIN_RESTART, () => adminRestart())
+  ipcMain.handle(IPC.ADMIN_MINIMIZE, () => adminMinimize())
+  ipcMain.handle(IPC.ADMIN_QUIT, () => adminQuit())
   ipcMain.handle(IPC.ADMIN_OPEN_CONFIG_FOLDER, () => adminOpenConfigFolder())
+  ipcMain.handle(IPC.ADMIN_OPEN_DATA_FOLDER, () => adminOpenDataFolder())
   ipcMain.handle(IPC.ADMIN_EXPORT_LOGS, () => {
     assertMayOpenFolders() // 설치판은 관리자 화면을 연 뒤에만
     return exportLogs()

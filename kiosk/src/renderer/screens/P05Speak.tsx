@@ -31,10 +31,9 @@
  */
 
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
-import { BackButton } from '../components/BackButton'
 import { DevStrip, Screen } from '../components/Screen'
 import { Stage } from '../components/Stage'
-import { justChangedScreen, useSession } from '../store/session'
+import { useSession } from '../store/session'
 import { stopAll } from '../audio/playback'
 import { muteClips, playClip, stopClips } from '../audio/clips'
 import { narrate } from '../audio/narration'
@@ -272,7 +271,6 @@ function SpeakFlow({
 }): ReactNode {
   const patch = useSession((s) => s.patch)
   const next = useSession((s) => s.next)
-  const back = useSession((s) => s.back)
   const setFallback = useSession((s) => s.setFallback)
   const mockStt = useSession((s) => s.mockStt)
 
@@ -305,14 +303,10 @@ function SpeakFlow({
   const resumeRef = useRef<(() => void) | null>(null)
   const [paused, setPaused] = useState(false)
   const timersRef = useRef(new Set<number>())
-  /** 녹음 중 · 받아쓰기 중 — [뒤로]를 받지 않는다 */
-  const busyRef = useRef(false)
   /** 구간마다 쌓는 결과 — 세션에 적는다 */
   const speechRef = useRef<SpeechLine[]>([])
   /** 지금 구간의 녹음들 (최대 2번) — ⚠️ 화면에 내보내지 않는다 */
   const attemptsRef = useRef<Attempt[]>([])
-  /** 저장해 둔 WAV — [뒤로]로 나가면 지운다 */
-  const savedRef = useRef(new Set<string>())
   const pickRef = useRef<((outcome: MockSttOutcome) => void) | null>(null)
   const micChoiceRef = useRef<((choice: 'retry' | 'skip') => void) | null>(null)
   const voiceForceRef = useRef<VoiceForce>('auto')
@@ -394,7 +388,7 @@ function SpeakFlow({
     drawWave()
   }
 
-  /** 흐름을 멈추고 소리 · 마이크 · 타이머를 정리한다 (화면을 떠날 때 · [뒤로]) */
+  /** 흐름을 멈추고 소리 · 마이크 · 타이머를 정리한다 (화면을 떠날 때) */
   function stopFlow(): void {
     if (runRef.current) runRef.current.alive = false
     timersRef.current.forEach((id) => window.clearTimeout(id))
@@ -404,7 +398,6 @@ function SpeakFlow({
     stopClips()
     muteClips(false)
     recorderRef.current?.close()
-    busyRef.current = false
   }
 
   // ────────────────────────────────────────────────
@@ -556,7 +549,6 @@ function SpeakFlow({
       stopAll()
       stopClips()
       muteClips(true)
-      busyRef.current = true
       set({ step: `${step}:rec` })
       let result: RecordResult
       try {
@@ -588,7 +580,6 @@ function SpeakFlow({
     /** "준비 완료!" 연습 — 목소리 크기로만 (받아쓰기 · 저장 안 함) */
     async function practice(): Promise<'loud' | 'quiet' | 'silent'> {
       const r = await childTurn(WORD_LIMITS, 'practice')
-      busyRef.current = false
       if (!r) return 'loud' // 마이크 없이 넘김 (개발용)
       if (!r.voiced) return 'silent'
       return r.peakDb >= r.thresholds.loudDb ? 'loud' : 'quiet'
@@ -614,7 +605,6 @@ function SpeakFlow({
           dsp: DSP_OFF,
         })
         wav = saved.path
-        savedRef.current.add(wav)
       } catch (e) {
         // 저장하지 못했으면 남길 녹음이 없다 — 무음과 같이 다룬다 (한 번 더 말할 기회를 준다)
         console.error('[P-05] 녹음 저장 실패', e)
@@ -668,22 +658,15 @@ function SpeakFlow({
     /** 문장(또는 어절) 녹음 한 번 — 띵 → 녹음 → "잘 듣고 있어요". 마이크 없이 넘겼으면 null */
     async function attempt(at: At): Promise<Attempt | null> {
       const r = await childTurn(LINE_LIMITS, `line${at.turn + 1}-${at.part + 1}`, turnScene('06', at.turn))
-      if (!r) {
-        busyRef.current = false
-        return null
-      }
+      if (!r) return null
       set({ mic: 'listening', step: `line${at.turn + 1}-${at.part + 1}:listening` })
       const shownAt = performance.now()
-      try {
-        const a = await listenTo(r, at)
-        check()
-        // "잘 듣고 있어요"는 최소 STT_MIN_SHOW_MS 는 보여 준다
-        const rest = STT_MIN_SHOW_MS - (performance.now() - shownAt)
-        if (rest > 0) await sleep(rest)
-        return a
-      } finally {
-        busyRef.current = false
-      }
+      const a = await listenTo(r, at)
+      check()
+      // "잘 듣고 있어요"는 최소 STT_MIN_SHOW_MS 는 보여 준다
+      const rest = STT_MIN_SHOW_MS - (performance.now() - shownAt)
+      if (rest > 0) await sleep(rest)
+      return a
     }
 
     /** 구간 마무리 — 더 나은 녹음만 남기고 세션에 적는다 */
@@ -695,7 +678,6 @@ function SpeakFlow({
       await Promise.all(
         drop.map(async (a) => {
           if (!a.wav) return
-          savedRef.current.delete(a.wav)
           try {
             await window.api.recording.deleteWav(a.wav)
           } catch (e) {
@@ -864,7 +846,7 @@ function SpeakFlow({
   useEffect(() => {
     const run = { alive: true }
     runRef.current = run
-    // 이 화면은 늘 빈 기록에서 시작한다 — 손님 흐름에서는 들어올 때 speech가 비어 있다 ([뒤로]는 leave()가 지운다).
+    // 이 화면은 늘 빈 기록에서 시작한다 — 손님 흐름에서는 들어올 때 speech가 비어 있다 (이 화면에는 [← 뒤로]가 없다 — 2026-12-10).
     // 개발용 띠로 P-05에 다시 들어오면 지난번 speech가 남아 있는데, 새 녹음이 같은 파일 이름을 덮어쓴다. 그대로면
     // 문장을 다 고르기 전에 넘어갔을 때 "지난번 기록 + 고르기 전의 새 녹음"이 남긴 녹음으로 서버에 나간다 (2026-12-03 —
     // 서버로는 회차 기록에 적힌 녹음만 보낸다 · main/reportAudio.ts). 비워 두면 고르지 않은 문장은 녹음이 안 나간다
@@ -877,20 +859,6 @@ function SpeakFlow({
     // 직업 · 연령은 이 화면에 있는 동안 바뀌지 않는다 — 한 번만 돈다
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-
-  /** [← 뒤로] → P-04 [직업 선택]. 그때까지의 녹음은 지운다. 녹음 · 받아쓰기 중에는 받지 않는다 */
-  function leave(): void {
-    if (justChangedScreen() || busyRef.current) return
-    stopFlow()
-    setFallback(null)
-    for (const path of savedRef.current) {
-      void window.api.recording.deleteWav(path).catch(() => undefined)
-    }
-    savedRef.current.clear()
-    speechRef.current = []
-    patch({ speech: undefined })
-    back()
-  }
 
   function pick(outcome: MockSttOutcome): void {
     const resolve = pickRef.current
@@ -919,7 +887,8 @@ function SpeakFlow({
   }, [bigKey])
 
   const { title } = script
-  const busy = view.mic === 'live' || view.mic === 'listening'
+  /** 진짜 문장 2개(문장 ① 시작부터 마무리까지)에서는 목소리 게이지를 그리지 않는다 (2026-12-10 사용자) — 연습까지만 */
+  const showGauge = view.progress === 'practice'
 
   return (
     <Screen id="P-05" designed>
@@ -927,7 +896,7 @@ function SpeakFlow({
         <Stage background={skyUrl}>
           <img className="p05-logo" src={logoEnUrl} alt="MY DREAM VOICE" draggable={false} />
 
-          <BackButton onClick={leave} disabled={busy} />
+          {/* [← 뒤로] 없음 — 발화 시나리오가 도는 동안 나가지 않는다 (2026-12-10 사용자) */}
 
           <img className="p05-star" src={starYellowUrl} alt="" draggable={false} />
 
@@ -947,11 +916,13 @@ function SpeakFlow({
 
             <div
               className="p05-frame"
-              data-gauge={SCRIPTS[job].layered?.[view.scene]?.gauge !== undefined ? 'true' : undefined}
+              data-gauge={showGauge && SCRIPTS[job].layered?.[view.scene]?.gauge !== undefined ? 'true' : undefined}
             >
-              <LiveGauge.Provider value={view.gauge}>
-                <SceneFrame job={job} scene={view.scene} />
-              </LiveGauge.Provider>
+              <ShowGauge.Provider value={showGauge}>
+                <LiveGauge.Provider value={view.gauge}>
+                  <SceneFrame job={job} scene={view.scene} />
+                </LiveGauge.Provider>
+              </ShowGauge.Provider>
               <StepBar bar={view.bar} />
               {view.subtitle && (
                 <SpeechBubble
@@ -1081,6 +1052,11 @@ function slideKey(job: JobId, scene: string): string {
 
 /** 아이 차례에 마이크 소리를 따라 차오른 게이지 높이 — 레이어 장면의 게이지가 읽는다 (없으면 장면에 정해 둔 높이) */
 const LiveGauge = createContext<number | undefined>(undefined)
+/**
+ * 목소리 게이지를 그릴지 — 연습("준비 완료!")까지만 그린다. 진짜 문장 2개(첫 문장 소개부터 마무리까지)에서는 그리지 않는다
+ * (2026-12-10 사용자 "실제 문장 2개 말할 때는 게이지바 지워줘"). 장면 정의(layered.gauge)는 그대로 둔다 — 연습 장면이 같이 쓴다
+ */
+const ShowGauge = createContext(true)
 
 /** 게이지를 다시 그리는 최소 높이 차 */
 const GAUGE_STEP = 0.02
@@ -1233,6 +1209,7 @@ function LayeredArt({
   }, [bgUrl, panel])
 
   const liveGauge = useContext(LiveGauge)
+  const showGauge = useContext(ShowGauge)
 
   const className = `p05-scene__art p05-scene__art--layered${motion ? ` is-${motion}` : ''}`
   if (!bgUrl || !panel) return <span className={className} data-scene={id} />
@@ -1292,7 +1269,7 @@ function LayeredArt({
       )}
       {def.burst && <Burst job={job} burst={def.burst} panel={panel} k={k} />}
       {def.launch && <Launch job={job} launch={def.launch} panel={panel} k={k} />}
-      {def.gauge !== undefined && (
+      {showGauge && def.gauge !== undefined && (
         <VoiceGauge
           level={liveGauge ?? def.gauge}
           shine={def.gaugeShine}

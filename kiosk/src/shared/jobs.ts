@@ -26,7 +26,7 @@ import type {
 // ────────────────────────────────────────────────────────────
 
 export const JOBS: JobDef[] = [
-  { id: 'police', label: '경찰', category: 'traditional', placeholderColor: '#3f5aa6' },
+  { id: 'police', label: '경찰관', category: 'traditional', placeholderColor: '#3f5aa6' },
   { id: 'astronaut', label: '우주비행사', category: 'future', placeholderColor: '#6b5ce8' },
   { id: 'singer', label: '아이돌', category: 'traditional', placeholderColor: '#d05ac2' },
   { id: 'creator', label: '크리에이터', category: 'future', placeholderColor: '#4ac2a0' },

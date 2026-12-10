@@ -9,6 +9,8 @@
  *   제목 — 지금 하는 일(목소리를 살펴보고 / 사진을 뽑고 있어요) → 끝나면 "사진이 나왔어요!"
  *   흰 카드 왼쪽  ② 촬영 장면 영상 — 도착 즉시 반복 재생 (거울처럼 좌우 반전 · 소리 없음)
  *   흰 카드 오른쪽 ③ A: SD 캐릭터 + 한 줄 긍정 문구 (직업 · 사진 칭찬 — 목소리 칭찬 금지)
+ *                    → 2026-12-10: B도 A와 같은 칸(프린터 + 네컷 + 직업 마무리 판) — 분석 중 우주인 · 리포트 미리보기를 보여 주지 않는다.
+ *                      인쇄를 시작해야 네컷이 내려온다. 하루 한도로 메일만 보내는 B만 예전대로 우주인 → 리포트 미리보기
  *                    B: 분석 중 연출 → 분석이 끝나면 리포트 미리보기 = PDF 1쪽과 같은 틀(머리 · ① · ②)
  *                       ② 아래쪽부터 흐리게 덮고 자물쇠 + ④ 메일 안내 (report/ReportPreview.tsx — 관찰 결과는 아예 넘기지 않는다)
  *   아래          ⑤ 사진 나오는 곳 안내(↓) + ① 진행도 → 끝나면 M-03 카운트다운 (4초 뒤 "N초 뒤 처음 화면으로 돌아가요" — screens/M03Done.tsx)
@@ -279,7 +281,8 @@ async function runPipeline(sessionId: string): Promise<void> {
   if (!w.alive()) return
   if (first) {
     // 분석이 끝났다 — 메일 안내 뒤에 인쇄 안내 (하루 한도로 인쇄를 건너뛰면 메일 안내만)
-    narrate(...(byMail ? ['p07-report-mail'] : ['p07-report-mail', 'p07-printing']))
+    // 들어올 때의 "목소리를 살펴보고 있어요"가 아직 나오고 있으면 끊지 않고 끝난 뒤에 (2026-12-10 — 분석이 빨리 끝나면 잘렸다)
+    narrateAfterCurrent(...(byMail ? ['p07-report-mail'] : ['p07-report-mail', 'p07-printing']))
     await finishAnalysis(w, session, sessionId, ageGroup, job, first)
     // 손님이 바뀌었으면(개발용 화면 이동 등) 인쇄하지 않는다
     if (!w.alive()) return
@@ -581,8 +584,9 @@ export function P07AnalyzePrint(): ReactNode {
     const current = useSession.getState().session
     if (current.analysis || current.print) return
     // 화면 안내 — A: "멋진 ○○이 되었어요!"(뒤에 인쇄 안내가 이어진다) · B: "목소리를 살펴보고 있어요"
-    // P-06의 "네 장을 다 찍었어요!"가 아직 나오고 있으면 끊지 않고 끝난 뒤에 말한다 (2026-12-10 사용자 "짤리거든? 안 짤리고 다 나오게")
-    if (current.mode === 'B') narrateAfterCurrent('p07-analyzing')
+    // A: P-06의 "네 장을 다 찍었어요!"가 아직 나오고 있으면 끊지 않고 끝난 뒤에 말한다 (2026-12-10 사용자 "짤리거든? 안 짤리고 다 나오게")
+    // B: P-06이 "네 장을 다 찍었어요!"를 말하지 않는다 — 바로 말한다 (같은 날 사용자 "B는 아예 재생 안 할게 · 바로 나오게")
+    if (current.mode === 'B') narrate('p07-analyzing')
     else if (current.job) narrateAfterCurrent(`p07-a-${current.job}`, 'p07-printing')
     void runPipeline(sessionId)
   }, [ready, sessionId])
@@ -699,10 +703,13 @@ export function P07AnalyzePrint(): ReactNode {
             <CaptureVideo path={session.captureVideo} />
 
             <div className="p07-side">
-              {!isB ? (
+              {!isB || !byMail ? (
                 // A모드 — 위: 지금 뽑는 네컷 · 아래: 캐릭터 + 긍정 문구 (2026-12-09 사용자 "영역 2개로 · 위에는 나오는 사진")
                 // 말하기가 없다. 목소리를 칭찬하지 않는다: 문구는 copy.ts가 주는 직업 · 사진 칭찬만 쓴다
-                <PhotoOut path={session.composedPhoto} printed={done} job={job} />
+                // B도 처음부터 끝까지 같은 모습 (2026-12-10 사용자 — 분석 중 우주인 · 리포트 미리보기를 빼고 "둘 다 프린트 되는 걸로").
+                //   B는 분석이 먼저라, 인쇄를 시작하기 전(print 없음)에는 프린터만 두고 인쇄가 시작되면 네컷이 내려온다.
+                //   하루 인쇄 한도로 사진을 메일로 보내는 B는 종이가 안 나오므로 예전대로 분석 중 우주인 → 리포트 미리보기
+                <PhotoOut path={isB && !print ? undefined : session.composedPhoto} printed={done} job={job} />
               ) : analysis?.status === 'done' && ageGroup ? (
                 <ReportPreview
                   ageGroup={ageGroup}

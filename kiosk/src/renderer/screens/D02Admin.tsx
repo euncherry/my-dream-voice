@@ -23,6 +23,7 @@ import { DAILY_PRINT_LIMIT_DEFAULT, PAPER_LOW_SHEETS, PAPER_ROLL_SHEETS } from '
 import { ageGroupLabel, jobLabel } from '@shared/jobs'
 import type { AdminStatus, ConfigStatus, RetainedItem } from '@shared/types'
 import '../styles/d02.css'
+import { setDevVisible } from '../devVisible'
 
 /** 손대지 않으면 잠그고 대기 화면으로 */
 const IDLE_MS = 60_000
@@ -56,6 +57,13 @@ export function D02Admin(): ReactNode {
   const [days, setDays] = useState(3)
   const [message, setMessage] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  /** [앱 종료]를 한 번 누른 상태 — 4초 안에 한 번 더 누르면 끈다 (2026-12-10) */
+  const [quitArmed, setQuitArmed] = useState(false)
+  useEffect(() => {
+    if (!quitArmed) return
+    const t = window.setTimeout(() => setQuitArmed(false), 4000)
+    return () => window.clearTimeout(t)
+  }, [quitArmed])
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [confirmRoll, setConfirmRoll] = useState(false)
   /** [장수 고치기]로 맞추는 중인 값 (고치는 중이 아니면 null) */
@@ -403,7 +411,9 @@ export function D02Admin(): ReactNode {
             </div>
           </div>
           <p className="d02-help">
-            {daily?.reached
+            {daily?.paperOut
+              ? '남은 용지가 0장이라 인쇄 마감이에요 — 손님 화면에서 "네컷 사진 찍기"가 막히고, "목소리도 분석받기"는 인쇄 없이 사진을 메일로 보내요. 용지를 갈고 [새 롤 끼움]을 누르면 풀려요'
+              : daily?.reached
               ? '오늘 한도에 닿았어요 — 손님 화면에서 "네컷 사진 찍기"가 막히고, "목소리도 분석받기"는 인쇄 없이 사진을 메일로 보내요'
               : '손님 네컷만 세요 (테스트 인쇄 · 가짜 인쇄 · 실패한 인쇄는 안 셈) · 이 PC 날짜가 바뀌면 0부터 · 한도에 닿으면 "네컷 사진 찍기"를 막고 "목소리도 분석받기"는 사진을 메일로'}
           </p>
@@ -456,6 +466,19 @@ export function D02Admin(): ReactNode {
                 </button>
               </p>
             )}
+            {/* 지금 쓰는 저장 폴더를 탐색기로 (2026-12-10 사용자) — 손님 회차 폴더(네컷 · 녹음 · result.json)가 쌓이는 곳 */}
+            <button
+              type="button"
+              disabled={busy || !status?.dataDir}
+              onClick={() =>
+                void run('폴더 열기', async () => {
+                  const opened = await window.api.admin.openDataFolder()
+                  return `폴더를 열었어요 — ${opened}`
+                })
+              }
+            >
+              폴더 열기
+            </button>{' '}
             <button
               type="button"
               disabled={busy}
@@ -531,7 +554,100 @@ export function D02Admin(): ReactNode {
               폴더 열기
             </button>
           </section>
+
+          {/* 개발용 띠 켜기 · 끄기 (2026-12-10 사용자 "dev 모드 끄기 켜기 · 설정 상태 옆 · 카드 색 조금 다르게") —
+              화면 아래 개발용 띠 · 화면별 개발용 줄만 숨긴다. 카메라 · 인쇄 · 서버 · 손님 흐름은 그대로 */}
+          <section className={`d02-panel d02-dev${status?.devBar ? ' is-on' : ''}`}>
+            <h2>
+              개발 모드 <span className="d02-dev__state">{status ? (status.devBar ? '켜짐' : '꺼짐') : '—'}</span>
+            </h2>
+            <p className="d02-help">
+              {status?.devBar
+                ? '화면 아래 개발용 띠(DEV · 화면 이동 · 가짜 장수 등)와 화면별 개발용 줄이 보여요. 손님을 받을 때는 꺼 주세요'
+                : '개발용 띠가 숨겨져 있어요 — 손님 화면 그대로예요. 다시 보려면 켜 주세요'}
+            </p>
+            <button
+              type="button"
+              className={status?.devBar ? undefined : 'd02-primary'}
+              disabled={busy || !status}
+              onClick={() =>
+                void run('개발 모드', async () => {
+                  const on = !status?.devBar
+                  const next = await window.api.admin.setDevBar(on)
+                  setDevVisible(next.devBar)
+                  return on ? '개발 모드를 켰어요 — 화면 아래 개발용 띠가 보여요' : '개발 모드를 껐어요 — 개발용 띠를 숨겼어요'
+                })
+              }
+            >
+              {status?.devBar ? '끄기' : '켜기'}
+            </button>
+          </section>
         </div>
+
+        {/* 앱 창 — [최소화] · [앱 종료] (2026-12-10 사용자 "닫기 누르다가 실수로 누를 거 같아 · 카드 줄과 보관 목록 사이에") —
+            설치판은 키오스크 모드라 창 단추가 없다. 여기서 내리고 끈다 */}
+        <section className="d02-panel d02-paper d02-app">
+          <div className="d02-list__head">
+            <h2>
+              앱 창{' '}
+              <span className={`d02-kiosk${status?.kioskMode ? ' is-on' : ''}`}>
+                키오스크 모드 {status ? (status.kioskMode ? '켜짐' : '꺼짐') : '—'}
+              </span>
+            </h2>
+            <div className="d02-actions">
+              {/* 키오스크 모드 켜기 · 끄기 (2026-12-10 사용자 "키오스크 모드도 버튼으로") — 바로 적용 · 다음 실행에도 남는다 */}
+              <button
+                type="button"
+                className={status?.kioskMode ? undefined : 'd02-primary'}
+                disabled={busy || !status || status.kioskForced}
+                onClick={() =>
+                  void run('키오스크 모드', async () => {
+                    const on = !status?.kioskMode
+                    await window.api.admin.setKioskMode(on)
+                    return on ? '키오스크 모드를 켰어요 — 화면 전체로 떠요' : '키오스크 모드를 껐어요 — 보통 창이에요 (작업 표시줄 · 창 단추가 보여요)'
+                  })
+                }
+              >
+                {status?.kioskMode ? '키오스크 모드 끄기' : '키오스크 모드 켜기'}
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void run('최소화', async () => {
+                  await window.api.admin.minimize()
+                  return '창을 내렸어요 — 작업 표시줄에서 다시 올리면 키오스크 화면으로 돌아가요'
+                })}
+              >
+                최소화
+              </button>
+              {/* 한 번 누르면 "정말 끌까요?"로 바뀌고, 4초 안에 한 번 더 눌러야 끈다 */}
+              <button
+                type="button"
+                className={quitArmed ? 'd02-danger' : undefined}
+                disabled={busy}
+                onClick={() => {
+                  if (!quitArmed) {
+                    setQuitArmed(true)
+                    return
+                  }
+                  setQuitArmed(false)
+                  void run('앱 종료', async () => {
+                    await window.api.admin.quit()
+                    return '앱을 끄는 중이에요…'
+                  })
+                }}
+              >
+                {quitArmed ? '정말 끌까요?' : '앱 종료'}
+              </button>
+            </div>
+          </div>
+          <p className="d02-help">
+            {status?.kioskForced
+              ? '키오스크 모드가 MDV_KIOSK 환경변수로 정해져 있어 여기서 바꿀 수 없어요 · '
+              : '키오스크 모드는 화면 전체 · 창 단추 없음이에요. 바꾸면 바로 적용되고 다음에 켤 때도 그대로예요 · '}
+            [최소화]는 바탕화면을 볼 때 — 작업 표시줄에서 다시 올리면 원래 창으로 돌아가요 · [앱 종료]는 한 번 더 눌러야 꺼져요
+          </p>
+        </section>
 
         <section className="d02-panel d02-list">
           <div className="d02-list__head">

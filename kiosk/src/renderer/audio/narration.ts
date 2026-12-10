@@ -9,7 +9,7 @@
  * 파일이 없거나 재생이 안 되면 소리 없이 넘어간다. 녹음 중 잠금(muteClips)은 playClip이 지킨다.
  */
 
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { clipsMuted, playClip, type ClipHandle } from './clips'
 
 const NARRATION = './audio/narration/'
@@ -80,7 +80,21 @@ export function sfx(name: string): void {
   void el.play().catch(() => undefined)
 }
 
-/** 이 화면을 떠나면 안내 음성을 끊는다 — 화면 맨 위(진입 안내 효과보다 앞)에서 부른다 */
+/**
+ * 이 화면을 떠나면 안내 음성을 끊는다 — 화면 맨 위(진입 안내 효과보다 앞)에서 부른다.
+ * 끊기는 한 박자 뒤에 한다 (2026-12-10): 개발 실행(StrictMode)은 화면을 붙이자마자 떼었다 다시 붙여서,
+ * 바로 끊으면 앞에서 이어 말하던 음성("사진을 뽑고 있어요" 등)이 개발 앱에서만 잘렸다. 다시 붙으면 끊기를 거두고,
+ * 그사이 다음 화면이 새 음성을 시작했으면(token이 바뀌면) 그 음성은 두고 끊지 않는다.
+ */
 export function useStopNarrationOnLeave(): void {
-  useEffect(() => () => stopNarration(), [])
+  const pending = useRef(0)
+  useEffect(() => {
+    window.clearTimeout(pending.current)
+    return () => {
+      const mine = token
+      pending.current = window.setTimeout(() => {
+        if (mine === token) stopNarration()
+      }, 0)
+    }
+  }, [])
 }

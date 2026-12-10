@@ -8,7 +8,7 @@
  *   dataDir        회차 폴더를 두는 곳 — 바꾸면 다시 시작할 때 적용 (없으면 기본 위치)
  *   pastDataDirs   예전 저장 폴더 — 남은 회차를 보관 일수에 맞춰 지우러 계속 들른다 (다 비면 목록에서 뺀다)
  *   paperLeft      남은 용지 장수 (0~400 · 2026-12-03) — 직원이 한 번도 맞추지 않았으면 없다("모름") · 인쇄할 때마다 print.ts가 1장씩 뺀다
- *   dailyPrintLimit  하루에 실제로 인쇄할 손님 네컷 수 (0~400 · 기본 100 · 2026-12-08) — 닿으면 P-01의 A를 막고 B는 사진을 메일로만
+ *   dailyPrintLimit  하루에 실제로 인쇄할 손님 네컷 수 (0~400 · 기본 50 — 2026-12-10 · 예전 100 · 2026-12-08) — 닿으면 P-01의 A를 막고 B는 사진을 메일로만
  *   printDay · printedToday  오늘(키오스크 PC 날짜 YYYY-MM-DD) 인쇄한 손님 네컷 수 — 날짜가 바뀌면 0부터
  *
  * 저장 (2026-12-10 · V2_BUILD_CHECKLIST 18단계): 임시 파일에 쓰고 디스크까지 밀어낸(sync) 뒤 바꿔 끼운다.
@@ -36,6 +36,10 @@ export interface KioskSettings {
   dailyPrintLimit: number
   printDay?: string
   printedToday: number
+  /** 개발용 띠 · 화면별 개발용 줄을 보이나 (2026-12-10 사용자 — D-02에서 켜고 끈다 · 기본 켬 = 예전 그대로) */
+  devBar: boolean
+  /** 키오스크 모드(화면 전체 · 창 단추 없음) — D-02에서 켜고 끈다 (2026-12-10). 없으면 기본: 설치판 켬 · 개발 실행 끔 */
+  kioskMode?: boolean
 }
 
 let current: KioskSettings = {
@@ -43,6 +47,7 @@ let current: KioskSettings = {
   pastDataDirs: [],
   dailyPrintLimit: DAILY_PRINT_LIMIT_DEFAULT,
   printedToday: 0,
+  devBar: true,
 }
 
 function settingsPath(): string {
@@ -88,6 +93,8 @@ function sanitize(raw: Partial<KioskSettings>): KioskSettings {
     dailyPrintLimit: clampDailyPrintLimit(raw.dailyPrintLimit ?? DAILY_PRINT_LIMIT_DEFAULT),
     ...(printDay ? { printDay } : {}),
     printedToday: printDay && Number.isFinite(printed) && printed > 0 ? printed : 0,
+    devBar: raw.devBar !== false,
+    ...(typeof raw.kioskMode === 'boolean' ? { kioskMode: raw.kioskMode } : {}),
   }
 }
 
@@ -134,7 +141,7 @@ export async function loadSettings(): Promise<KioskSettings> {
     }
   }
   const daily = dailyPrintStatus()
-  console.log(`[settings] 오늘(${daily.day}) 손님 네컷 ${daily.printed}장 / 하루 ${daily.limit}장`)
+  console.log(`[settings] 오늘(${daily.day}) 손님 네컷 ${daily.printed}장 / 하루 ${daily.limit}장${daily.paperOut ? ' · 남은 용지 0장 — 인쇄 마감' : ''}`)
   return current
 }
 
@@ -203,13 +210,18 @@ export function setDevPrintedToday(value: number | null): DailyPrintStatus {
   return dailyPrintStatus()
 }
 
-/** 오늘 인쇄한 손님 네컷 수 · 한도 (2026-12-08) — 저장된 날짜가 오늘이 아니면 0장 */
+/**
+ * 오늘 인쇄한 손님 네컷 수 · 한도 (2026-12-08) — 저장된 날짜가 오늘이 아니면 0장.
+ * 남은 용지가 0장이어도 마감이다 (2026-12-10 사용자 "남은 종이가 0장이 되어도 인쇄 마감으로") — 새 롤로 맞추면 풀린다.
+ * 남은 용지를 한 번도 맞추지 않았으면("모름") 용지로는 마감하지 않는다.
+ */
 export function dailyPrintStatus(): DailyPrintStatus {
   const day = localDay()
   const fake = devPrintedToday !== undefined
   const printed = fake ? (devPrintedToday as number) : current.printDay === day ? current.printedToday : 0
   const limit = current.dailyPrintLimit
-  return { day, printed, limit, reached: printed >= limit, ...(fake ? { fake: true } : {}) }
+  const paperOut = current.paperLeft === 0
+  return { day, printed, limit, reached: printed >= limit || paperOut, paperOut, ...(fake ? { fake: true } : {}) }
 }
 
 /** 손님 네컷 1장 — 인쇄 요청이 성공했을 때만 (print.ts). 한도를 넘어도 센다 (분석이 실패해 넘겨 인쇄하는 경우) */

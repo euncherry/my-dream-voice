@@ -8,6 +8,7 @@
  */
 
 import type { ReactNode } from 'react'
+import { useDevVisible } from '../devVisible'
 import { SCREEN_TITLES, type ScreenId } from '../store/session'
 
 export function Screen({
@@ -83,6 +84,8 @@ export function PlaceholderTag({ label }: { label: string }): ReactNode {
  * (mock 서버 · mock 받아쓰기 조작 등)
  */
 export function DevStrip({ label, children }: { label: string; children: ReactNode }): ReactNode {
+  // D-02에서 개발용 띠를 끄면 같이 숨긴다 (2026-12-10)
+  if (!useDevVisible()) return null
   return (
     <div className="devstrip">
       <span className="devstrip__label">개발용 · {label}</span>

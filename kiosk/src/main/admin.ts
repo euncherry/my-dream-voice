@@ -21,7 +21,7 @@ import { timingSafeEqual } from 'node:crypto'
 import { access, mkdir, rm, writeFile } from 'node:fs/promises'
 import { dirname, isAbsolute, join, parse, resolve, sep } from 'node:path'
 import { adminPassword, configStatus } from './config'
-import { getMainWindow } from './index'
+import { getMainWindow, kioskModeForced, kioskModeOn } from './index'
 import { deleteAllRetained, getNextJobs, listRetained, pathKey, resendPending } from './retention'
 import { clampDailyPrintLimit, clampRetentionDays, dailyPrintStatus, getSettings, saveSettings } from './settings'
 import { PAPER_ROLL_SHEETS } from '../shared/constants'
@@ -129,6 +129,9 @@ export async function adminStatus(): Promise<AdminStatus> {
     ...getNextJobs(),
     ...(settings.paperLeft !== undefined ? { paperLeft: settings.paperLeft } : {}),
     dailyPrint: dailyPrintStatus(),
+    devBar: settings.devBar,
+    kioskMode: kioskModeOn(),
+    ...(kioskModeForced() !== undefined ? { kioskForced: true } : {}),
     items: await listRetained(),
   }
 }
@@ -147,6 +150,15 @@ export async function adminSetPaperLeft(sheets: unknown): Promise<AdminStatus> {
   }
   await saveSettings({ paperLeft: sheets })
   console.log(`[admin] 남은 용지 → ${sheets}장`)
+  return adminStatus()
+}
+
+/** 개발용 띠 · 화면별 개발용 줄 켜기 · 끄기 (2026-12-10 사용자 "관리자 페이지에서 dev 모드 끄기 켜기") — 손님 흐름 · 장치 동작은 그대로 */
+export async function adminSetDevBar(on: unknown): Promise<AdminStatus> {
+  assertUnlocked()
+  if (typeof on !== 'boolean') throw new Error('켜기 · 끄기만 돼요')
+  await saveSettings({ devBar: on })
+  console.log(`[admin] 개발용 띠 → ${on ? '켬' : '끔'}`)
   return adminStatus()
 }
 
@@ -291,6 +303,48 @@ export async function adminOpenConfigFolder(): Promise<string> {
     if (!failed) return dir
   }
   throw new Error('설정 파일 폴더를 찾지 못했어요')
+}
+
+/** 지금 쓰는 저장 폴더(회차 폴더 — 네컷 · 녹음 · result.json)를 탐색기로 연다 (2026-12-10 사용자 "저장 폴더에도 폴더 열기") */
+export async function adminOpenDataFolder(): Promise<string> {
+  assertUnlocked()
+  const dir = resolve(getDataRoot())
+  const failed = await shell.openPath(dir)
+  if (failed) throw new Error(`저장 폴더를 열지 못했어요 — ${failed}`)
+  return dir
+}
+
+/** 키오스크 모드 켜기 · 끄기 (2026-12-10 사용자 "키오스크 모드도 버튼으로") — 바로 창에 적용하고 다음 실행에도 남긴다 */
+export async function adminSetKioskMode(on: unknown): Promise<AdminStatus> {
+  assertUnlocked()
+  if (typeof on !== 'boolean') throw new Error('켜기 · 끄기만 돼요')
+  if (kioskModeForced() !== undefined) throw new Error('MDV_KIOSK 환경변수로 정해져 있어 여기서 바꿀 수 없어요')
+  await saveSettings({ kioskMode: on })
+  const win = getMainWindow()
+  if (win) {
+    if (on && win.isMinimized()) win.restore()
+    win.setKiosk(on)
+    if (!on && !win.isMaximized()) win.maximize() // 끄면 작업 표시줄이 보이는 큰 창으로
+  }
+  console.log(`[admin] 키오스크 모드 → ${on ? '켬' : '끔'}`)
+  return adminStatus()
+}
+
+/** [최소화] (2026-12-10) — 직원이 바탕화면 · 다른 프로그램을 볼 때. 키오스크 창은 내려가지 않아 잠깐 풀고 내린다 · 다시 올리면 키오스크로 (index.ts) */
+export function adminMinimize(): void {
+  assertUnlocked()
+  const win = getMainWindow()
+  if (!win) throw new Error('창이 없어요')
+  if (win.isKiosk()) win.setKiosk(false)
+  win.minimize()
+  console.log('[admin] 최소화')
+}
+
+/** [앱 종료] (2026-12-10) — 키오스크 모드에는 창 닫기 단추가 없다. 진행 중인 손님은 없다(관리자 화면이라) */
+export function adminQuit(): void {
+  assertUnlocked()
+  console.log('[admin] 앱 종료')
+  setTimeout(() => app.quit(), 100) // 응답을 먼저 돌려준다
 }
 
 export function adminRestart(): void {

@@ -78,12 +78,17 @@ const api: KioskApi = {
       ipcRenderer.invoke(IPC.ADMIN_SET_PAPER_LEFT, sheets),
     setDailyPrintLimit: (limit: number): Promise<AdminStatus> =>
       ipcRenderer.invoke(IPC.ADMIN_SET_DAILY_PRINT_LIMIT, limit),
+    setDevBar: (on: boolean): Promise<AdminStatus> => ipcRenderer.invoke(IPC.ADMIN_SET_DEV_BAR, on),
+    setKioskMode: (on: boolean): Promise<AdminStatus> => ipcRenderer.invoke(IPC.ADMIN_SET_KIOSK_MODE, on),
     chooseDataDir: (): Promise<AdminChooseDirResult> => ipcRenderer.invoke(IPC.ADMIN_CHOOSE_DATA_DIR),
     resendNow: (): Promise<AdminResendSummary> => ipcRenderer.invoke(IPC.ADMIN_RESEND_NOW),
     deleteAll: (): Promise<number> => ipcRenderer.invoke(IPC.ADMIN_DELETE_ALL),
     restart: (): Promise<void> => ipcRenderer.invoke(IPC.ADMIN_RESTART),
+    minimize: (): Promise<void> => ipcRenderer.invoke(IPC.ADMIN_MINIMIZE),
+    quit: (): Promise<void> => ipcRenderer.invoke(IPC.ADMIN_QUIT),
     exportLogs: (): Promise<string> => ipcRenderer.invoke(IPC.ADMIN_EXPORT_LOGS),
     openConfigFolder: (): Promise<string> => ipcRenderer.invoke(IPC.ADMIN_OPEN_CONFIG_FOLDER),
+    openDataFolder: (): Promise<string> => ipcRenderer.invoke(IPC.ADMIN_OPEN_DATA_FOLDER),
     keepAlive: (): Promise<AdminKeepAlive> => ipcRenderer.invoke(IPC.ADMIN_KEEP_ALIVE),
   },
   recording: {

@@ -350,6 +350,8 @@ export interface EnvInfo {
   retentionDays: number
   /** exe 옆 kiosk.config.json 상태 — D-01 · D-02 경고용 (2026-12-02) */
   config: ConfigStatus
+  /** 개발용 띠 · 화면별 개발용 줄을 보이나 (2026-12-10 · D-02에서 켜고 끈다) */
+  devBar: boolean
 }
 
 /** kiosk.config.json 상태 — 값 자체(비밀번호)는 렌더러로 보내지 않는다 */
@@ -556,10 +558,12 @@ export interface DailyPrintStatus {
   day: string
   /** 오늘 인쇄 요청이 성공한 손님 네컷 수 */
   printed: number
-  /** 하루 한도 (관리자 화면 · 기본 100) */
+  /** 하루 한도 (관리자 화면 · 기본 50 — 2026-12-10) */
   limit: number
-  /** printed >= limit — A를 막고 B는 사진을 메일로만 */
+  /** printed >= limit 또는 남은 용지 0장(paperOut) — A를 막고 B는 사진을 메일로만 (인쇄 마감) */
   reached: boolean
+  /** 관리자 화면에서 맞춘 남은 용지가 0장 — 한도와 같은 인쇄 마감이 된다 (2026-12-10 사용자 · 맞춘 적 없으면 "모름"이라 false) */
+  paperOut: boolean
   /** 개발 실행에서 개발용 띠가 넣은 가짜 장수 (2026-12-09 · 메모리에만 · 다시 켜면 사라짐) */
   fake?: boolean
 }
@@ -742,6 +746,12 @@ export interface AdminStatus {
   paperLeft?: number
   /** 오늘 인쇄 수 · 하루 한도 (2026-12-08) */
   dailyPrint: DailyPrintStatus
+  /** 개발용 띠를 보이나 (2026-12-10) */
+  devBar: boolean
+  /** 지금 키오스크 모드인가 (2026-12-10) */
+  kioskMode: boolean
+  /** MDV_KIOSK 환경변수로 정해져 화면에서 못 바꾼다 */
+  kioskForced?: boolean
   items: RetainedItem[]
 }
 
@@ -814,14 +824,23 @@ export const IPC = {
   ADMIN_SET_RETENTION: 'admin:setRetention',
   ADMIN_SET_PAPER_LEFT: 'admin:setPaperLeft',
   ADMIN_SET_DAILY_PRINT_LIMIT: 'admin:setDailyPrintLimit',
+  /** D-02 개발용 띠 켜기 · 끄기 (2026-12-10) */
+  ADMIN_SET_DEV_BAR: 'admin:setDevBar',
+  /** D-02 키오스크 모드 켜기 · 끄기 (2026-12-10) */
+  ADMIN_SET_KIOSK_MODE: 'admin:setKioskMode',
   ADMIN_CHOOSE_DATA_DIR: 'admin:chooseDataDir',
   ADMIN_RESEND_NOW: 'admin:resendNow',
   ADMIN_DELETE_ALL: 'admin:deleteAll',
   ADMIN_RESTART: 'admin:restart',
+  /** D-02 [최소화] · [앱 종료] (2026-12-10 — 키오스크 모드라 창 단추가 없다) */
+  ADMIN_MINIMIZE: 'admin:minimize',
+  ADMIN_QUIT: 'admin:quit',
   /** 앱 · 카메라 로그를 바탕화면 폴더로 꺼낸다 (2026-12-04 · 키오스크 실기 시험) */
   ADMIN_EXPORT_LOGS: 'admin:exportLogs',
   /** D-02 설정 상태 — kiosk.config.json 폴더 열기 (2026-12-10) */
   ADMIN_OPEN_CONFIG_FOLDER: 'admin:openConfigFolder',
+  /** D-02 저장 폴더 — 지금 쓰는 회차 폴더를 탐색기로 연다 (2026-12-10) */
+  ADMIN_OPEN_DATA_FOLDER: 'admin:openDataFolder',
   /** 지금 관리자 잠금이 풀려 있나 — 풀려 있으면 시간을 늘린다 (2026-12-04 · D-01이 관리자 화면 안으로) */
   ADMIN_KEEP_ALIVE: 'admin:keepAlive',
 
@@ -915,14 +934,24 @@ export interface KioskApi {
     setPaperLeft(sheets: number): Promise<AdminStatus>
     /** 하루 인쇄 한도 (0~400 · 2026-12-08) */
     setDailyPrintLimit(limit: number): Promise<AdminStatus>
+    /** 개발용 띠 · 화면별 개발용 줄을 켜고 끈다 (2026-12-10) */
+    setDevBar(on: boolean): Promise<AdminStatus>
+    /** 키오스크 모드를 켜고 끈다 — 바로 창에 적용 (2026-12-10) */
+    setKioskMode(on: boolean): Promise<AdminStatus>
     chooseDataDir(): Promise<AdminChooseDirResult>
     resendNow(): Promise<AdminResendSummary>
     deleteAll(): Promise<number>
     restart(): Promise<void>
+    /** 창을 내린다 — 키오스크를 잠깐 풀고 (다시 올리면 키오스크로) · 2026-12-10 */
+    minimize(): Promise<void>
+    /** 앱을 끈다 (2026-12-10) */
+    quit(): Promise<void>
     /** 앱 · 카메라 로그를 바탕화면 MDV-로그-날짜 폴더로 복사하고 연다 — 만든 폴더 경로 */
     exportLogs(): Promise<string>
     /** kiosk.config.json이 있는 폴더를 탐색기로 연다 (없으면 찾는 자리 폴더) — 연 경로 */
     openConfigFolder(): Promise<string>
+    /** 지금 쓰는 저장 폴더(회차 폴더가 쌓이는 곳)를 탐색기로 연다 — 연 경로 (2026-12-10) */
+    openDataFolder(): Promise<string>
     /**
      * 지금 관리자 잠금 상태 (2026-12-04). 풀려 있으면 그 자리에서 10분을 다시 센다.
      * unlocked = 비밀번호를 맞혀 열려 있다 · required = 설치판이라 D-01 · 폴더 열기에 비밀번호가 필요하다

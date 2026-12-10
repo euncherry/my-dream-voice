@@ -321,7 +321,8 @@ export function P06Capture(): ReactNode {
         videoRef.current = saveRecording(session, recording)
 
         setPhase('composing')
-        narrate('p06-done')
+        // "네 장을 다 찍었어요!" — A만. B는 말하지 않고 P-07 안내가 바로 나온다 (2026-12-10 사용자 — P-07로 넘어가며 잘려 들렸다)
+        if (useSession.getState().session.mode !== 'B') narrate('p06-done')
         setLiveUrl(null)
         // 사진은 이미 다 받았다 — 정지에 실패해도 합성은 계속한다
         await window.api.camera.stopLiveView().catch(() => undefined)

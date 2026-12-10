@@ -129,7 +129,7 @@ export function DevBar(): ReactNode {
    * 개발용 기본값을 채운다 (이미 있는 값은 건드리지 않는다).
    *  - 세션 폴더가 없으면 새로 받는다 (P-00이 하는 일)
    *  - B모드 전용 화면으로 가면 B모드로
-   *  - P-03을 지났는데 B모드면 연령 '5' · P-04를 지났으면 직업 '경찰'
+   *  - P-03을 지났는데 B모드면 연령 '5' · P-04를 지났으면 직업 '경찰관'(police)
    * 동의 · 보호자 연결 · 발화 · 사진은 채우지 않는다 — 예: P-07로 바로 가면 합성본이 없어
    * 인쇄 실패 경로가 된다 (그 경로 확인용으로 그대로 둔다).
    */
@@ -241,6 +241,8 @@ export function DevBar(): ReactNode {
   /** 접힌 띠의 한 줄 — 한도에 닿으면 마감이라고 적는다 */
   const dailyShort = !daily
     ? '남은 …'
+    : daily.paperOut
+      ? `용지 0장 — 인쇄 마감 (${daily.printed}/${daily.limit})`
     : daily.reached
       ? `남은 0장 (오늘 마감 · ${daily.printed}/${daily.limit})`
       : `남은 ${remaining}장 (${daily.printed}/${daily.limit})`
@@ -332,7 +334,7 @@ export function DevBar(): ReactNode {
       <div className="devbar__row">
         <span className={daily?.reached ? 'devbar__daily devbar__daily--reached' : 'devbar__daily'}>
           {daily
-            ? `오늘(${daily.day}) 손님 네컷 ${daily.printed}장 인쇄${daily.fake ? ' (가짜로 넣음)' : ''} · 하루 ${daily.limit}장 · 남은 ${remaining}장${daily.reached ? ' — 마감: A 막힘 · B는 사진을 메일로' : ''}`
+            ? `오늘(${daily.day}) 손님 네컷 ${daily.printed}장 인쇄${daily.fake ? ' (가짜로 넣음)' : ''} · 하루 ${daily.limit}장 · 남은 ${remaining}장${daily.paperOut ? ' · 남은 용지 0장' : ''}${daily.reached ? ' — 마감: A 막힘 · B는 사진을 메일로' : ''}`
             : '오늘 인쇄: …'}
         </span>
         <span className="devbar__label">가짜 인쇄는 세지 않음 · 한도는 D-02</span>

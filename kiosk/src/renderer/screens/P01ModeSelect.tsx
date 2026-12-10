@@ -25,7 +25,7 @@
  *   전에 있던 두 가지를 화면에서 뺐다 —
  *     · A 안내("사진과 촬영 영상은 이 기기에서만 쓰고 체험이 끝나면 지워요 · 보호자와 함께 이용해 주세요")
  *     · B의 받는 방법("보호자 메일로 목소리 리포트 (카카오 로그인 또는 이메일 입력)")
- * 하루 인쇄 한도 (2026-12-08 · SPEC 12-08 마감 안내) — 오늘 손님 네컷 인쇄가 한도(기본 100장 · D-02)에 닿으면
+ * 하루 인쇄 한도 (2026-12-08 · SPEC 12-08 마감 안내) — 오늘 손님 네컷 인쇄가 한도(기본 50장 — 2026-12-10 · D-02)에 닿으면
  *   A 카드를 빼고 B 카드를 왼쪽(A 자리)에, 오른쪽에는 반투명 "오늘 인쇄는 끝났어요" 안내 카드를 둔다 · 제목은 "목소리 체험을 시작할까요?" · B 이름은 "목소리 분석받기"("도"를 뺌)
  *   (2026-12-09 사용자 시안 — 예전 1안: 제목이 마감 안내 · 노란 띠 · "메일로 받기" 배지).
  *   B 카드를 누르면 확인 창 — [처음으로] → P-00 / [메일로 받을게요] → P-02. 문구는 아래 LIMIT_COPY.
@@ -137,7 +137,13 @@ export function P01ModeSelect(): ReactNode {
   const setMode = useSession((s) => s.setMode)
   const next = useSession((s) => s.next)
   const back = useSession((s) => s.back)
-  const [limitReached, setLimitReached] = useState(false)
+  /**
+   * 오늘 인쇄 마감인가 — 메인에 물어 답이 오기 전에는 null이고, 그동안 제목 · 카드를 그리지 않는다
+   * (2026-12-10 사용자 — 마감인데 보통 화면(카드 2장)이 잠깐 비쳤다가 "목소리 분석받기"로 바뀌어 잔상처럼 보였다).
+   * 답은 IPC 한 번이라 금방 온다 — 묻기가 실패하거나 늦으면(1.5초) 막지 않고 보통 화면
+   */
+  const [limitState, setLimitState] = useState<boolean | null>(null)
+  const limitReached = limitState === true
   /** 마감일 때 B 카드를 누르면 뜨는 확인 창 */
   const [confirmOpen, setConfirmOpen] = useState(false)
 
@@ -149,14 +155,17 @@ export function P01ModeSelect(): ReactNode {
 
   useEffect(() => {
     let cancelled = false
+    const settle = (reached: boolean): void => {
+      if (!cancelled) setLimitState((prev) => (prev === null ? reached : prev))
+    }
+    const late = window.setTimeout(() => settle(false), 1500)
     window.api.print
       .daily()
-      .then((daily) => {
-        if (!cancelled) setLimitReached(daily.reached)
-      })
-      .catch(() => undefined)
+      .then((daily) => settle(daily.reached))
+      .catch(() => settle(false))
     return () => {
       cancelled = true
+      window.clearTimeout(late)
     }
   }, [])
 
@@ -190,7 +199,7 @@ export function P01ModeSelect(): ReactNode {
           <Star className="p01-star p01-star--yellow" src={starYellowUrl} />
           <Star className="p01-star p01-star--coral" src={starCoralUrl} />
 
-          {limitReached ? (
+          {limitState === null ? null : limitReached ? (
             <>
               <h1 className="p01-title">{LIMIT_COPY.title}</h1>
               {/* 인쇄 마감 안내 — 반투명 유리 카드 · 뒤에 분홍 구름이 비친다 (2026-12-09 시안). 누르는 곳이 아니다 */}
@@ -228,7 +237,7 @@ export function P01ModeSelect(): ReactNode {
             </>
           )}
 
-          {cards.map((card) => {
+          {limitState !== null && cards.map((card) => {
             const desc = limitReached ? LIMIT_COPY.bDesc : card.desc
             const name = limitReached ? LIMIT_COPY.bName : card.name
             return (

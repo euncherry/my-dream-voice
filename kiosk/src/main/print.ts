@@ -177,7 +177,8 @@ async function countSheet(printerName: string | undefined): Promise<void> {
     const counts = printer.connection === 'usb' || (printer.port === undefined && printer.connection !== 'virtual')
     if (!counts) return
     await takePaperSheet()
-    console.log(`[print] 남은 용지 ${getSettings().paperLeft ?? '모름 — 관리자 화면에서 맞춰 주세요'}`)
+    const left = getSettings().paperLeft
+    console.log(`[print] 남은 용지 ${left ?? '모름 — 관리자 화면에서 맞춰 주세요'}${left === 0 ? ' — 인쇄 마감 (A 막힘 · B는 사진을 메일로 · 새 롤로 맞추면 풀림)' : ''}`)
   } catch (e) {
     console.warn('[print] 남은 용지를 세지 못함', (e as Error).message)
   }

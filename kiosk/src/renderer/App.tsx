@@ -19,6 +19,7 @@ import { P07AnalyzePrint } from './screens/P07AnalyzePrint'
 import { M02Fallback } from './screens/M02Fallback'
 import { DEV_REMOUNT_EVENT, DevBar } from './components/DevBar'
 import { IdleGuard } from './components/IdleGuard'
+import { useDevVisible } from './devVisible'
 
 const SCREENS: Record<ScreenId, () => ReactNode> = {
   'D-01': D01HardwareCheck,
@@ -35,6 +36,8 @@ const SCREENS: Record<ScreenId, () => ReactNode> = {
 }
 
 export function App(): ReactNode {
+  /** 개발용 띠 — D-02에서 켜고 끈다 (2026-12-10 · settings.json devBar · 기본 켬) */
+  const devVisible = useDevVisible()
   const screen = useSession((s) => s.screen)
   const setPrintMode = useSession((s) => s.setPrintMode)
   const Current = SCREENS[screen]
@@ -58,7 +61,7 @@ export function App(): ReactNode {
       <M02Fallback />
       {/* M-01[무조작 안내] — P-01 ~ P-04에서 손을 떼고 있으면 처음 화면으로 (2026-12-10) */}
       <IdleGuard />
-      <DevBar />
+      {devVisible && <DevBar />}
     </>
   )
 }

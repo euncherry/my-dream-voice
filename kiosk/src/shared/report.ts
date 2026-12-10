@@ -18,7 +18,7 @@ import { PLACE } from './constants'
 import { ageGroupLabel, markedText, scenarioFor, targetSoundsFor } from './jobs'
 import type { AgeGroup, JobId, MarkedPart, ReportInput, TargetSound } from './types'
 
-/** 리포트에 적는 직업 이름 — 키오스크 카드(jobs.ts label "경찰" · "크리에이터")와 다르다 (기획 명세) */
+/** 리포트에 적는 직업 이름 — 키오스크 카드(jobs.ts label)와 다를 수 있다: "크리에이터" ↔ "콘텐츠크리에이터" (2026-12-10 경찰관 · 우주비행사는 카드와 같게 통일) */
 const JOB_COPY: Record<JobId, { name: string; scene: string; closing: string }> = {
   police: {
     name: '경찰관',

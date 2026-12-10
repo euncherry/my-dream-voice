@@ -200,3 +200,47 @@
   color: #5a6478;
   font-weight: normal;
 }
+
+/* 개발 모드 카드 (2026-12-10 사용자 "카드 색깔 조금 다르게") — 다른 카드(흰색)와 구별되게 옅은 보라 바탕 · 켜져 있으면 주황 테두리 */
+.d02-panel.d02-dev {
+  background: #f3f0ff;
+  border: 2px solid #d9d2fb;
+}
+.d02-panel.d02-dev.is-on {
+  background: #fff6ea;
+  border-color: #f0a040;
+}
+.d02-dev__state {
+  display: inline-block;
+  margin-left: 10px;
+  padding: 2px 12px;
+  border-radius: 999px;
+  background: #e3ddfb;
+  color: #4b3fa0;
+  font-size: 18px;
+  vertical-align: middle;
+}
+.d02-dev.is-on .d02-dev__state {
+  background: #f0a040;
+  color: #fff;
+}
+
+/* 앱 창 줄 — [최소화] · [앱 종료] (2026-12-10 · 카드 줄과 보관 목록 사이) — 위 카드 줄과 띄운다 */
+.d02-app {
+  margin-top: 16px;
+}
+.d02-kiosk {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 12px;
+  border-radius: 999px;
+  background: #e8ebf2;
+  color: #5a6478;
+  font-size: 18px;
+  font-weight: normal;
+  vertical-align: middle;
+}
+.d02-kiosk.is-on {
+  background: #1f3c88;
+  color: #fff;
+}

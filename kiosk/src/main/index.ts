@@ -14,7 +14,7 @@ import { startLogFile } from './logFile'
 import { registerIpcHandlers } from './ipc'
 import { writeAllReportSamples } from './reportPdf'
 import { startRetentionJobs, stopRetentionJobs } from './retention'
-import { loadSettings } from './settings'
+import { getSettings, loadSettings } from './settings'
 import { ensureDataRoot } from './storage'
 import { warmUpSidecar } from './stt'
 
@@ -37,10 +37,31 @@ function loadKioskConfig(): void {
 
 let mainWindow: BrowserWindow | null = null
 
+/** 환경변수 MDV_KIOSK — "0"/"1"이면 관리자 화면 설정보다 먼저 (확인용) */
+export function kioskModeForced(): boolean | undefined {
+  const forced = process.env['MDV_KIOSK']
+  if (forced === '0') return false
+  if (forced === '1') return true
+  return undefined
+}
+
+/**
+ * 키오스크 모드 (2026-12-10 사용자 "이제 키오스크 모드로" · 같은 날 "키오스크 모드도 버튼으로") — 켜면 화면 전체를 덮는 키오스크 창
+ * (작업 표시줄 · 창 테두리 없음 · Esc로 빠져나가지 않음). D-02 [키오스크 모드 켜기/끄기]가 settings.json kioskMode에 남긴다 ·
+ * 한 번도 안 바꿨으면 설치판 켬 · 개발 실행 끔. MDV_KIOSK=0/1이 있으면 그것이 먼저.
+ * 나가는 길은 관리자 화면(D-02)의 [최소화] · [앱 종료] · [키오스크 모드 끄기]다 (admin.ts).
+ */
+export function kioskModeOn(): boolean {
+  return kioskModeForced() ?? getSettings().kioskMode ?? app.isPackaged
+}
+
 function createWindow(): void {
+  const kiosk = kioskModeOn()
+  console.log(`[window] ${kiosk ? '키오스크 모드 — 화면 전체' : '보통 창 (개발 실행)'}`)
   mainWindow = new BrowserWindow({
     width: 1280,
     height: 800,
+    ...(kiosk ? { kiosk: true } : {}),
     show: false,
     autoHideMenuBar: true,
     backgroundColor: '#101216',
@@ -54,6 +75,10 @@ function createWindow(): void {
   })
 
   mainWindow.on('ready-to-show', () => mainWindow?.show())
+  // [최소화]는 키오스크를 잠깐 풀고 내린다 (키오스크 창은 내려가지 않는다) — 다시 올리면 키오스크로 돌아간다
+  mainWindow.on('restore', () => {
+    if (kioskModeOn() && mainWindow && !mainWindow.isKiosk()) mainWindow.setKiosk(true)
+  })
   // 숨긴 창(PDF 만들기)이 남아 있으면 앱이 안 꺼진다 — 같이 닫는다. 못 보낸 리포트는 기록에 남아 다시 보낸다
   mainWindow.on('closed', () => {
     mainWindow = null
