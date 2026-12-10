@@ -752,6 +752,10 @@ export interface AdminStatus {
   kioskMode: boolean
   /** MDV_KIOSK 환경변수로 정해져 화면에서 못 바꾼다 */
   kioskForced?: boolean
+  /** 앱 버전 (package.json · 2026-12-10 사용자 "관리자 페이지에 버전 몇인지") */
+  appVersion: string
+  /** 설치판인가 (아니면 개발 실행) */
+  packaged: boolean
   items: RetainedItem[]
 }
 

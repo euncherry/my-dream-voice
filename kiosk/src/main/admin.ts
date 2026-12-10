@@ -131,6 +131,8 @@ export async function adminStatus(): Promise<AdminStatus> {
     dailyPrint: dailyPrintStatus(),
     devBar: settings.devBar,
     kioskMode: kioskModeOn(),
+    appVersion: app.getVersion(),
+    packaged: app.isPackaged,
     ...(kioskModeForced() !== undefined ? { kioskForced: true } : {}),
     items: await listRetained(),
   }

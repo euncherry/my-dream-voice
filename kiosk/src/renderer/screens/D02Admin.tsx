@@ -262,7 +262,15 @@ export function D02Admin(): ReactNode {
     <Screen id="D-02" note="직원용 · 🎨 디자인 전">
       <div className="d02" onPointerDown={poke}>
         <header className="d02-head">
-          <h1 className="d02-title">관리자</h1>
+          <h1 className="d02-title">
+            관리자
+            {/* 앱 버전 (2026-12-10 사용자 "관리자 페이지에 버전 몇인지 적어") — 키오스크에 어느 설치판이 깔렸는지 */}
+            {status && (
+              <span className="d02-version">
+                v{status.appVersion} · {status.packaged ? '설치판' : '개발 실행'}
+              </span>
+            )}
+          </h1>
           <button type="button" className="d02-close" onClick={close}>
             닫기
           </button>

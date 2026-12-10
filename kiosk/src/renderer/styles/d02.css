@@ -244,3 +244,17 @@
   background: #1f3c88;
   color: #fff;
 }
+
+/* 앱 버전 — 제목 옆 회색 알약 (2026-12-10) */
+.d02-version {
+  display: inline-block;
+  margin-left: 14px;
+  padding: 3px 14px;
+  border-radius: 999px;
+  background: #e8ebf2;
+  color: #5a6478;
+  font-size: 20px;
+  font-weight: 500;
+  vertical-align: middle;
+  font-variant-numeric: tabular-nums;
+}
