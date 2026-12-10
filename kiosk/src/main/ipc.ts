@@ -24,6 +24,7 @@ import {
   adminKeepAlive,
   adminLock,
   adminResendNow,
+  adminOpenConfigFolder,
   adminRestart,
   adminSetDailyPrintLimit,
   adminSetPaperLeft,
@@ -149,6 +150,7 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.ADMIN_RESEND_NOW, () => adminResendNow())
   ipcMain.handle(IPC.ADMIN_DELETE_ALL, () => adminDeleteAll())
   ipcMain.handle(IPC.ADMIN_RESTART, () => adminRestart())
+  ipcMain.handle(IPC.ADMIN_OPEN_CONFIG_FOLDER, () => adminOpenConfigFolder())
   ipcMain.handle(IPC.ADMIN_EXPORT_LOGS, () => {
     assertMayOpenFolders() // 설치판은 관리자 화면을 연 뒤에만
     return exportLogs()

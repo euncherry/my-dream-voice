@@ -15,10 +15,10 @@
  *   지금/예전 저장 폴더의 안쪽(회차 폴더 안 — 정리 때 통째로 지워진다) · 앱 설치 폴더 · 쓸 수 없는 폴더
  */
 
-import { app, dialog } from 'electron'
+import { app, dialog, shell } from 'electron'
 import { execFile } from 'node:child_process'
 import { timingSafeEqual } from 'node:crypto'
-import { mkdir, rm, writeFile } from 'node:fs/promises'
+import { access, mkdir, rm, writeFile } from 'node:fs/promises'
 import { dirname, isAbsolute, join, parse, resolve, sep } from 'node:path'
 import { adminPassword, configStatus } from './config'
 import { getMainWindow } from './index'
@@ -266,6 +266,31 @@ export async function adminResendNow(): Promise<AdminResendSummary> {
 export async function adminDeleteAll(): Promise<number> {
   assertUnlocked()
   return deleteAllRetained()
+}
+
+/**
+ * D-02 설정 상태 [폴더 열기] (2026-12-10 사용자) — kiosk.config.json이 있는 폴더를 탐색기로 연다.
+ * 파일이 있으면 그 파일을 골라 둔 채로, 없으면 처음 찾는 자리(설치 폴더 → 앱 데이터 폴더) 중 있는 폴더를 연다.
+ * 설정 파일 옆에는 관리자 비밀번호가 있다 — 관리자 잠금이 풀려 있을 때만 (개발 실행도 같다).
+ */
+export async function adminOpenConfigFolder(): Promise<string> {
+  assertUnlocked()
+  const config = configStatus()
+  if (config.found) {
+    shell.showItemInFolder(config.path)
+    return config.path
+  }
+  for (const candidate of config.searched) {
+    const dir = dirname(candidate)
+    try {
+      await access(dir)
+    } catch {
+      continue
+    }
+    const failed = await shell.openPath(dir)
+    if (!failed) return dir
+  }
+  throw new Error('설정 파일 폴더를 찾지 못했어요')
 }
 
 export function adminRestart(): void {

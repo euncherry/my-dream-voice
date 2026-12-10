@@ -83,6 +83,7 @@ const api: KioskApi = {
     deleteAll: (): Promise<number> => ipcRenderer.invoke(IPC.ADMIN_DELETE_ALL),
     restart: (): Promise<void> => ipcRenderer.invoke(IPC.ADMIN_RESTART),
     exportLogs: (): Promise<string> => ipcRenderer.invoke(IPC.ADMIN_EXPORT_LOGS),
+    openConfigFolder: (): Promise<string> => ipcRenderer.invoke(IPC.ADMIN_OPEN_CONFIG_FOLDER),
     keepAlive: (): Promise<AdminKeepAlive> => ipcRenderer.invoke(IPC.ADMIN_KEEP_ALIVE),
   },
   recording: {

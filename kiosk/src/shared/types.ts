@@ -820,6 +820,8 @@ export const IPC = {
   ADMIN_RESTART: 'admin:restart',
   /** 앱 · 카메라 로그를 바탕화면 폴더로 꺼낸다 (2026-12-04 · 키오스크 실기 시험) */
   ADMIN_EXPORT_LOGS: 'admin:exportLogs',
+  /** D-02 설정 상태 — kiosk.config.json 폴더 열기 (2026-12-10) */
+  ADMIN_OPEN_CONFIG_FOLDER: 'admin:openConfigFolder',
   /** 지금 관리자 잠금이 풀려 있나 — 풀려 있으면 시간을 늘린다 (2026-12-04 · D-01이 관리자 화면 안으로) */
   ADMIN_KEEP_ALIVE: 'admin:keepAlive',
 
@@ -919,6 +921,8 @@ export interface KioskApi {
     restart(): Promise<void>
     /** 앱 · 카메라 로그를 바탕화면 MDV-로그-날짜 폴더로 복사하고 연다 — 만든 폴더 경로 */
     exportLogs(): Promise<string>
+    /** kiosk.config.json이 있는 폴더를 탐색기로 연다 (없으면 찾는 자리 폴더) — 연 경로 */
+    openConfigFolder(): Promise<string>
     /**
      * 지금 관리자 잠금 상태 (2026-12-04). 풀려 있으면 그 자리에서 10분을 다시 센다.
      * unlocked = 비밀번호를 맞혀 열려 있다 · required = 설치판이라 D-01 · 폴더 열기에 비밀번호가 필요하다
