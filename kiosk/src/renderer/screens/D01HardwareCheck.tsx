@@ -206,11 +206,18 @@ function D01Body(): ReactNode {
 
   // 기본 장치 자동 선택 — 'Default -' / 'Communications -' 별칭은 피한다.
   // 그걸 골라두면 Windows 기본 장치가 바뀔 때 조용히 다른 마이크로 녹음된다.
+  // 2026-12-11: 별칭 대신 **Windows 기본 장치와 같은 실제 장치**를 고른다 — 손님 녹음(P-05)이 Windows 기본 마이크를 쓰므로
+  // 점검도 같은 마이크로 해야 한다. 예전엔 목록의 첫 실제 장치를 골라, 다른 키오스크에서 ATR 대신 본체 입력(High Definition Audio)으로 녹음됐다
   useEffect(() => {
-    const pickReal = (list: typeof devices): string =>
-      list.find((d) => d.present && !d.isPseudo)?.deviceId ??
-      list.find((d) => d.present)?.deviceId ??
-      ''
+    const pickReal = (list: typeof devices): string => {
+      const real = list.filter((d) => d.present && !d.isPseudo)
+      const def = list.find((d) => d.present && d.deviceId === 'default')
+      const same =
+        def &&
+        (real.find((d) => d.groupId && d.groupId === def.groupId) ??
+          real.find((d) => def.label.endsWith(d.label)))
+      return same?.deviceId ?? real[0]?.deviceId ?? list.find((d) => d.present)?.deviceId ?? ''
+    }
     if (!camId && cameras.length) setCamId(pickReal(cameras))
     if (!micId && mics.length) setMicId(pickReal(mics))
   }, [cameras, mics, camId, micId, devices])
